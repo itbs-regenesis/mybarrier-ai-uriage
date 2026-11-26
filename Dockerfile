@@ -26,6 +26,8 @@ COPY src ./src
 COPY scripts ./scripts
 COPY prompts ./prompts
 COPY eval ./eval
+# The seed stores a product image path only when the asset ships (D091).
+COPY public/assets ./public/assets
 USER node
 CMD ["node_modules/.bin/tsx", "scripts/db-migrate.ts"]
 

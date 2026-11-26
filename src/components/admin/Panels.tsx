@@ -101,7 +101,9 @@ export function Products() {
             <tr key={p.key}>
               <td>
                 <div className="row" style={{ flexWrap: 'nowrap' }}>
-                  <img src={p.image} alt="" style={{ height: 48, width: 32, objectFit: 'contain' }} />
+                  {p.image && (
+                    <img src={p.image} alt="" style={{ height: 48, width: 32, objectFit: 'contain' }} />
+                  )}
                   {p.name}
                 </div>
               </td>

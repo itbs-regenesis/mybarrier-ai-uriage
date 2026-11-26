@@ -1,4 +1,6 @@
 import { createHash } from 'node:crypto';
+import { existsSync } from 'node:fs';
+import path from 'node:path';
 import { eq } from 'drizzle-orm';
 import type { PostgresJsDatabase } from 'drizzle-orm/postgres-js';
 import { consentFullText, consent, products as productCopy } from '@/copy/id';
@@ -22,7 +24,15 @@ export const PRODUCT_SKUS: Record<(typeof PRODUCT_KEYS)[number], { sku: string; 
   hyseac3: { sku: 'HYSEAC 3-REGUL+ T', image: '/assets/product-hyseac3.png' },
   depiderm: { sku: 'DEPIDERM BOOSTER SERUM B', image: '/assets/product-depiderm.png' },
   xemose: { sku: 'XEMOSE C8+ SOOTHING BALM T 200 ML', image: '/assets/product-xemose.png' },
+  bariedermClean: { sku: 'BARIEDERM CICA CLEANSING GEL T', image: '/assets/product-bariederm-clean.png' },
+  depidermClean: { sku: 'DEPIDERM CLEANSING FOAM T', image: '/assets/product-depiderm-clean.png' },
+  xemoseClean: { sku: 'XEMOSE C8+ CLEANSING OIL T', image: '/assets/product-xemose-clean.png' },
 };
+
+/** The image path when the asset ships with the app, else '' (the UI then shows a neutral mark). */
+function shippedImage(image: string): string {
+  return existsSync(path.join(process.cwd(), 'public', image)) ? image : '';
+}
 
 export function consentSha256(): string {
   return createHash('sha256').update(consentFullText(), 'utf8').digest('hex');
@@ -41,7 +51,7 @@ export async function seed(db: PostgresJsDatabase<typeof schema>) {
           name: c.name,
           category: c.category,
           descriptionId: c.description,
-          image: PRODUCT_SKUS[key].image,
+          image: shippedImage(PRODUCT_SKUS[key].image),
           sortOrder: i,
         })
         .onConflictDoNothing()
@@ -50,7 +60,7 @@ export async function seed(db: PostgresJsDatabase<typeof schema>) {
       // Image paths belong to the code (assets ship with it); keep existing rows in step.
       await tx
         .update(schema.products)
-        .set({ image: PRODUCT_SKUS[key].image })
+        .set({ image: shippedImage(PRODUCT_SKUS[key].image) })
         .where(eq(schema.products.key, key));
     }
     const existing = await tx

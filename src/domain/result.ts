@@ -55,7 +55,7 @@ export function computeResult(input: ResultInput, cfg: ScoringConfig = SCORING_C
     basis: fusion.basis,
     raisedByPhoto: fusion.raisedByPhoto,
     recommendation: { keys, variant: rec.variant, baseVariant: rec.baseVariant },
-    routine: buildRoutine(keys, fusion.finalProfile),
+    routine: buildRoutine(keys, fusion.finalProfile, q.concern, input.activeProducts),
     safetyPositive,
     doctorSuggested: safetyPositive || (fusion.finalProfile === 'fragile' && photo.doctorSuggested),
   };

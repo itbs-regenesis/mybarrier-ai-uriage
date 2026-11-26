@@ -10,7 +10,7 @@ import { canStartConsultation, canUsePhoto, resolveConsentChoice } from '@/domai
 import { AnswersSchema, CreateConsultationSchema, EmailFieldsSchema, OutcomeSchema } from '@/domain/api';
 import { DA_NAMES, GUARDIAN_STORES } from '@/domain/event';
 import { ObservationSchema, observationJsonSchema } from '@/domain/observation';
-import { buildRoutine } from '@/domain/routine';
+import { buildRoutine, routineCleanser } from '@/domain/routine';
 import { uuidv7, UUID_RE } from '@/domain/uuid';
 import { makeObservation } from './fixtures';
 
@@ -220,6 +220,24 @@ describe('routine', () => {
     const r = buildRoutine(['hyseacClean', 'hyseac3', 'bariederm'], 'fragile');
     expect(r.evening.map((s) => s.product)).toEqual(['hyseacClean', 'hyseac3', 'bariederm']);
     expect(r.keepShort).toBe(true);
+  });
+
+  it('uses the URIAGE cleanser of the concern when none is recommended (D091)', () => {
+    const all = new Set<string>(['bariedermClean', 'depidermClean', 'xemoseClean', 'hyseacClean']);
+    const first = (
+      keys: Parameters<typeof buildRoutine>[0],
+      p: Parameters<typeof buildRoutine>[1],
+      c: Parameters<typeof routineCleanser>[0],
+    ) => buildRoutine(keys, p, c, all).evening[0]!.product;
+    expect(first(['thermal', 'gel', 'serum'], 'stable', 'barrier')).toBe('bariedermClean');
+    expect(first(['xemose', 'thermal', 'gel'], 'stressed', 'dry')).toBe('xemoseClean');
+    expect(first(['depiderm', 'thermal', 'gel'], 'stable', 'darkspot')).toBe('depidermClean');
+    expect(first(['depiderm', 'thermal', 'bariederm'], 'fragile', 'darkspot')).toBe('bariedermClean');
+    expect(first(['hyseacClean', 'hyseac3', 'serum'], 'stable', 'blemish')).toBe('hyseacClean');
+    // An inactive cleanser falls back to the generic step, never to another product.
+    expect(
+      buildRoutine(['thermal', 'gel', 'serum'], 'stable', 'barrier', new Set()).evening[0]!.product,
+    ).toBeNull();
   });
 
   it('keeps intensive repair care for the evening when a day moisturizer exists', () => {

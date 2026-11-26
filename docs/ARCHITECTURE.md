@@ -57,7 +57,7 @@ The app is online only (D081). If a request fails, the flow stops on one screen 
 
 ## 5. Recommendation
 
-`recommend(profile, concern, context)` reproduces the prototype's mapping and photo override exactly; `onlyActive` drops inactive products (never substitutes); `buildRoutine` lays the products out as morning and evening steps (a generic "gentle cleanser" step when no cleanser is recommended; intensive repair care moves to the evening when a day moisturizer exists; no sun step because the prototype map has no sun product). Follow-up re-check in 2 to 4 weeks.
+`recommend(profile, concern, context)` reproduces the prototype's mapping and photo override exactly; `onlyActive` drops inactive products (never substitutes); `buildRoutine` lays the products out as morning and evening steps (the cleanser step uses the concern's URIAGE cleanser when none is recommended, D091, or a generic "gentle cleanser" step when that product is inactive; intensive repair care moves to the evening when a day moisturizer exists; no sun step because the prototype map has no sun product). Follow-up re-check in 2 to 4 weeks.
 
 ## 6. Photo pipeline and overlays
 

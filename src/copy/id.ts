@@ -409,6 +409,21 @@ export const products: Record<ProductKey, { name: string; category: string; desc
   },
   depiderm: { name: 'Dépiderm Booster Serum', category: 'Serum', description: 'Routine untuk dark spot' },
   xemose: { name: 'Xémose C8+ Balm', category: 'Balm', description: 'Kenyamanan untuk kulit kering' },
+  bariedermClean: {
+    name: 'Bariéderm Cica Cleansing Gel',
+    category: 'Cleanser',
+    description: 'Cleanser gel lembut dari rangkaian Bariéderm',
+  },
+  depidermClean: {
+    name: 'Dépiderm Cleansing Foam',
+    category: 'Cleanser',
+    description: 'Cleanser foam dari rangkaian Dépiderm',
+  },
+  xemoseClean: {
+    name: 'Xémose C8+ Cleansing Oil',
+    category: 'Cleanser',
+    description: 'Cleansing oil untuk kulit kering',
+  },
 };
 
 export const steps: Record<StepType, string> = {

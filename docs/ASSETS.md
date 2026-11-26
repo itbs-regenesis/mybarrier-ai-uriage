@@ -15,6 +15,7 @@ Source: `../URIAGE_Skin_Barrier_Check_Standalone.html` (embedded base64 `data:` 
 | `product-gel.png` | `products.gel` and hero image | PNG 176x550, 58,216 B | `1834b374e2c01462` |
 | `product-bariederm.png` | `products.bariederm` | PNG 190x550, 95,514 B | `28817f9f6200bab6` |
 | `product-hyseac-clean.png` | `products.hyseacClean` | PNG 294x550, 138,967 B | `6177be215556747e` |
+| `product-bariederm-clean.png`, `product-depiderm-clean.png`, `product-xemose-clean.png` | routine cleansers (D091) | To be supplied by the brand (O31) | |
 | `product-hyseac3.jpg` | Source of `product-hyseac3.png` (D084); also the JPEG fixture of the API tests | JPEG 378x529, 13,391 B | `4b9db302787ee653` |
 | `product-hyseac3.png` | `products.hyseac3`, background removed (D084) | PNG, transparent | see git |
 | `product-depiderm.jpg` | Source of `product-depiderm.png` (D084) | JPEG 365x547, 21,526 B | `de3859e405b7a831` |

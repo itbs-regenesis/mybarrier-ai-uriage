@@ -11,6 +11,10 @@ export const PRODUCT_KEYS = [
   'hyseac3',
   'depiderm',
   'xemose',
+  // Routine cleansers (D091): not in the prototype map; used only for the cleanser step of the routine.
+  'bariedermClean',
+  'depidermClean',
+  'xemoseClean',
 ] as const;
 export type ProductKey = (typeof PRODUCT_KEYS)[number];
 

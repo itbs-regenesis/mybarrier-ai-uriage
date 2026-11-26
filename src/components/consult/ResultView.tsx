@@ -171,7 +171,7 @@ export function ResultView({ docRef, ...p }: Props) {
     return (
       <li className="step" key={`${s.step}-${i}`}>
         <span className="step-n">{i + 1}</span>
-        {prod ? (
+        {prod?.image ? (
           <img src={prod.image} alt="" />
         ) : (
           <span className="ph" aria-hidden="true">

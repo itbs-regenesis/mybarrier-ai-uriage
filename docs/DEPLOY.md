@@ -96,7 +96,7 @@ There are no user accounts (event edition). The analysis opens at `https://<subd
 ## 5. Store tablets
 
 1. Open `https://<subdomain>` in Chrome and add it to the home screen (installs the PWA).
-2. Run one consultation while online so the app shell, illustrations, and the face detector are cached for offline use.
+2. Check the tablet's internet connection (the app is online only) and run one test consultation.
 3. Allow the camera when asked the first time (it is requested only at the photo step, after both consents).
 4. Give each DA the one-page guide `docs/RUNBOOK_DA.md`.
 
@@ -204,7 +204,9 @@ Migrations only move forward. If the failed update included a new migration that
 | `migrate` exits non-zero | `docker compose logs migrate`; a changed consent text without a new version stops the seed on purpose |
 | Login works but every write says "Permintaan ditolak demi keamanan" | `APP_URL` must equal the exact public origin the browser uses |
 | Everyone shares one rate limit | `TRUSTED_PROXY` must match the front door (caddy or cloudflare) |
-| Result says photo analysis is unavailable | Admin > Penggunaan AI: kill switch off, daily cap, or monthly budget reached; or the device is offline |
+| Result says photo analysis is unavailable | Admin > Penggunaan AI: kill switch off, daily cap, or monthly budget reached |
+| "Koneksi internet terputus" or "Sebentar, ada kendala" | The tablet lost internet, or the app is not reachable (`/api/health`); fix and tap "Coba Lagi" |
+| Animations look static | The device has reduced motion on (Windows: Settings > Accessibility > Visual effects > Animation effects; Android: Remove animations). The app then runs a gentle mode (D082) |
 | Email not arriving | `EMAIL_PROVIDER` still `mock`, sender domain not verified, or the mail is in spam; run `scripts/email-test.ts` and check `docker compose logs app` for `email.failed` |
 | Admin page says it is not enabled | `ADMIN_PASSWORD` is empty in `.env` |
 | Camera does not start | The site must be HTTPS; check the browser camera permission; the upload fallback still works |

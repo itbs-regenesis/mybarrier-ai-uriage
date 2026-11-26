@@ -102,7 +102,15 @@ export function route<B = undefined, Q = undefined>(
       }
       logger.error(
         {
-          err: err instanceof Error ? { name: err.name, message: err.message } : 'unknown',
+          err:
+            err instanceof Error
+              ? {
+                  name: err.name,
+                  message: err.message,
+                  // The stack helps in development; production logs stay minimal.
+                  ...(process.env.NODE_ENV === 'production' ? {} : { stack: err.stack }),
+                }
+              : 'unknown',
           path: req.nextUrl.pathname,
           ms: Date.now() - started,
         },

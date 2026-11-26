@@ -74,7 +74,8 @@ export function useReveal<T extends HTMLElement>(deps: unknown[] = []): RefObjec
     const root = ref.current;
     if (!root) return;
     const items = [...root.querySelectorAll<HTMLElement>('.reveal')];
-    if (prefersReducedMotion() || !('IntersectionObserver' in window)) {
+    // In reduced-motion mode the reveal is a fade only (CSS), so it still runs.
+    if (!('IntersectionObserver' in window)) {
       items.forEach((i) => i.classList.add('in'));
       return;
     }
@@ -100,10 +101,6 @@ export function useReveal<T extends HTMLElement>(deps: unknown[] = []): RefObjec
 export function useCountUp(target: number, ms = 1100): number {
   const [v, setV] = useState(0);
   useEffect(() => {
-    if (prefersReducedMotion()) {
-      const t = setTimeout(() => setV(target), 0);
-      return () => clearTimeout(t);
-    }
     let frame = 0;
     const start = performance.now();
     const tick = (now: number) => {
@@ -131,7 +128,7 @@ export const RIPPLE_SELECTOR =
  */
 export function usePremiumEffects(): void {
   useEffect(() => {
-    if (prefersReducedMotion()) return;
+    // Light and press feedback stay on in reduced-motion mode: nothing here moves content (D082).
     let frame = 0;
     const move = (e: PointerEvent) => {
       const el = (e.target as Element | null)?.closest<HTMLElement>(FX_SELECTOR);
@@ -180,7 +177,8 @@ type ViewTransitionDocument = Document & { startViewTransition?: (cb: () => void
  */
 export function withViewTransition(update: () => void): void {
   const d = document as ViewTransitionDocument;
-  if (typeof d.startViewTransition !== 'function' || prefersReducedMotion() || document.hidden) {
+  // In reduced-motion mode the CSS turns the transition into a plain cross-fade (D082).
+  if (typeof d.startViewTransition !== 'function' || document.hidden) {
     update();
     return;
   }

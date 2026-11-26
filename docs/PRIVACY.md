@@ -25,7 +25,7 @@ Context: Indonesian Personal Data Protection Law (UU PDP No. 27 of 2022). Facial
 
 **Never stored**: customer name, phone, email address, address, date of birth, raw IP address, face photo, face landmarks, the emailed PDF. There are no user accounts (event edition).
 
-**On the device** (store tablet): during a consultation, photos and landmarks live in browser memory only and are discarded by "Konsultasi Baru", the inactivity timeout, or closing the page. When offline, a questionnaire-only consultation bundle (age range, answers, consent flags) and the outcome wait in IndexedDB until synced, then are deleted. The service worker never caches API responses.
+**On the device** (store tablet): during a consultation, photos and landmarks live in browser memory only and are discarded by "Mulai Konsultasi Baru", the inactivity timeout, or closing the page. The app is online only (D081): nothing is stored on the device (no outbox, no service worker cache).
 
 ## 3. Consent mechanics
 
@@ -73,7 +73,7 @@ Context: Indonesian Personal Data Protection Law (UU PDP No. 27 of 2022). Facial
 | 18 | Paid tier enforced: `AI_PROVIDER=gemini` refuses to start without `GEMINI_PAID_TIER_CONFIRMED=true` | Done | `src/server/env.ts` |
 | 19 | Dependency audit in `npm run check` (`npm audit --omit=dev --audit-level=high`) | Done | `package.json` |
 | 20 | CSV export neutralises spreadsheet formulas | Done, tested | `src/domain/csv.ts` |
-| 21 | Inactivity wipe of customer state; no customer data in the service worker cache | Done, tested | `useInactivity.ts`, `public/sw.js` |
+| 21 | Inactivity wipe of customer state; nothing stored on the device (online only) | Done, tested | `useInactivity.ts`, `AppShell.tsx` |
 | 22 | Backups daily, restore script, restore drill documented | Done | `docker/ops`, DEPLOY.md |
 
 ## 7. Items for Legal review **[LEGAL]**

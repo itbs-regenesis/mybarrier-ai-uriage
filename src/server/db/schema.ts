@@ -53,7 +53,7 @@ export const consultations = pgTable(
     id: uuid().primaryKey(),
     ageRange: text().notNull(),
     status: text().notNull().default('started'),
-    /** Created from an offline bundle synced later. */
+    /** Created by the retired offline edition (always false since D081; kept for older rows). */
     offline: boolean().notNull().default(false),
     startedAt: ts().notNull().defaultNow(),
     finishedAt: ts(),

@@ -23,7 +23,6 @@ type Props = {
   captures: Partial<Record<Angle, Capture>>;
   analyses: Partial<Record<Angle, { observation: Observation; usable: boolean }>>;
   products: Record<string, ProductInfo>;
-  pendingOffline: boolean;
   photoNotice: 'fallback' | 'partial' | null;
   docRef: RefObject<HTMLDivElement | null>;
   onRecord: () => void;
@@ -415,12 +414,6 @@ export function ResultView({ docRef, ...p }: Props) {
           <em>{copy.result.disclaimer}</em>
         </p>
       </div>
-
-      {p.pendingOffline && (
-        <p className="notice info" role="status" style={{ marginTop: 12 }}>
-          {copy.result.pendingOffline}
-        </p>
-      )}
       <div className="result-actions">
         <button className="btn btn-secondary btn-lg" onClick={p.onEmail} data-testid="send-email">
           ✉ {copy.result.sendEmail}

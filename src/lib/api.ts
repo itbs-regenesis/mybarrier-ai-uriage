@@ -1,6 +1,6 @@
 'use client';
 
-/** Browser API client: JSON, CSRF header, stable error codes, and a distinct NETWORK error for offline handling. */
+/** Browser API client: JSON, CSRF header, stable error codes, and a distinct NETWORK error for connection problems. */
 export class ApiClientError extends Error {
   constructor(
     public readonly code: string,

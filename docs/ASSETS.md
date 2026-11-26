@@ -9,14 +9,16 @@ Source: `../URIAGE_Skin_Barrier_Check_Standalone.html` (embedded base64 `data:` 
 | File (`public/assets/`) | Used in prototype as | Format, size | SHA-256 (first 16) |
 |---|---|---|---|
 | `hero-background.png` | Welcome hero background (CSS) | PNG 1920x1080, 3,445,554 B (not committed, D049) | `66a7587f1567c178` |
-| `logo-uriage.png` | Top bar logo, alt "URIAGE Eau Thermale" | PNG 595x223, 12,244 B | `c4f4f850ab322146` |
+| `logo-uriage.png` | Top bar logo, alt "URIAGE Eau Thermale" | PNG 595x223, black on transparent since D084 (was white background, 12,244 B, `c4f4f850ab322146`) | see git |
 | `product-thermal.png` | `products.thermal` and hero image | PNG 153x550, 80,473 B | `eeacebc41e302055` |
 | `product-serum.png` | `products.serum` and hero image | PNG 200x393, 47,043 B | `14117d33946fb569` |
 | `product-gel.png` | `products.gel` and hero image | PNG 176x550, 58,216 B | `1834b374e2c01462` |
 | `product-bariederm.png` | `products.bariederm` | PNG 190x550, 95,514 B | `28817f9f6200bab6` |
 | `product-hyseac-clean.png` | `products.hyseacClean` | PNG 294x550, 138,967 B | `6177be215556747e` |
-| `product-hyseac3.jpg` | `products.hyseac3` | JPEG 378x529, 13,391 B | `4b9db302787ee653` |
-| `product-depiderm.jpg` | `products.depiderm` | JPEG 365x547, 21,526 B | `de3859e405b7a831` |
+| `product-hyseac3.jpg` | Source of `product-hyseac3.png` (D084); also the JPEG fixture of the API tests | JPEG 378x529, 13,391 B | `4b9db302787ee653` |
+| `product-hyseac3.png` | `products.hyseac3`, background removed (D084) | PNG, transparent | see git |
+| `product-depiderm.jpg` | Source of `product-depiderm.png` (D084) | JPEG 365x547, 21,526 B | `de3859e405b7a831` |
+| `product-depiderm.png` | `products.depiderm`, background removed (D084) | PNG, transparent | see git |
 | `product-xemose.png` | `products.xemose` | PNG 251x550, 84,719 B | `331a70b2fd77eb47` |
 
 `hero-background.webp` (1600 px wide, 22,540 B) was produced from the original by `scripts/optimize-hero.ts` (D049); the 3.4 MB original is not committed and can be re-extracted from the prototype.

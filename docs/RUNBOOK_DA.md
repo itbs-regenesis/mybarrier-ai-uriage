@@ -25,7 +25,7 @@
 
 - **Jangan pernah** menyebut nama penyakit, mendiagnosis, atau menjanjikan hasil pengobatan.
 - **Kamera tidak bisa dibuka:** periksa izin kamera di Chrome, lalu tekan **Coba Lagi**. Bila tetap gagal, gunakan **Lanjutkan tanpa foto**; hasil disusun dari kuesioner.
-- **Offline:** bila internet terputus, hasil disusun dari kuesioner dan data terkirim otomatis begitu koneksi kembali. Jangan hapus data browser.
+- **Internet wajib:** aplikasi hanya berjalan online. Bila koneksi terputus, muncul layar "Koneksi internet terputus"; sambungkan internet lalu ketuk **Coba Lagi** (jawaban pelanggan tidak hilang). Bila gagal menyimpan Catat Hasil Konsultasi, isian tetap ada, cukup simpan ulang.
 - **Banner "DRAFT"** di form Catat Hasil berarti teks persetujuan belum disetujui Legal: konsultasi dengan pelanggan sungguhan belum boleh dimulai.
 - **Permintaan hapus data:** catat tanggal, jam, dan toko konsultasi, lalu teruskan ke admin Regenesis.
 - Masalah teknis: hubungi admin Regenesis.

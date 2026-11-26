@@ -2,7 +2,6 @@
 
 import { useEffect, useSyncExternalStore, type ReactNode } from 'react';
 import * as copy from '@/copy/id';
-import { startOutbox } from '@/lib/outbox';
 import { usePremiumEffects } from '@/lib/effects';
 
 function subscribeOnline(cb: () => void) {
@@ -16,9 +15,10 @@ function subscribeOnline(cb: () => void) {
 
 /**
  * Page frame (owner request 2026-11-26): the header shows only the URIAGE logo and the product name,
- * the footer one line. Also starts the offline outbox and registers the service worker.
+ * the footer one line. The app is online only (D081): it removes any service worker and cache left by
+ * the earlier offline edition, and shows a banner while the connection is lost.
  */
-export function AppShell({ children, outbox = true }: { children: ReactNode; outbox?: boolean }) {
+export function AppShell({ children }: { children: ReactNode }) {
   const online = useSyncExternalStore(
     subscribeOnline,
     () => navigator.onLine,
@@ -28,12 +28,25 @@ export function AppShell({ children, outbox = true }: { children: ReactNode; out
   usePremiumEffects();
 
   useEffect(() => {
-    if (!outbox) return;
-    startOutbox();
-    if ('serviceWorker' in navigator && process.env.NODE_ENV === 'production') {
-      navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(() => {});
+    if ('serviceWorker' in navigator) {
+      void navigator.serviceWorker
+        .getRegistrations()
+        .then((rs) => Promise.all(rs.map((r) => r.unregister())))
+        .catch(() => {});
     }
-  }, [outbox]);
+    if ('caches' in window) {
+      void caches
+        .keys()
+        .then((keys) => Promise.all(keys.map((k) => caches.delete(k))))
+        .catch(() => {});
+    }
+    // Earlier offline edition: drop its IndexedDB outbox (it could only replay outdated requests).
+    try {
+      indexedDB.deleteDatabase('skinbarrier');
+    } catch {
+      /* not available */
+    }
+  }, []);
 
   return (
     <div className="app">

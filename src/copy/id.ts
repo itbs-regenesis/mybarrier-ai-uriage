@@ -23,7 +23,7 @@ export const app = {
   skipToContent: 'Lewati ke konten utama',
   draftBanner:
     'DRAFT: teks persetujuan belum disetujui Legal. Pilot dengan pelanggan sungguhan belum boleh dimulai.',
-  offline: 'Koneksi internet sedang terputus. Data akan dikirim otomatis begitu koneksi kembali.',
+  offline: 'Koneksi internet terputus. Analisis ini membutuhkan internet, periksa koneksi tablet.',
 };
 
 export const welcome = {
@@ -212,11 +212,7 @@ export const photo = {
   fallbackSkip: 'Lanjutkan tanpa foto',
   fallbackNote: 'Hasil akan disusun dari jawaban kuesionermu saja.',
   seeResult: 'Lihat Hasil',
-  offlineNote: 'Analisis foto butuh koneksi internet. Hasil akan disusun dari jawaban kuesionermu.',
   aiUnavailable: 'Analisis foto sedang tidak tersedia. Hasil akan disusun dari jawaban kuesionermu.',
-  serverError:
-    'Server sedang tidak merespons, jadi sesi foto belum bisa dimulai. Coba lagi sebentar, atau lihat hasil dari jawaban kuesionermu.',
-  serverErrorTitle: 'Sebentar, ada kendala',
   hints: {
     no_face: 'Wajah belum terlihat, yuk masuk ke bingkai',
     multiple_faces: 'Pastikan hanya satu wajah di kamera',
@@ -467,7 +463,6 @@ export const result = {
     'Hasil ini merupakan penilaian visual dan edukatif, bukan diagnosis medis. Untuk keluhan kulit yang menetap, perih, bengkak, atau memburuk, silakan berkonsultasi dengan dokter.',
   recordOutcome: 'Catat Hasil Konsultasi',
   sendEmail: 'Kirim Analisis ke Email',
-  pendingOffline: 'Hasil tersimpan di perangkat dan akan dikirim otomatis begitu koneksi kembali.',
 };
 
 /** Summary sentence templates (src/domain/summary.ts). */
@@ -509,7 +504,6 @@ export const outcome = {
   save: 'Simpan Hasil',
   saving: 'Menyimpan...',
   saved: 'Hasil konsultasi tersimpan. Terima kasih!',
-  queued: 'Tersimpan di perangkat dan akan dikirim otomatis begitu koneksi kembali.',
   back: 'Kembali ke hasil',
   newConsultation: 'Mulai Konsultasi Baru',
   noPurchaseRule: 'Tanpa pembelian, jumlah SKU dan nilai keranjang otomatis 0.',
@@ -556,6 +550,17 @@ export const emailMessage = {
 export const inactivity = {
   warning: 'Layar akan kembali ke awal dalam {seconds} detik untuk menjaga privasimu.',
   stay: 'Saya masih di sini',
+};
+
+/** Connection or server problems (online only, D081). Answers stay on screen for the retry. */
+export const problem = {
+  networkTitle: 'Koneksi internet terputus',
+  networkBody:
+    'Pastikan tablet terhubung ke internet, lalu ketuk Coba Lagi. Jawabanmu masih aman di layar ini.',
+  serverTitle: 'Sebentar, ada kendala',
+  serverBody: 'Server belum merespons. Tunggu sebentar, lalu ketuk Coba Lagi.',
+  retry: 'Coba Lagi',
+  restart: 'Mulai dari Awal',
 };
 
 export const errors: Record<string, string> = {

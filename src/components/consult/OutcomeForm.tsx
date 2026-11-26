@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import * as copy from '@/copy/id';
+import { ApiClientError } from '@/lib/api';
 import type { OutcomeBody } from '@/domain/api';
 import { DA_NAMES, GUARDIAN_STORES, type DaName, type GuardianStore } from '@/domain/event';
 import { useFocusHeading } from './screens';
@@ -54,8 +55,10 @@ export function OutcomeForm({
         reward,
         notes: notes.trim().slice(0, 500),
       });
-    } catch {
-      setError(copy.errors.INTERNAL!);
+    } catch (e) {
+      // Online only (D081): nothing is queued; the entries stay so the DA can retry.
+      const network = !(e instanceof ApiClientError) || e.code === 'NETWORK' || !navigator.onLine;
+      setError(network ? copy.errors.NETWORK! : copy.errors.INTERNAL!);
     } finally {
       setSaving(false);
     }

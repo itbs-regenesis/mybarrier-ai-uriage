@@ -10,7 +10,7 @@ import { AdminLogin } from '@/components/admin/AdminLogin';
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   if (!adminEnabled()) {
     return (
-      <AppShell outbox={false}>
+      <AppShell>
         <div className="shell narrow card">
           <h1 className="title-md">{copy.admin.title}</h1>
           <p>{copy.admin.disabled}</p>
@@ -20,7 +20,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   }
   if (!(await isAdmin())) {
     return (
-      <AppShell outbox={false}>
+      <AppShell>
         <div className="shell narrow">
           <AdminLogin />
         </div>
@@ -28,7 +28,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
     );
   }
   return (
-    <AppShell outbox={false}>
+    <AppShell>
       {!env().CONSENT_APPROVED && (
         <p className="banner-draft shell" role="note">
           {copy.app.draftBanner}

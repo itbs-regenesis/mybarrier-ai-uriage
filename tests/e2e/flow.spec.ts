@@ -237,9 +237,8 @@ test('AI failure falls back to the questionnaire result', async ({ page }) => {
   await expect(page.getByTestId('products').locator('[data-sku="depiderm"]')).toBeVisible();
 });
 
-test('offline: questionnaire-only result and outcome queue, then sync', async ({ page, context }) => {
+test('online only: a lost connection stops on a retry screen, then continues', async ({ page, context }) => {
   await prepare(page);
-  const before = await count('consultations where offline = true');
   await page.getByTestId('start').click();
   await page.getByTestId('consent-a').check();
   await page.getByTestId('consent-b').check();
@@ -247,31 +246,34 @@ test('offline: questionnaire-only result and outcome queue, then sync', async ({
   await context.setOffline(true);
   await page.getByTestId('age-45-54').click();
   await answerAll(page, [2, 1, 2, 1, 2, 3]);
-  await expect(page.getByText('butuh koneksi internet')).toBeVisible();
-  await page.getByTestId('back-to-start').click();
-  await expect(page.getByTestId('profile-card')).toHaveAttribute('data-profile', 'stressed');
-  await expect(page.getByText('dikirim otomatis begitu koneksi kembali').first()).toBeVisible();
-  await page.getByTestId('record-outcome').click();
-  await page.getByTestId('store').selectOption('GUARD PLAZA SENAYAN');
-  await page.getByTestId('da').selectOption('NINO');
-  await page.getByTestId('purchase-no').click();
-  await page.getByTestId('outcome-save').click();
-  await expect(page.getByText('Tersimpan di perangkat')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Koneksi internet terputus' })).toBeVisible();
+  await expect(page.getByText('Koneksi internet terputus. Analisis ini membutuhkan internet')).toBeVisible();
+  // Nothing is queued on the device any more (D081).
+  expect(await page.evaluate(async () => (await indexedDB.databases()).map((d) => d.name))).not.toContain(
+    'skinbarrier',
+  );
   await context.setOffline(false);
+  await page.getByTestId('back-to-start').click();
+  await expect(page.getByTestId('shutter')).toBeVisible({ timeout: 30_000 });
+});
+test('reduced motion keeps a gentle mode: illustration loops and hover light still run', async ({ page }) => {
+  // Windows "Animation effects" off or Android "Remove animations" reports reduced motion (D082).
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await prepare(page);
+  await consentAndAge(page);
+  await expect(page.locator('.illus svg .a-pulse')).toBeVisible();
+  const loops = await page
+    .locator('.illus svg .a-pulse')
+    .evaluate((el) => el.getAnimations().filter((x) => x.playState === 'running').length);
+  expect(loops).toBeGreaterThan(0);
+  // No travelling background in this mode.
+  await expect(page.locator('.bg-bubbles')).toBeHidden();
+  // Hover light exists only for a real pointer (touch tablets get the press ripple instead).
+  if (!(await page.evaluate(() => matchMedia('(hover: hover)').matches))) return;
+  await page.getByTestId('opt-0').hover();
   await expect
-    .poll(async () => count('consultations where offline = true'), { timeout: 40_000 })
-    .toBe(before + 1);
-  await expect
-    .poll(
-      async () =>
-        Number(
-          (
-            await sql`select count(*)::int as n from outcomes where store_name = 'GUARD PLAZA SENAYAN' and da_name = 'NINO'`
-          )[0]!.n,
-        ),
-      { timeout: 40_000 },
-    )
-    .toBeGreaterThan(0);
+    .poll(() => page.getByTestId('opt-0').evaluate((el) => getComputedStyle(el, '::after').opacity))
+    .toBe('1');
 });
 
 test('inactivity wipes the screen back to welcome', async ({ page }) => {
@@ -288,6 +290,12 @@ test('accessibility and no horizontal scroll on key screens', async ({ page }) =
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await prepare(page, 'mild');
   const check = async (label: string) => {
+    // Measure the settled screen: finite entrance fades must finish first (loops keep running).
+    await page.waitForFunction(() =>
+      document
+        .getAnimations()
+        .every((x) => x.playState !== 'running' || x.effect?.getComputedTiming().iterations === Infinity),
+    );
     const a = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa']).analyze();
     const serious = a.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical');
     expect(

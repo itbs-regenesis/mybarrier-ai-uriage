@@ -19,8 +19,8 @@ export const PRODUCT_SKUS: Record<(typeof PRODUCT_KEYS)[number], { sku: string; 
   gel: { sku: 'CICA DAILY GEL-CREAM T', image: '/assets/product-gel.png' },
   bariederm: { sku: 'BARIEDERM CICA-CREAM T 40 ML', image: '/assets/product-bariederm.png' },
   hyseacClean: { sku: 'HYSEAC GEL NETTOYANT T 150ML', image: '/assets/product-hyseac-clean.png' },
-  hyseac3: { sku: 'HYSEAC 3-REGUL+ T', image: '/assets/product-hyseac3.jpg' },
-  depiderm: { sku: 'DEPIDERM BOOSTER SERUM B', image: '/assets/product-depiderm.jpg' },
+  hyseac3: { sku: 'HYSEAC 3-REGUL+ T', image: '/assets/product-hyseac3.png' },
+  depiderm: { sku: 'DEPIDERM BOOSTER SERUM B', image: '/assets/product-depiderm.png' },
   xemose: { sku: 'XEMOSE C8+ SOOTHING BALM T 200 ML', image: '/assets/product-xemose.png' },
 };
 
@@ -47,6 +47,11 @@ export async function seed(db: PostgresJsDatabase<typeof schema>) {
         .onConflictDoNothing()
         .returning({ key: schema.products.key });
       report.products += r.length;
+      // Image paths belong to the code (assets ship with it); keep existing rows in step.
+      await tx
+        .update(schema.products)
+        .set({ image: PRODUCT_SKUS[key].image })
+        .where(eq(schema.products.key, key));
     }
     const existing = await tx
       .select({ sha: schema.consentVersions.sha256 })

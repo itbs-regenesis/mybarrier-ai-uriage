@@ -7,7 +7,7 @@ One Next.js 16 service (App Router, standalone Node server) in front of one Post
 ```
 Tablet or phone browser (PWA)
   consent gate -> age -> questionnaire -> [camera + MediaPipe quality gate -> 1024 px JPEG, EXIF stripped]
-  IndexedDB outbox (offline consultations, outcomes)      service worker (shell, illustrations, MediaPipe)
+  online only (D081): no outbox, no service worker cache; a lost connection stops on a retry screen
         | HTTPS (Caddy or Cloudflare Tunnel)
         v
 Next.js server (no login; admin behind ADMIN_PASSWORD)
@@ -28,19 +28,19 @@ Next.js server (no login; admin behind ADMIN_PASSWORD)
 | `src/app/api` | Thin route handlers | Declared with `route()`; no business logic |
 | `src/app/*` pages | Server components that load data and render client components | Role checks on the server; hiding is only courtesy |
 | `src/components` | UI | All text from `src/copy/id.ts` |
-| `src/lib` | Browser helpers | API client, outbox, MediaPipe loader, capture, overlay |
+| `src/lib` | Browser helpers | API client, MediaPipe loader, capture, overlay, PDF, UI effects |
 
 ## 3. Consultation flow and data (event edition)
 
 1. **Welcome** at `/` (no login), then **consent**: A and B are both required (the photo step is mandatory). Nothing is stored and no camera is requested yet. Decline ends the session with nothing stored.
 2. **Age range**. Under 18 ends the session with nothing stored. Otherwise the client generates a UUIDv7 and calls `POST /api/consultations` with the consent payload: the consultation row and the consent evidence row are created in one transaction.
 3. **Six questions** (auto-advance). The answer set is saved with `PUT /answers`.
-4. **Three photos**, straight after the questions: front, left, right, one full screen. MediaPipe checks run live on the device on the same 3:4 crop the preview shows. The shutter freezes the frame at once; the frozen still is processed (unmirrored JPEG, at most 1024 px, EXIF dropped) and sent to `POST /photos/analyze`, all angles in parallel under a 25 second limit. If the camera cannot be used at all, a small fallback continues without photos; if the AI is unavailable or the device is offline, the questionnaire result is shown.
+4. **Three photos**, straight after the questions: front, left, right, one full screen. MediaPipe checks run live on the device on the same 3:4 crop the preview shows. The shutter freezes the frame at once; the frozen still is processed (unmirrored JPEG, at most 1024 px, EXIF dropped) and sent to `POST /photos/analyze`, all angles in parallel under a 25 second limit. If the camera cannot be used at all, a small fallback continues without photos; if the AI is unavailable (kill switch, caps), the server computes the questionnaire result.
 5. **Result**: `POST /result` computes the authoritative result on the server from stored answers and analyses and stores it with `scoring_version`.
 6. **Email (optional)**: the browser renders the result sections into an A4 PDF and posts it with the typed address and a specific consent to `POST /email`; the server forwards it through the email provider and stores neither.
 7. **Outcome**: the DA picks the Guardian store and their name from fixed lists and posts `POST /outcome` with an `Idempotency-Key`.
 
-If the network fails at any point, the flow finishes as questionnaire-only: the same domain code computes the result on the device and the bundle waits in the IndexedDB outbox until `POST /api/consultations/offline-sync` accepts it (idempotent). Outcomes queue the same way.
+The app is online only (D081). If a request fails, the flow stops on one screen ("Koneksi internet terputus" or "Sebentar, ada kendala") whose "Coba Lagi" repeats exactly the failed step (creating the consultation, saving the answers, or computing the result); the answers and photo analyses stay in memory meanwhile. A failed outcome save keeps the form filled for a retry. Nothing is queued on the device.
 
 "Mulai Konsultasi Baru" and the inactivity timeout (90 seconds on consent and result screens, twice that elsewhere) reset all customer state, revoke object URLs, and unmount the canvases and the camera.
 
@@ -82,9 +82,9 @@ If the network fails at any point, the flow finishes as questionnaire-only: the 
 - Database: the app role cannot change the audit log (privileges and trigger), cannot delete consent evidence, and can update only the consent B and withdrawal columns.
 - Audit log: admin logins and failures, settings and product changes, exports, deletions, emails sent (no address), purges.
 
-## 9. Offline
+## 9. Online only (D081)
 
-A hand-written service worker (`public/sw.js`) precaches assets and illustrations, caches Next static chunks and the MediaPipe runtime on first use, keeps a network-first copy of `/`, and never caches API calls. The outbox retries on reconnect, on tab focus, and every 15 seconds; a network error or 5xx keeps the item; a 4xx other than 409 marks it failed and visible.
+There is no offline mode: every store has internet. `public/sw.js` is a retired worker that deletes the caches of the earlier offline edition and unregisters itself; the app shell also unregisters any worker, clears caches, and deletes the old IndexedDB outbox on load. A banner shows while the browser reports no connection.
 
 ## 10. Future extension: QR self-scan (not built, OPEN_ITEMS O16)
 

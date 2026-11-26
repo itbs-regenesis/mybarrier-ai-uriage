@@ -147,3 +147,13 @@ Bugs found in the second review and fixed: the camera did not freeze (CSS overro
 Verification: `npm run check` (format, lint, typecheck, 100 unit tests, dependency audit with 0 vulnerabilities), production build, 23 integration tests, Playwright end to end on tablet landscape, tablet portrait, and phone: 21 passed, 3 skipped by design (tablet-only checks on the phone project).
 
 Open for the owner: O26 to O29 in OPEN_ITEMS.md (Legal review of consent v0.2, erasure without a deletion code, email consent and provider terms).
+
+## 10. Revision 2 (owner feedback, 2026-11-26 evening)
+
+| Owner report or request | Cause and change |
+|---|---|
+| "Sebentar, ada kendala" and `offline-sync` 500 "reading 'replace'" | The dev server kept a database client built from the schema before the event edition on `globalThis`; every write failed. The client is now rebuilt when the schema module reloads (D083). Verified on the owner's running server without a restart |
+| Animations and hover effects not visible | The owner's PC has Windows "Animation effects" off, so the browser asks for reduced motion and the app switched every effect off. Reduced motion is now a gentle mode (D082): no travelling motion, but light, colour, fades, hover and press feedback, the score count, and the illustration loops stay |
+| Question illustrations should animate | All six already had loops; they were silenced by the setting above. Covered by a new e2e test with reduced motion |
+| Images without baked-in backgrounds | Logo now black on transparent; Dépiderm and Hyséac 3-Regul+ cut out to PNG; the seed keeps image paths in step (D084) |
+| Remove the offline mode | Online only (D081): outbox, offline sync endpoint, service worker cache, and client-side result removed; failures stop on a retry screen that repeats the failed step; old workers, caches, and the outbox are cleaned up on the next visit |

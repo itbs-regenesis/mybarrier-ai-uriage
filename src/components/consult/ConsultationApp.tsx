@@ -8,11 +8,10 @@ import type { ConsentState } from '@/domain/consent';
 import { ANGLES, type Angle } from '@/domain/taxonomy';
 import type { Observation } from '@/domain/observation';
 import { QUESTION_COUNT, type AgeRange } from '@/domain/questionnaire';
-import { computeResult, type ResultPayload } from '@/domain/result';
+import type { ResultPayload } from '@/domain/result';
 import { uuidv7 } from '@/domain/uuid';
 import type { AnalyzeResponse, OutcomeBody } from '@/domain/api';
 import { api, ApiClientError } from '@/lib/api';
-import { enqueue } from '@/lib/outbox';
 import type { Capture } from '@/lib/image';
 import { buildAnalysisPdf } from '@/lib/pdf';
 import { withViewTransition } from '@/lib/effects';
@@ -32,6 +31,7 @@ type Step =
   | 'quiz'
   | 'safety'
   | 'photoBlocked'
+  | 'problem'
   | 'capture'
   | 'analyzing'
   | 'result'
@@ -66,15 +66,15 @@ type State = {
   startedAt: string;
   /** The consultation row exists on the server. */
   serverCreated: boolean;
-  /** The network failed at some point: finish as an offline questionnaire-only consultation. */
-  offline: boolean;
-  /** The server answered with an error (not a network failure): offer a retry instead of claiming offline. */
-  serverFailed: boolean;
+  /**
+   * Online only (owner decision 2026-11-26, D081): a failed request stops on a "problem" screen that
+   * retries the failed step. `network` tells a lost connection from a server error.
+   */
+  problem: { network: boolean; retry: 'questions' | 'result' } | null;
   captures: Partial<Record<Angle, Capture>>;
   analyses: Analyses;
   photoNotice: 'fallback' | 'partial' | null;
   result: ResultPayload | null;
-  pendingOffline: boolean;
   outcomeKey: string;
 };
 
@@ -88,13 +88,11 @@ const fresh = (): State => ({
   id: '',
   startedAt: '',
   serverCreated: false,
-  offline: false,
-  serverFailed: false,
+  problem: null,
   captures: {},
   analyses: {},
   photoNotice: null,
   result: null,
-  pendingOffline: false,
   outcomeKey: '',
 });
 
@@ -109,7 +107,6 @@ export function ConsultationApp(props: ConsultationProps) {
   const stateRef = useRef(s);
   const createRef = useRef<Promise<void> | null>(null);
   const docRef = useRef<HTMLDivElement>(null);
-  const [aiAvailable, setAiAvailable] = useState(props.aiAvailable);
   const patch = useCallback((p: Partial<State>) => {
     const prev = stateRef.current;
     stateRef.current = { ...prev, ...p };
@@ -150,27 +147,25 @@ export function ConsultationApp(props: ConsultationProps) {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }, [s.step, s.qIndex]);
 
-  /** Only a real network failure means offline; a server error is reported as such and can be retried. */
-  const isOfflineError = (e: unknown) =>
+  /** A lost connection (as opposed to an error answered by the server). */
+  const isNetworkError = (e: unknown) =>
     !(e instanceof ApiClientError) || e.code === 'NETWORK' || !navigator.onLine;
 
-  const createOnServer = async (ageRange: AgeRange, id: string) => {
+  /** Resolves to the error of the last attempt, or null when the consultation exists on the server. */
+  const createOnServer = async (ageRange: AgeRange, id: string): Promise<unknown> => {
     try {
       await api('/api/consultations', {
         body: { id, ageRange, consent: { consentVersionId: props.consentVersionId, a: true, b: true } },
       });
-      patch({ serverCreated: true, serverFailed: false, offline: false });
+      patch({ serverCreated: true });
+      return null;
     } catch (e) {
-      // 409: the row already exists (an earlier attempt reached the server).
-      if (e instanceof ApiClientError && e.status === 409)
-        patch({ serverCreated: true, serverFailed: false });
-      else if (isOfflineError(e)) patch({ offline: true });
-      else patch({ serverFailed: true });
+      return e;
     }
   };
 
   const startServerConsultation = (ageRange: AgeRange, id: string) => {
-    createRef.current = createOnServer(ageRange, id);
+    createRef.current = createOnServer(ageRange, id).then(() => undefined);
   };
 
   const onAge = (ageRange: AgeRange) => {
@@ -181,45 +176,29 @@ export function ConsultationApp(props: ConsultationProps) {
 
   /** After the last question the photo step follows at once (photos are mandatory, D067). */
   const afterQuestions = async (answers: number[], safety: boolean | null) => {
+    patch({ answers, safety });
+    const fail = (e: unknown) =>
+      patch({ problem: { network: isNetworkError(e), retry: 'questions' }, step: 'problem' });
     await createRef.current;
-    // One more attempt when the first one failed (the server may have been restarting).
-    if (!stateRef.current.serverCreated && stateRef.current.ageRange) {
-      createRef.current = createOnServer(stateRef.current.ageRange, stateRef.current.id);
-      await createRef.current;
-    }
     const cur = stateRef.current;
-    let offline = !cur.serverCreated && cur.offline;
-    let failed = !cur.serverCreated && !offline;
-    const mark = (e: unknown) => {
-      if (isOfflineError(e)) offline = true;
-      else failed = true;
-    };
-    if (!offline && !failed) {
-      try {
-        await api(`/api/consultations/${cur.id}/answers`, {
-          method: 'PUT',
-          body: { answers, safetyPositive: safety },
-        });
-      } catch (e) {
-        mark(e);
-      }
+    if (!cur.serverCreated && cur.ageRange) {
+      // The first attempt failed (or a retry): try again now.
+      const e = await createOnServer(cur.ageRange, cur.id);
+      // 409: an earlier attempt did reach the server.
+      if (e && !(e instanceof ApiClientError && e.status === 409)) return fail(e);
+      if (e) patch({ serverCreated: true });
     }
-    let ai = aiAvailable;
-    if (!offline && !failed) {
-      try {
-        ai = (await api<{ available: boolean }>('/api/ai/status')).available;
-        setAiAvailable(ai);
-      } catch (e) {
-        mark(e);
-      }
+    try {
+      await api(`/api/consultations/${cur.id}/answers`, {
+        method: 'PUT',
+        body: { answers, safetyPositive: safety },
+      });
+      const ai = (await api<{ available: boolean }>('/api/ai/status')).available;
+
+      patch({ problem: null, step: ai ? 'capture' : 'photoBlocked' });
+    } catch (e) {
+      fail(e);
     }
-    patch({
-      answers,
-      safety,
-      offline,
-      serverFailed: failed,
-      step: offline || failed || !ai ? 'photoBlocked' : 'capture',
-    });
   };
 
   const onAnswer = (index: number, option: number) => {
@@ -237,58 +216,29 @@ export function ConsultationApp(props: ConsultationProps) {
     void afterQuestions(answers, null);
   };
 
+  /** The server computes and stores the result from the stored answers and photo analyses. */
   const finalize = async (analysesDone: Analyses, photoNotice: State['photoNotice']) => {
+    patch({ analyses: analysesDone, photoNotice });
     const cur = stateRef.current;
-    if (cur.serverCreated && !cur.offline) {
-      try {
-        const r = await api<{ result: ResultPayload }>(`/api/consultations/${cur.id}/result`, {
-          method: 'POST',
-          body: {},
-        });
-        patch({
-          result: r.result,
-          analyses: analysesDone,
-          photoNotice,
-          step: 'result',
-          outcomeKey: uuidv7(),
-        });
-        return;
-      } catch (e) {
-        if (e instanceof ApiClientError && !e.isNetwork) {
-          patch({ photoNotice: 'fallback' });
-        }
-      }
+    try {
+      const r = await api<{ result: ResultPayload }>(`/api/consultations/${cur.id}/result`, {
+        method: 'POST',
+        body: {},
+      });
+      patch({ result: r.result, problem: null, step: 'result', outcomeKey: uuidv7() });
+    } catch (e) {
+      patch({ problem: { network: isNetworkError(e), retry: 'result' }, step: 'problem' });
     }
-    // Offline: the same pure domain code computes the result; the server recomputes it on sync.
-    const result = computeResult({
-      answers: cur.answers,
-      safetyPositive: cur.safety,
-      analyses: [],
-      activeProducts: new Set(props.products.map((p) => p.key)),
-    });
-    await enqueue({
-      id: cur.id,
-      kind: 'consultation',
-      path: '/api/consultations/offline-sync',
-      body: {
-        id: cur.id,
-        startedAt: cur.startedAt,
-        finishedAt: new Date().toISOString(),
-        ageRange: cur.ageRange,
-        consent: { consentVersionId: props.consentVersionId, a: true, b: true },
-        answers: cur.answers,
-        safetyPositive: cur.safety,
-      },
-    });
-    patch({
-      result,
-      analyses: {},
-      photoNotice: Object.keys(cur.captures).length ? 'fallback' : null,
-      offline: true,
-      pendingOffline: true,
-      step: 'result',
-      outcomeKey: uuidv7(),
-    });
+  };
+
+  const retryProblem = () => {
+    const cur = stateRef.current;
+    if (cur.problem?.retry === 'result') {
+      patch({ step: 'analyzing' });
+      void finalize(cur.analyses, cur.photoNotice);
+    } else {
+      void afterQuestions(cur.answers, cur.safety);
+    }
   };
 
   const onCaptured = async (captures: Partial<Record<Angle, Capture>>) => {
@@ -323,26 +273,14 @@ export function ConsultationApp(props: ConsultationProps) {
     await finalize(done, notice);
   };
 
+  /** Online only: a failure throws, the form shows the error and keeps the entries for a retry. */
   const onOutcome = async (o: OutcomeBody) => {
     const cur = stateRef.current;
-    const path = `/api/consultations/${cur.id}/outcome`;
-    if (!cur.pendingOffline) {
-      try {
-        await api(path, { body: o, headers: { 'idempotency-key': cur.outcomeKey } });
-        patch({ step: 'saved' });
-        return;
-      } catch (e) {
-        if (!(e instanceof ApiClientError) || !e.isNetwork) throw e;
-      }
-    }
-    await enqueue({
-      id: `outcome-${cur.id}`,
-      kind: 'outcome',
-      path,
+    await api(`/api/consultations/${cur.id}/outcome`, {
       body: o,
-      idempotencyKey: cur.outcomeKey,
+      headers: { 'idempotency-key': cur.outcomeKey },
     });
-    patch({ step: 'saved', pendingOffline: true });
+    patch({ step: 'saved' });
   };
 
   const makePdf = useCallback(async () => {
@@ -357,7 +295,7 @@ export function ConsultationApp(props: ConsultationProps) {
   const progressIndex = PROGRESS_STEPS.indexOf(
     s.step === 'quiz' || s.step === 'safety'
       ? 'quiz'
-      : s.step === 'analyzing' || s.step === 'photoBlocked'
+      : s.step === 'analyzing' || s.step === 'photoBlocked' || s.step === 'problem'
         ? 'capture'
         : s.step,
   );
@@ -436,29 +374,26 @@ export function ConsultationApp(props: ConsultationProps) {
       {s.step === 'photoBlocked' && (
         <div className="shell narrow">
           <EndScreen
-            title={s.serverFailed ? copy.photo.serverErrorTitle : copy.analyzing.title}
-            body={
-              s.serverFailed
-                ? copy.photo.serverError
-                : s.offline
-                  ? copy.photo.offlineNote
-                  : copy.photo.aiUnavailable
-            }
+            title={copy.analyzing.title}
+            body={copy.photo.aiUnavailable}
             icon="info"
             label={copy.photo.seeResult}
-            secondary={
-              s.serverFailed
-                ? {
-                    label: copy.photo.retryCamera,
-                    onClick: () => void afterQuestions(stateRef.current.answers, stateRef.current.safety),
-                  }
-                : undefined
-            }
             onBack={() => {
-              const cur = stateRef.current;
-              patch({ step: 'analyzing', offline: cur.offline || !cur.serverCreated });
+              patch({ step: 'analyzing' });
               void finalize({}, null);
             }}
+          />
+        </div>
+      )}
+      {s.step === 'problem' && (
+        <div className="shell narrow">
+          <EndScreen
+            title={s.problem?.network ? copy.problem.networkTitle : copy.problem.serverTitle}
+            body={s.problem?.network ? copy.problem.networkBody : copy.problem.serverBody}
+            icon="info"
+            label={copy.problem.retry}
+            onBack={retryProblem}
+            secondary={{ label: copy.problem.restart, onClick: wipe }}
           />
         </div>
       )}
@@ -489,7 +424,6 @@ export function ConsultationApp(props: ConsultationProps) {
             captures={s.captures}
             analyses={s.analyses}
             products={productMap}
-            pendingOffline={s.pendingOffline}
             photoNotice={s.photoNotice}
             docRef={docRef}
             onRecord={() => patch({ step: 'outcome' })}
@@ -514,12 +448,7 @@ export function ConsultationApp(props: ConsultationProps) {
       )}
       {s.step === 'saved' && (
         <div className="shell narrow">
-          <EndScreen
-            title={s.pendingOffline ? copy.outcome.queued : copy.outcome.saved}
-            body=""
-            label={copy.outcome.newConsultation}
-            onBack={wipe}
-          />
+          <EndScreen title={copy.outcome.saved} body="" label={copy.outcome.newConsultation} onBack={wipe} />
         </div>
       )}
     </div>

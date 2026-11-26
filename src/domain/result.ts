@@ -32,7 +32,7 @@ export type ResultPayload = {
 
 /**
  * The authoritative result. Pure: the server runs it on stored data, the client runs the same code
- * only in offline mode (and the server recomputes on sync).
+ * only in tests and previews (the server computes the stored result).
  */
 export function computeResult(input: ResultInput, cfg: ScoringConfig = SCORING_CONFIG): ResultPayload {
   const q = scoreQuestionnaire(input.answers, cfg);

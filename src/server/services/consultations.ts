@@ -4,7 +4,7 @@ import { QUESTIONS, QUESTION_COUNT } from '@/domain/questionnaire';
 import type { AngleAnalysis } from '@/domain/photoSignal';
 import type { Observation } from '@/domain/observation';
 import { uuidv7 } from '@/domain/uuid';
-import type { AnswersBody, CreateConsultationBody, OfflineConsultationBody, OutcomeBody } from '@/domain/api';
+import type { AnswersBody, CreateConsultationBody, OutcomeBody } from '@/domain/api';
 import { db, type Tx } from '../db/client';
 import {
   answers,
@@ -184,76 +184,6 @@ export async function finalizeResult(id: string) {
       .set({ status: 'completed', finishedAt: new Date(), scoringVersion: result.scoringVersion })
       .where(eq(consultations.id, id));
     return { result };
-  });
-}
-
-/** Stores a questionnaire-only consultation that was completed offline; the server recomputes the result. */
-export async function syncOfflineConsultation(b: OfflineConsultationBody) {
-  const active = await activeProductKeys();
-  return db().transaction(async (tx) => {
-    const existing = await tx
-      .select({ id: consultations.id })
-      .from(consultations)
-      .where(eq(consultations.id, b.id))
-      .limit(1);
-    if (existing[0]) {
-      const done = await tx
-        .select({ id: results.consultationId })
-        .from(results)
-        .where(eq(results.consultationId, b.id))
-        .limit(1);
-      if (done[0]) return { id: b.id, created: false };
-      // Created online, then the network dropped before the result. The customer saw a questionnaire-only
-      // result computed on the device, so the stored result is computed the same way (no photo).
-      await tx.delete(answers).where(eq(answers.consultationId, b.id));
-      await tx.insert(answers).values(answerRows(b.id, b.answers, b.safetyPositive));
-      const r = computeResult({
-        answers: b.answers,
-        safetyPositive: b.safetyPositive,
-        analyses: [],
-        activeProducts: active,
-      });
-      await tx.insert(results).values(resultRow(b.id, r));
-      await tx
-        .update(consultations)
-        .set({ status: 'completed', finishedAt: new Date(), scoringVersion: r.scoringVersion })
-        .where(eq(consultations.id, b.id));
-      return { id: b.id, created: false };
-    }
-    await assertConsentVersion(tx, b.consent.consentVersionId);
-    const now = Date.now();
-    const clamp = (iso: string) => {
-      const t = Date.parse(iso);
-      return t > now + 10 * 60_000 || t < now - 7 * 86400_000 ? new Date(now) : new Date(t);
-    };
-    const startedAt = clamp(b.startedAt);
-    const result = computeResult({
-      answers: b.answers,
-      safetyPositive: b.safetyPositive,
-      analyses: [],
-      activeProducts: active,
-    });
-    await tx.insert(consultations).values({
-      id: b.id,
-      ageRange: b.ageRange,
-      status: 'completed',
-      offline: true,
-      startedAt,
-      finishedAt: clamp(b.finishedAt),
-      scoringVersion: result.scoringVersion,
-    });
-    await tx.insert(consentRecords).values({
-      id: uuidv7(),
-      consultationId: b.id,
-      consentVersionId: b.consent.consentVersionId,
-      consentA: true,
-      consentB: true,
-      givenAt: startedAt,
-      bGivenAt: startedAt,
-    });
-    await tx.insert(answers).values(answerRows(b.id, b.answers, b.safetyPositive));
-    await tx.insert(results).values(resultRow(b.id, result));
-    return { id: b.id, created: true };
   });
 }
 

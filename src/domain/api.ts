@@ -17,7 +17,7 @@ export const ConsentPayloadSchema = z
 
 export const CreateConsultationSchema = z
   .object({
-    /** Client-generated UUIDv7, so a retried or offline-queued create is idempotent. */
+    /** Client-generated UUIDv7, so a retried create is idempotent. */
     id: z.uuid().optional(),
     ageRange: z.enum(AGE_RANGES),
     consent: ConsentPayloadSchema,
@@ -66,20 +66,6 @@ export const OutcomeSchema = z
     path: ['purchase'],
   });
 export type OutcomeBody = z.infer<typeof OutcomeSchema>;
-
-/** Offline bundle: a whole questionnaire-only consultation finalised without network. */
-export const OfflineConsultationSchema = z
-  .object({
-    id: z.uuid(),
-    startedAt: z.iso.datetime(),
-    finishedAt: z.iso.datetime(),
-    ageRange: z.enum(AGE_RANGES),
-    consent: ConsentPayloadSchema,
-    answers: AnswersSchema.shape.answers,
-    safetyPositive: z.boolean().nullable().optional(),
-  })
-  .strict();
-export type OfflineConsultationBody = z.infer<typeof OfflineConsultationSchema>;
 
 /** Fields of the multipart "send my analysis by email" request (the PDF travels as a file part). */
 export const EmailFieldsSchema = z.object({

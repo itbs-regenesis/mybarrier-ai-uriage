@@ -26,7 +26,7 @@ Event edition (Revision 1, DECISIONS D067 onward): a public landing-style web ap
 - `src/domain/`: pure logic, no I/O, unit tested: questionnaire, scoring (`config.ts` holds the versioned thresholds), photo signal, fusion, recommendation (exact prototype port including the photo override), routine, findings, regions (MediaPipe indices), quality gate, blocklist, CSV, summary builder, event lists, API schemas. `taxonomy.ts` holds the keys without Zod (client bundles must not load Zod: it probes `new Function`, which the CSP blocks).
 - `src/server/`: env, db (schema, client), auth (admin password and HMAC cookie), http (`route()` wrapper: rate limit, CSRF, admin check, Zod, error mapping), services (transactions plus audit), ai (provider interface, mock, gemini, pipeline), email (mock, resend, smtp providers).
 - `src/app/api/**`: thin route handlers, no business logic. Pages: `/` (consultation), `/privasi`, `/admin/*`; `/konsultasi` redirects to `/`.
-- `src/components/consult/`: the consultation state machine (`ConsultationApp.tsx`), screens, guided capture (3:4 crop identical to the preview, instant freeze), result infographic, email form, outcome form. `src/lib/`: API client, IndexedDB outbox, MediaPipe loader, image capture, overlay renderer, PDF builder, UI effects.
+- `src/components/consult/`: the consultation state machine (`ConsultationApp.tsx`), screens, guided capture (3:4 crop identical to the preview, instant freeze), result infographic, email form, outcome form. `src/lib/`: API client, MediaPipe loader, image capture, overlay renderer, PDF builder, UI effects.
 - Photos never touch disk, logs, or the database: browser memory, then server memory for one AI call. Only the validated observation is stored.
 - The final profile is computed by code (`computeResult`), never by the model. The photo can raise the profile by at most one level and never lowers it.
 
@@ -54,6 +54,8 @@ On this Windows machine: stop any server running from `.next/standalone` before 
 
 - Store or log a photo, the emailed PDF, or an email address; add a public share URL; or add any field for customer identity.
 - Give clickable controls a hover transform (translate): it makes them jitter under a resting pointer (D075).
+- Add offline storage, a service worker cache, or a client-side result: the app is online only (D081).
+- Switch everything off under reduced motion: that mode keeps light, colour, fades, and small loops (D082).
 - Let the model decide the profile or the products, or show model text without the blocklist.
 - Change a scoring threshold without bumping `SCORING_CONFIG.version`; change consent text without bumping `consent.version`.
 - Add inline scripts or third-party origins (the CSP allows self only).

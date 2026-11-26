@@ -3301,23 +3301,60 @@ footer.site {
   }
 }
 
+/*
+ * Gentle mode for "reduce motion" (Windows "Animation effects" off, Android "Remove animations"), D082:
+ * nothing travels (no slides, parallax, tilt, drifting background, rising bubbles), but light, colour,
+ * fades, hover and press feedback, and the small illustration loops stay, so the app still feels alive.
+ */
 @media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    animation: none !important;
-    transition: none !important;
-    scroll-behavior: auto !important;
+  html {
+    scroll-behavior: auto;
+  }
+  @keyframes pageIn {
+    from {
+      opacity: 0;
+    }
+  }
+  @keyframes partIn {
+    from {
+      opacity: 0;
+    }
+  }
+  @keyframes vtIn {
+    from {
+      opacity: 0;
+    }
+  }
+  @keyframes vtOut {
+    to {
+      opacity: 0;
+    }
+  }
+  @keyframes illusIn {
+    from {
+      opacity: 0;
+    }
+  }
+  @keyframes floatA {
+    50% {
+      translate: 0 -4px;
+    }
+  }
+  .bg-blobs span,
+  .bg-blobs::before {
+    animation: none;
+  }
+  .bg-bubbles {
+    display: none;
   }
   .reveal {
-    opacity: 1;
     transform: none;
   }
   .tilt {
     transform: none !important;
   }
-  .bg-bubbles {
-    display: none;
+  .answer:hover > :not(.radio):not(.ripple) {
+    transform: none;
   }
 }
 

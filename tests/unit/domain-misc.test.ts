@@ -7,13 +7,7 @@ import {
 } from '@/domain/blocklist';
 import { BOM, csvField, EXPORT_COLUMNS, toCsv } from '@/domain/csv';
 import { canStartConsultation, canUsePhoto, resolveConsentChoice } from '@/domain/consent';
-import {
-  AnswersSchema,
-  CreateConsultationSchema,
-  EmailFieldsSchema,
-  OfflineConsultationSchema,
-  OutcomeSchema,
-} from '@/domain/api';
+import { AnswersSchema, CreateConsultationSchema, EmailFieldsSchema, OutcomeSchema } from '@/domain/api';
 import { DA_NAMES, GUARDIAN_STORES } from '@/domain/event';
 import { ObservationSchema, observationJsonSchema } from '@/domain/observation';
 import { buildRoutine } from '@/domain/routine';
@@ -176,18 +170,17 @@ describe('schemas', () => {
     expect(DA_NAMES).toEqual(['NINO', 'BOBI', 'SYAFIKA', 'DESI', 'SEKTI']);
   });
 
-  it('offline bundle needs both consents and no identity fields', () => {
-    const now = new Date().toISOString();
+  it('a new consultation needs both consents and no identity fields', () => {
     const ok = {
       id: uuidv7(),
-      startedAt: now,
-      finishedAt: now,
       ageRange: '18-24',
       consent: { consentVersionId: uuidv7(), a: true, b: true },
-      answers: [0, 0, 0, 0, 0, 0],
     };
-    expect(OfflineConsultationSchema.safeParse(ok).success).toBe(true);
-    expect(OfflineConsultationSchema.safeParse({ ...ok, email: 'a@b.co' }).success).toBe(false);
+    expect(CreateConsultationSchema.safeParse(ok).success).toBe(true);
+    expect(CreateConsultationSchema.safeParse({ ...ok, consent: { ...ok.consent, b: false } }).success).toBe(
+      false,
+    );
+    expect(CreateConsultationSchema.safeParse({ ...ok, email: 'a@b.co' }).success).toBe(false);
   });
 
   it('email form needs a valid address and the explicit consent', () => {

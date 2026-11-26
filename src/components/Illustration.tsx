@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react';
 /**
  * Inlines one of our own SVG files from public/illustrations, so the skin tone CSS variable applies
  * and the PNG export can capture it. The files are authored in this repository (trusted content) and
- * cached by the service worker for offline use.
+ * served as static files.
  */
 const cache = new Map<string, string>();
 

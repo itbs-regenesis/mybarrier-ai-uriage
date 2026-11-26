@@ -397,8 +397,8 @@ describe('email the analysis (mock email provider)', () => {
   });
 });
 
-describe('offline sync', () => {
-  it('stores an offline questionnaire-only consultation once and recomputes the result', async () => {
+describe('online only (D081)', () => {
+  it('has no offline sync endpoint, and a retried create is idempotent', async () => {
     const c = client();
     const id = uuidv7();
     const now = new Date().toISOString();
@@ -410,19 +410,12 @@ describe('offline sync', () => {
       consent: { consentVersionId, a: true, b: true },
       answers: [3, 3, 3, 3, 3, 3],
     };
-    expect((await c.req('/api/consultations/offline-sync', { body: bundle })).json).toEqual({
-      id,
-      created: true,
-    });
-    expect((await c.req('/api/consultations/offline-sync', { body: bundle })).json).toEqual({
-      id,
-      created: false,
-    });
-    const r = await sql`select final_profile, recommended_skus from results where consultation_id = ${id}`;
-    expect(r[0]).toMatchObject({
-      final_profile: 'fragile',
-      recommended_skus: ['xemose', 'thermal', 'bariederm'],
-    });
+    expect((await c.req('/api/consultations/offline-sync', { body: bundle })).status).toBe(404);
+    const create = { id, ageRange: '35-44', consent: { consentVersionId, a: true, b: true } };
+    expect((await c.req('/api/consultations', { body: create })).json).toEqual({ id, created: true });
+    expect((await c.req('/api/consultations', { body: create })).json).toEqual({ id, created: false });
+    const rows = await sql`select count(*)::int as n from consent_records where consultation_id = ${id}`;
+    expect(rows[0]?.n).toBe(1);
   });
 });
 

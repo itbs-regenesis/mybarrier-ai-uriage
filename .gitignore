@@ -1,0 +1,32 @@
+# Secrets: never commit (only .env.example is allowed)
+.env
+.env.*
+!.env.example
+secrets/
+*.pem
+*.key
+
+# Evaluation photos and outputs (consenting volunteers, never committed)
+eval/*
+!eval/README.md
+!eval/*.ts
+!eval/lib/
+
+# Face images of any kind
+*.face.jpg
+*.face.png
+
+# Large original asset: an optimised copy is generated in Phase 1 (docs/DECISIONS.md D049)
+public/assets/hero-background.png
+
+# Build and tooling
+node_modules/
+.next/
+out/
+coverage/
+playwright-report/
+test-results/
+*.tsbuildinfo
+next-env.d.ts
+.DS_Store
+Thumbs.db

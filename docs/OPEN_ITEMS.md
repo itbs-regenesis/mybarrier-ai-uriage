@@ -1,0 +1,26 @@
+# Open Items
+
+Items that need the owner, CMP, Brand, or Legal. Each item has a working default so development never blocks. "Needed by" is the latest phase that can absorb the answer without rework.
+
+| # | Item | Owner of the answer | Working default | Needed by |
+|---|---|---|---|---|
+| O01 | **Model choice.** The prompt's default `gemini-2.5-flash` shuts down on 2026-12-01 and the 2.5 family is limited to existing users (D017). Confirm `gemini-3.5-flash-lite` as the default and `gemini-3.8-flash` as the comparison model. | Owner | `gemini-3.5-flash-lite` | Phase 5 |
+| O02 | **Paid tier.** A billing-enabled Google Cloud project for the Gemini API key, and written confirmation that it is on the paid tier (D023). The owner adds `GEMINI_API_KEY` himself. | Owner | `AI_PROVIDER=mock`, real calls impossible | Phase 5 live test |
+| O03 | **Cost per consultation.** Estimated 0.002 to 0.005 USD per angle, so about 0.006 to 0.014 USD for three angles (D025). The "under one cent" goal holds per photo; per consultation it may not. Decide whether the target is per photo or per consultation. | Owner | Per photo; one-call-for-three-images option evaluated | Phase 7 |
+| O04 | **Consent and privacy text.** Draft by us, final wording by Legal; DPIA advisable before the pilot. Pilot must not start while `CONSENT_APPROVED=false`. | Legal | Draft v0.1 shipped with a DA-only "DRAFT" banner | Before pilot |
+| O05 | **Controller contact.** Contact channel for PT Regenesis Indonesia shown in the consent and privacy notice (`PRIVACY_CONTACT`). | Owner, Legal | Placeholder from env | Phase 2 |
+| O06 | **Brand and regulatory approval** of the "skin barrier" wording, the use of the URIAGE logo and product images, and the disclaimer text. | Brand, Regulatory | Prototype assets and wording, marked internal | Before pilot |
+| O07 | **Indonesian product descriptions.** The prototype has only short English role lines (for example "Soothe & refresh"). CMP-approved Indonesian copy is needed; until then a neutral translation of the role line is shown, with no claims. | CMP | Neutral translation of the prototype role line | Phase 2 |
+| O08 | **Question translations.** Six questions and options in formal Indonesian for CMP review of clinical meaning (D038). | CMP | Our translation, listed side by side in Phase 2 | Phase 2 review |
+| O09 | **Photo override rule.** The prototype replaces the three-product list with one product when the photo shows flakes or redness (D028), and our mapping from observations to that finding (D029). Confirm both are intended. | CMP | Reproduced exactly | Phase 5 |
+| O10 | **Profile naming.** "A. Stable / B. Stressed / C. Fragile" plus the prototype's Indonesian headlines (D031). | CMP, Brand | Both shown | Phase 2 |
+| O11 | **Sun protection.** No URIAGE sun product is in the prototype map, so routines have no sun step (D039). Bariésun SPF50+ exists in the Guardian range; add it to the map if CMP wants a morning sun step. | CMP | No sun step | Phase 2 |
+| O12 | **Retention period.** 24 months, adults only (18+). | Legal | 24 months | Phase 6 |
+| O13 | **Hosting.** Subdomain on the Regenesis server next to Tractivity; front door (Cloudflare Tunnel or Caddy). | Owner | `skin.example.invalid` placeholder, port 3100 | Phase 7 |
+| O14 | **Master data.** Real store list (CSV), DA accounts, and reward options. | Owner | Fixture stores; rewards None, Sample, GWP, PWP | Phase 3 |
+| O15 | **Safety screening question** (pain, bleeding, swelling, rapidly spreading rash), behind `SAFETY_QUESTION_ENABLED`. | CMP | Off | Phase 2 (built, off) |
+| O16 | **QR self-scan mode** (customer's own phone). Out of scope for Phases 0 to 7; the API is designed so a short-lived single-use token could open a customer session later. | Owner | Not built | After Phase 7 |
+| O17 | **Evaluation photo set.** 50 to 100 consenting volunteers with DA labels per region; never committed. | Owner | Harness built, not run | Phase 7 |
+| O18 | **PostgreSQL version.** 18 (matches the shared server) instead of the prompt's 16 (D005). | Owner | 18 | Phase 1 |
+| O19 | **SKU count field.** Exact number instead of the prototype's "4+" bucket (D035). | CMP | Exact number | Phase 3 |
+| O20 | **Store naming.** Tractivity keeps a Regenesis name and a Guardian name per outlet; we reuse both columns so the two systems can be reconciled later. Confirm the store master source. | Owner | Same two-name model | Phase 3 |

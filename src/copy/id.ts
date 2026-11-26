@@ -20,10 +20,12 @@ export const app = {
   brand: 'URIAGE Eau Thermale',
   topMeta: 'Guardian · Skin Barrier Check',
   footer: 'URIAGE Eau Thermale · Skin Barrier Check · Konsultasi edukatif di Guardian',
-  draftBanner: 'DRAFT, belum disetujui Legal. Teks persetujuan masih menunggu persetujuan Legal; pilot belum boleh dimulai.',
+  draftBanner:
+    'DRAFT, belum disetujui Legal. Teks persetujuan masih menunggu persetujuan Legal; pilot belum boleh dimulai.',
   skipToContent: 'Lewati ke konten utama',
   loading: 'Memuat…',
-  offline: 'Anda sedang offline. Konsultasi tanpa foto tetap dapat dilakukan; data akan dikirim saat koneksi kembali.',
+  offline:
+    'Anda sedang offline. Konsultasi tanpa foto tetap dapat dilakukan; data akan dikirim saat koneksi kembali.',
   backOnline: 'Koneksi kembali. Data yang tertunda sedang dikirim.',
   pendingSync: '{count} data menunggu dikirim',
 };
@@ -115,13 +117,24 @@ export const age = {
   title: 'Berapa rentang usia Anda?',
   subtitle: 'Kami hanya mencatat rentang usia, bukan tanggal lahir.',
   under18: 'Di bawah 18 tahun',
-  ranges: { '18-24': '18 sampai 24 tahun', '25-34': '25 sampai 34 tahun', '35-44': '35 sampai 44 tahun', '45-54': '45 sampai 54 tahun', '55+': '55 tahun ke atas' },
+  ranges: {
+    '18-24': '18 sampai 24 tahun',
+    '25-34': '25 sampai 34 tahun',
+    '35-44': '35 sampai 44 tahun',
+    '45-54': '45 sampai 54 tahun',
+    '55+': '55 tahun ke atas',
+  },
   minorTitle: 'Terima kasih atas minat Anda',
   minorBody:
     'Skin Barrier Check ditujukan untuk pelanggan berusia 18 tahun ke atas. Tidak ada foto yang diambil dan tidak ada data yang disimpan. Untuk pertanyaan seputar kulit, silakan berkonsultasi dengan dokter atau bertanya bersama orang tua atau wali Anda.',
 };
 
-export type QuestionCopy = { text: string; options: [string, string, string, string]; illustration: string; alt: string };
+export type QuestionCopy = {
+  text: string;
+  options: [string, string, string, string];
+  illustration: string;
+  alt: string;
+};
 
 /** Formal Indonesian translation of the six prototype questions; option order and meaning unchanged. */
 export const questions: QuestionCopy[] = [
@@ -236,7 +249,8 @@ export const analyzing = {
   title: 'Menganalisis foto…',
   body: 'Mohon tunggu sebentar. Kami hanya mengamati tampilan kulit secara visual.',
   fallback: 'Analisis foto belum berhasil. Hasil disusun berdasarkan jawaban kuesioner Anda.',
-  partial: 'Sebagian foto tidak dapat dianalisis. Hasil menggunakan foto yang memenuhi syarat dan jawaban Anda.',
+  partial:
+    'Sebagian foto tidak dapat dianalisis. Hasil menggunakan foto yang memenuhi syarat dan jawaban Anda.',
 };
 
 export const profiles: Record<Profile, { badge: string; headline: string; explanation: string }> = {
@@ -283,7 +297,13 @@ export const observationTypes: Record<ObservationType, string> = {
   unclear: 'Tidak jelas',
 };
 
-export const levels = { 0: 'Tidak tampak', 1: 'Ringan', 2: 'Sedang', 3: 'Tinggi', unclear: 'Tidak jelas' } as const;
+export const levels = {
+  0: 'Tidak tampak',
+  1: 'Ringan',
+  2: 'Sedang',
+  3: 'Tinggi',
+  unclear: 'Tidak jelas',
+} as const;
 
 /** Prototype single-finding labels, rewritten in the formal register. */
 export const findings: Record<PhotoFinding, string> = {
@@ -296,9 +316,11 @@ export const findings: Record<PhotoFinding, string> = {
 /** Prototype updateSummary() explanations (formal register). */
 export const findingExplanations = {
   rednessAgrees: 'Pengamatan ini sejalan dengan keluhan kulit yang mudah terasa tidak nyaman.',
-  rednessDiffers: 'Anda jarang atau hanya sesekali merasakan iritasi. Pencahayaan dapat memengaruhi warna pada foto.',
+  rednessDiffers:
+    'Anda jarang atau hanya sesekali merasakan iritasi. Pencahayaan dapat memengaruhi warna pada foto.',
   flakesAgrees: 'Anda juga sering merasakan area kulit yang kering atau kasar.',
-  flakesDiffers: 'Anda jarang atau hanya sesekali merasakan kulit kering. Utamakan kenyamanan yang Anda rasakan.',
+  flakesDiffers:
+    'Anda jarang atau hanya sesekali merasakan kulit kering. Utamakan kenyamanan yang Anda rasakan.',
 };
 
 export const concerns: Record<Concern, string> = {
@@ -346,10 +368,26 @@ export const recommendations: Record<RecommendationVariant, { sub: string; tip: 
 export const products: Record<ProductKey, { name: string; category: string; description: string }> = {
   thermal: { name: 'Eau Thermale', category: 'Mist', description: 'Menenangkan dan menyegarkan' },
   serum: { name: 'Cica Daily Serum', category: 'Serum', description: 'Routine pendukung skin barrier' },
-  gel: { name: 'Cica Daily Gel-Cream', category: 'Moisturizer', description: 'Hidrasi dan kenyamanan harian' },
-  bariederm: { name: 'Bariéderm Cica-Cream', category: 'Repair cream', description: 'Perawatan intensif untuk perbaikan' },
-  hyseacClean: { name: 'Hyséac Cleansing Gel', category: 'Cleanser', description: 'Pembersih untuk kulit rentan blemish' },
-  hyseac3: { name: 'Hyséac 3-Regul+', category: 'Treatment', description: 'Treatment untuk perawatan blemish' },
+  gel: {
+    name: 'Cica Daily Gel-Cream',
+    category: 'Moisturizer',
+    description: 'Hidrasi dan kenyamanan harian',
+  },
+  bariederm: {
+    name: 'Bariéderm Cica-Cream',
+    category: 'Repair cream',
+    description: 'Perawatan intensif untuk perbaikan',
+  },
+  hyseacClean: {
+    name: 'Hyséac Cleansing Gel',
+    category: 'Cleanser',
+    description: 'Pembersih untuk kulit rentan blemish',
+  },
+  hyseac3: {
+    name: 'Hyséac 3-Regul+',
+    category: 'Treatment',
+    description: 'Treatment untuk perawatan blemish',
+  },
   depiderm: { name: 'Dépiderm Booster Serum', category: 'Serum', description: 'Routine untuk dark spot' },
   xemose: { name: 'Xémose C8+ Balm', category: 'Balm', description: 'Kenyamanan untuk kulit kering' },
 };
@@ -368,12 +406,16 @@ export const result = {
   visualOnly: 'Penilaian visual dan edukatif, bukan diagnosis medis',
   profileTitle: 'Profil skin barrier Anda',
   questionnaireOnly: 'Hasil ini disusun hanya dari jawaban kuesioner (tanpa foto).',
-  photoNotUsed: 'Foto tidak digunakan karena kualitas atau tingkat keyakinan analisis belum cukup. Hasil disusun dari jawaban kuesioner.',
-  raisedByPhoto: 'Observasi visual pada foto menunjukkan indikasi tambahan, sehingga profil dinaikkan satu tingkat dari hasil kuesioner.',
-  photoAgrees: 'Observasi visual pada foto digunakan sebagai pelengkap dan tidak mengubah profil dari kuesioner.',
+  photoNotUsed:
+    'Foto tidak digunakan karena kualitas atau tingkat keyakinan analisis belum cukup. Hasil disusun dari jawaban kuesioner.',
+  raisedByPhoto:
+    'Observasi visual pada foto menunjukkan indikasi tambahan, sehingga profil dinaikkan satu tingkat dari hasil kuesioner.',
+  photoAgrees:
+    'Observasi visual pada foto digunakan sebagai pelengkap dan tidak mengubah profil dari kuesioner.',
   photosTitle: 'Foto beranotasi',
   overlayToggle: 'Tampilkan anotasi',
-  overlayHint: 'Anotasi digambar di atas foto asli tanpa mengubah foto. Area dan nomor adalah indikasi visual, bukan pengukuran.',
+  overlayHint:
+    'Anotasi digambar di atas foto asli tanpa mengubah foto. Area dan nomor adalah indikasi visual, bukan pengukuran.',
   keyFindingsTitle: 'Temuan Utama',
   noFindings: 'Tidak ada indikasi visual yang menonjol pada foto.',
   areaTitle: 'Analisis per Area',
@@ -381,7 +423,12 @@ export const result = {
   basisQuestionnaire: 'Kuesioner',
   basisPhoto: 'Foto',
   comparisonTitle: 'Perbandingan',
-  comparisonCols: { aspect: 'Aspek', questionnaire: 'Kuesioner', photo: 'Observasi foto', final: 'Hasil akhir' },
+  comparisonCols: {
+    aspect: 'Aspek',
+    questionnaire: 'Kuesioner',
+    photo: 'Observasi foto',
+    final: 'Hasil akhir',
+  },
   comparisonRows: { profile: 'Profil', score: 'Skor', concern: 'Keluhan utama', basis: 'Dasar penilaian' },
   scoreValue: '{score} dari 15',
   notAvailable: 'Tidak tersedia',
@@ -476,7 +523,15 @@ export const admin = {
     audit: 'Audit Log',
     back: 'Kembali ke konsultasi',
   },
-  filters: { from: 'Dari tanggal', to: 'Sampai tanggal', store: 'Toko', da: 'Dermo Advisor', profile: 'Profil', all: 'Semua', apply: 'Terapkan' },
+  filters: {
+    from: 'Dari tanggal',
+    to: 'Sampai tanggal',
+    store: 'Toko',
+    da: 'Dermo Advisor',
+    profile: 'Profil',
+    all: 'Semua',
+    apply: 'Terapkan',
+  },
   summary: {
     consultations: 'Konsultasi',
     withOutcome: 'Dengan hasil tercatat',
@@ -489,7 +544,21 @@ export const admin = {
     photoShare: 'Dengan foto',
   },
   exportCsv: 'Unduh CSV',
-  table: { time: 'Waktu', store: 'Toko', da: 'DA', age: 'Usia', profile: 'Profil', basis: 'Dasar', score: 'Skor', concern: 'Keluhan', purchase: 'Beli', sku: 'SKU', basket: 'Keranjang', reward: 'Reward', notes: 'Catatan' },
+  table: {
+    time: 'Waktu',
+    store: 'Toko',
+    da: 'DA',
+    age: 'Usia',
+    profile: 'Profil',
+    basis: 'Dasar',
+    score: 'Skor',
+    concern: 'Keluhan',
+    purchase: 'Beli',
+    sku: 'SKU',
+    basket: 'Keranjang',
+    reward: 'Reward',
+    notes: 'Catatan',
+  },
   empty: 'Belum ada data.',
   prev: 'Sebelumnya',
   next: 'Berikutnya',

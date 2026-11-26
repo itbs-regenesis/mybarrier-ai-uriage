@@ -43,9 +43,12 @@ export type Recommendation = {
 /** Exact port of the base mapping in the prototype's renderReco(). First match wins. */
 export function baseRecommendation(profile: Profile, concern: Concern): Omit<Recommendation, 'baseVariant'> {
   const fragile = profile === 'fragile';
-  if (concern === 'blemish') return { keys: ['hyseacClean', 'hyseac3', fragile ? 'bariederm' : 'serum'], variant: 'blemish' };
-  if (concern === 'darkspot') return { keys: ['depiderm', 'thermal', fragile ? 'bariederm' : 'gel'], variant: 'darkspot' };
-  if (concern === 'dry') return { keys: ['xemose', 'thermal', fragile ? 'bariederm' : 'gel'], variant: 'dry' };
+  if (concern === 'blemish')
+    return { keys: ['hyseacClean', 'hyseac3', fragile ? 'bariederm' : 'serum'], variant: 'blemish' };
+  if (concern === 'darkspot')
+    return { keys: ['depiderm', 'thermal', fragile ? 'bariederm' : 'gel'], variant: 'darkspot' };
+  if (concern === 'dry')
+    return { keys: ['xemose', 'thermal', fragile ? 'bariederm' : 'gel'], variant: 'dry' };
   if (profile === 'stable') return { keys: ['thermal', 'gel', 'serum'], variant: 'barrier_stable' };
   if (profile === 'stressed') return { keys: ['thermal', 'serum', 'gel'], variant: 'barrier_stressed' };
   return { keys: ['thermal', 'bariederm', 'serum'], variant: 'barrier_fragile' };

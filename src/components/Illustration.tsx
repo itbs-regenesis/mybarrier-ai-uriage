@@ -9,7 +9,15 @@ import { useEffect, useState } from 'react';
  */
 const cache = new Map<string, string>();
 
-export function Illustration({ name, label, className }: { name: string; label: string; className?: string }) {
+export function Illustration({
+  name,
+  label,
+  className,
+}: {
+  name: string;
+  label: string;
+  className?: string;
+}) {
   const [svg, setSvg] = useState<string | null>(cache.get(name) ?? null);
   useEffect(() => {
     if (cache.has(name)) return;

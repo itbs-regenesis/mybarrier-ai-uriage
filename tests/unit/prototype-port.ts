@@ -4,11 +4,46 @@
  * domain functions can be compared against it. Do not "improve" this file.
  */
 const questions = [
-  { opts: [['Never / rarely', 0], ['Sometimes', 1], ['Often', 2], ['Almost every time', 3]] },
-  { opts: [['Rarely', 0], ['Occasionally', 1], ['Often', 2], ['Very easily', 3]] },
-  { opts: [['No', 0], ['Sometimes', 1], ['Often', 2], ['Very often', 3]] },
-  { opts: [['Rarely', 0], ['Sometimes', 1], ['Often', 2], ['Very often', 3]] },
-  { opts: [['Not really', 0], ['A little', 1], ['Yes', 2], ['Very much', 3]] },
+  {
+    opts: [
+      ['Never / rarely', 0],
+      ['Sometimes', 1],
+      ['Often', 2],
+      ['Almost every time', 3],
+    ],
+  },
+  {
+    opts: [
+      ['Rarely', 0],
+      ['Occasionally', 1],
+      ['Often', 2],
+      ['Very easily', 3],
+    ],
+  },
+  {
+    opts: [
+      ['No', 0],
+      ['Sometimes', 1],
+      ['Often', 2],
+      ['Very often', 3],
+    ],
+  },
+  {
+    opts: [
+      ['Rarely', 0],
+      ['Sometimes', 1],
+      ['Often', 2],
+      ['Very often', 3],
+    ],
+  },
+  {
+    opts: [
+      ['Not really', 0],
+      ['A little', 1],
+      ['Yes', 2],
+      ['Very much', 3],
+    ],
+  },
   {
     concern: true,
     opts: [
@@ -33,9 +68,12 @@ export function prototypeRecoKeys(
   photoFinding: string,
 ): string[] {
   let keys: string[] = [];
-  if (state.concern === 'blemish') keys = ['hyseacClean', 'hyseac3', state.result === 'fragile' ? 'bariederm' : 'serum'];
-  else if (state.concern === 'darkspot') keys = ['depiderm', 'thermal', state.result === 'fragile' ? 'bariederm' : 'gel'];
-  else if (state.concern === 'dry') keys = ['xemose', 'thermal', state.result === 'fragile' ? 'bariederm' : 'gel'];
+  if (state.concern === 'blemish')
+    keys = ['hyseacClean', 'hyseac3', state.result === 'fragile' ? 'bariederm' : 'serum'];
+  else if (state.concern === 'darkspot')
+    keys = ['depiderm', 'thermal', state.result === 'fragile' ? 'bariederm' : 'gel'];
+  else if (state.concern === 'dry')
+    keys = ['xemose', 'thermal', state.result === 'fragile' ? 'bariederm' : 'gel'];
   else if (state.result === 'stable') keys = ['thermal', 'gel', 'serum'];
   else if (state.result === 'stressed') keys = ['thermal', 'serum', 'gel'];
   else keys = ['thermal', 'bariederm', 'serum'];

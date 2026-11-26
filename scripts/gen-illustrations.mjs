@@ -19,7 +19,8 @@ const nose = `<path d="M100 101q-4 11 3 13" stroke="#6b3f26" stroke-opacity=".45
 const smile = `<path d="M88 126q12 8 24 0" stroke="#7a3b2e" stroke-width="3" fill="none" stroke-linecap="round"/>`;
 const flat = `<path d="M89 127h22" stroke="#7a3b2e" stroke-width="3" fill="none" stroke-linecap="round"/>`;
 const face = (mouth = smile) => `${shoulders}${head}${hair}${eyes}${nose}${mouth}`;
-const wrap = (body) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200"><g id="art">${bg}${body}</g></svg>\n`;
+const wrap = (body) =>
+  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200"><g id="art">${bg}${body}</g></svg>\n`;
 
 const files = {
   // Q1: skin feels tight after cleansing: tension lines on the cheeks, outward pull arrows, a water drop.
@@ -66,7 +67,8 @@ const files = {
 };
 
 // Profile visuals: a skin barrier "wall" metaphor, white on the coloured profile card.
-const brick = (x, y, w = 36, h = 18, extra = '') => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="3" fill="#FFFFFF" ${extra}/>`;
+const brick = (x, y, w = 36, h = 18, extra = '') =>
+  `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="3" fill="#FFFFFF" ${extra}/>`;
 function wall(shift = () => [0, 0], opacity = () => 1) {
   let out = '';
   const rows = [52, 74, 96, 118, 140];
@@ -79,20 +81,30 @@ function wall(shift = () => [0, 0], opacity = () => 1) {
   });
   return out;
 }
-const pwrap = (body) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200"><g id="art">${body}</g></svg>\n`;
+const pwrap = (body) =>
+  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200"><g id="art">${body}</g></svg>\n`;
 Object.assign(files, {
   'profile-stable': pwrap(
-    wall(() => [0, 0], () => 0.95) +
+    wall(
+      () => [0, 0],
+      () => 0.95,
+    ) +
       `<path d="M100 18l30 12v14c0 4-1 6-2 8H72c-1-2-2-4-2-8V30z" fill="#FFFFFF" opacity=".9"/><path d="M88 34l8 8 16-14" stroke="#106f74" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>` +
       `<path d="M20 172h160" stroke="#FFFFFF" stroke-width="4" stroke-linecap="round" opacity=".7"/>`,
   ),
   'profile-stressed': pwrap(
-    wall((r, i) => [(r + i) % 3 === 0 ? 3 : 0, (r * i) % 4 === 1 ? 2 : 0], (r, i) => ((r + i) % 4 === 0 ? 0.6 : 0.92)) +
+    wall(
+      (r, i) => [(r + i) % 3 === 0 ? 3 : 0, (r * i) % 4 === 1 ? 2 : 0],
+      (r, i) => ((r + i) % 4 === 0 ? 0.6 : 0.92),
+    ) +
       `<path d="M150 22l3 9 9 3-9 3-3 9-3-9-9-3 9-3z" fill="#FFFFFF" opacity=".9"/><path d="M40 30q8-6 16 0t16 0" stroke="#FFFFFF" stroke-width="3" fill="none" stroke-linecap="round" opacity=".85"/>` +
       `<path d="M20 172h160" stroke="#FFFFFF" stroke-width="4" stroke-linecap="round" opacity=".7"/>`,
   ),
   'profile-fragile': pwrap(
-    wall((r, i) => [(r + i) % 2 ? 4 : -3, (r + i) % 3 === 0 ? 4 : 0], (r, i) => ((r * 3 + i) % 5 === 0 ? 0.35 : 0.85)) +
+    wall(
+      (r, i) => [(r + i) % 2 ? 4 : -3, (r + i) % 3 === 0 ? 4 : 0],
+      (r, i) => ((r * 3 + i) % 5 === 0 ? 0.35 : 0.85),
+    ) +
       `<path d="M104 40l-8 22 10 10-12 24 9 12-11 30" stroke="#8e3434" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>` +
       `<path d="M150 150l8 6M44 160l10-3" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round" opacity=".8"/>` +
       `<path d="M20 172h160" stroke="#FFFFFF" stroke-width="4" stroke-linecap="round" opacity=".7"/>`,

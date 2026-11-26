@@ -16,22 +16,29 @@ describe('computePhotoSignal', () => {
   });
 
   it('ignores everything when the front photo failed the client quality gate', () => {
-    const s = computePhotoSignal([front([{ region: 'left_cheek', type: 'redness', severity: 3 }], { client: false })]);
+    const s = computePhotoSignal([
+      front([{ region: 'left_cheek', type: 'redness', severity: 3 }], { client: false }),
+    ]);
     expect(s).toMatchObject({ used: false, reason: 'front_unusable', raise: false, finding: 'unclear' });
   });
 
   it('ignores everything when the model marks the front photo unusable', () => {
-    const s = computePhotoSignal([front([{ region: 'left_cheek', type: 'redness', severity: 3 }], { usable: false })]);
+    const s = computePhotoSignal([
+      front([{ region: 'left_cheek', type: 'redness', severity: 3 }], { usable: false }),
+    ]);
     expect(s.used).toBe(false);
   });
 
   it('ignores low confidence (threshold 0.6)', () => {
-    expect(computePhotoSignal([front([{ region: 'nose', type: 'redness', severity: 3 }], { overall: 0.59 })]).reason).toBe(
-      'low_confidence',
-    );
-    expect(computePhotoSignal([front([{ region: 'nose', type: 'redness', severity: 3 }], { quality: 0.6, overall: 0.6 })]).used).toBe(
-      true,
-    );
+    expect(
+      computePhotoSignal([front([{ region: 'nose', type: 'redness', severity: 3 }], { overall: 0.59 })])
+        .reason,
+    ).toBe('low_confidence');
+    expect(
+      computePhotoSignal([
+        front([{ region: 'nose', type: 'redness', severity: 3 }], { quality: 0.6, overall: 0.6 }),
+      ]).used,
+    ).toBe(true);
   });
 
   it('ignores the photo when only side views exist', () => {
@@ -49,7 +56,9 @@ describe('computePhotoSignal', () => {
         ]),
       ]).raise,
     ).toBe(true);
-    expect(computePhotoSignal([front([{ region: 'chin', type: 'dryness_texture', severity: 3 }])]).raise).toBe(true);
+    expect(
+      computePhotoSignal([front([{ region: 'chin', type: 'dryness_texture', severity: 3 }])]).raise,
+    ).toBe(true);
     expect(computePhotoSignal([front([{ region: 'chin', type: 'redness', severity: 2 }])]).raise).toBe(false);
   });
 
@@ -74,12 +83,18 @@ describe('computePhotoSignal', () => {
       side('right', [{ region: 'right_cheek', type: 'redness', severity: 2 }], { usable: false }),
     ]);
     expect(s.anglesUsed).toEqual(['front', 'left']);
-    expect(s.barrierFindings).toEqual([{ region: 'left_cheek', type: 'redness', severity: 2, confidence: 0.85 }]);
+    expect(s.barrierFindings).toEqual([
+      { region: 'left_cheek', type: 'redness', severity: 2, confidence: 0.85 },
+    ]);
   });
 
   it('suggests a doctor for severity 3 redness or flaking', () => {
-    expect(computePhotoSignal([front([{ region: 'chin', type: 'flaking', severity: 3 }])]).doctorSuggested).toBe(true);
-    expect(computePhotoSignal([front([{ region: 'chin', type: 'dryness_texture', severity: 3 }])]).doctorSuggested).toBe(false);
+    expect(
+      computePhotoSignal([front([{ region: 'chin', type: 'flaking', severity: 3 }])]).doctorSuggested,
+    ).toBe(true);
+    expect(
+      computePhotoSignal([front([{ region: 'chin', type: 'dryness_texture', severity: 3 }])]).doctorSuggested,
+    ).toBe(false);
   });
 });
 
@@ -112,26 +127,58 @@ describe('deriveFinding (prototype single finding)', () => {
 describe('fuseWithPhoto', () => {
   const raising = computePhotoSignal([front([{ region: 'chin', type: 'redness', severity: 3 }])]);
   const neutral = computePhotoSignal([front([{ region: 'chin', type: 'redness', severity: 1 }])]);
-  const unusable = computePhotoSignal([front([{ region: 'chin', type: 'redness', severity: 3 }], { usable: false })]);
+  const unusable = computePhotoSignal([
+    front([{ region: 'chin', type: 'redness', severity: 3 }], { usable: false }),
+  ]);
 
   it('raises by exactly one level', () => {
-    expect(fuseWithPhoto('stable', raising)).toEqual({ finalProfile: 'stressed', basis: 'questionnaire_and_photo', raisedByPhoto: true });
+    expect(fuseWithPhoto('stable', raising)).toEqual({
+      finalProfile: 'stressed',
+      basis: 'questionnaire_and_photo',
+      raisedByPhoto: true,
+    });
     expect(fuseWithPhoto('stressed', raising).finalProfile).toBe('fragile');
-    expect(fuseWithPhoto('fragile', raising)).toEqual({ finalProfile: 'fragile', basis: 'questionnaire_and_photo', raisedByPhoto: false });
+    expect(fuseWithPhoto('fragile', raising)).toEqual({
+      finalProfile: 'fragile',
+      basis: 'questionnaire_and_photo',
+      raisedByPhoto: false,
+    });
   });
 
   it('keeps the questionnaire profile when the photo is neutral, missing, or unusable', () => {
-    expect(fuseWithPhoto('stressed', neutral)).toEqual({ finalProfile: 'stressed', basis: 'questionnaire_and_photo', raisedByPhoto: false });
+    expect(fuseWithPhoto('stressed', neutral)).toEqual({
+      finalProfile: 'stressed',
+      basis: 'questionnaire_and_photo',
+      raisedByPhoto: false,
+    });
     expect(fuseWithPhoto('stressed', null).basis).toBe('questionnaire');
-    expect(fuseWithPhoto('stable', unusable)).toEqual({ finalProfile: 'stable', basis: 'questionnaire', raisedByPhoto: false });
+    expect(fuseWithPhoto('stable', unusable)).toEqual({
+      finalProfile: 'stable',
+      basis: 'questionnaire',
+      raisedByPhoto: false,
+    });
   });
 
   it('property: never lowers and never raises more than one level', () => {
     const order = { stable: 0, stressed: 1, fragile: 2 } as const;
     const obsArb = fc.array(
       fc.record({
-        region: fc.constantFrom('forehead', 'left_cheek', 'right_cheek', 'nose', 'chin', 'perioral') as fc.Arbitrary<'forehead'>,
-        type: fc.constantFrom('redness', 'flaking', 'dryness_texture', 'blemish', 'none', 'unclear') as fc.Arbitrary<'redness'>,
+        region: fc.constantFrom(
+          'forehead',
+          'left_cheek',
+          'right_cheek',
+          'nose',
+          'chin',
+          'perioral',
+        ) as fc.Arbitrary<'forehead'>,
+        type: fc.constantFrom(
+          'redness',
+          'flaking',
+          'dryness_texture',
+          'blemish',
+          'none',
+          'unclear',
+        ) as fc.Arbitrary<'redness'>,
         severity: fc.constantFrom(0, 1, 2, 3) as fc.Arbitrary<0 | 1 | 2 | 3>,
         confidence: fc.double({ min: 0, max: 1, noNaN: true }),
       }),
@@ -188,7 +235,14 @@ describe('computeResult', () => {
   });
 
   it('shows the doctor notice for a positive safety answer or a Fragile result with severe redness', () => {
-    expect(computeResult({ answers: [0, 0, 0, 0, 0, 0], safetyPositive: true, analyses: [], activeProducts: ALL_ACTIVE }).doctorSuggested).toBe(true);
+    expect(
+      computeResult({
+        answers: [0, 0, 0, 0, 0, 0],
+        safetyPositive: true,
+        analyses: [],
+        activeProducts: ALL_ACTIVE,
+      }).doctorSuggested,
+    ).toBe(true);
     const severe = computeResult({
       answers: [3, 3, 3, 1, 0, 0],
       analyses: [front([{ region: 'left_cheek', type: 'redness', severity: 3 }])],
@@ -199,8 +253,18 @@ describe('computeResult', () => {
   });
 
   it('a positive safety answer never changes the score or profile', () => {
-    const a = computeResult({ answers: [2, 1, 0, 0, 0, 1], safetyPositive: true, analyses: [], activeProducts: ALL_ACTIVE });
-    const b = computeResult({ answers: [2, 1, 0, 0, 0, 1], safetyPositive: false, analyses: [], activeProducts: ALL_ACTIVE });
+    const a = computeResult({
+      answers: [2, 1, 0, 0, 0, 1],
+      safetyPositive: true,
+      analyses: [],
+      activeProducts: ALL_ACTIVE,
+    });
+    const b = computeResult({
+      answers: [2, 1, 0, 0, 0, 1],
+      safetyPositive: false,
+      analyses: [],
+      activeProducts: ALL_ACTIVE,
+    });
     expect(a.finalProfile).toBe(b.finalProfile);
     expect(a.questionnaireScore).toBe(b.questionnaireScore);
   });

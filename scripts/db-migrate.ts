@@ -13,6 +13,8 @@ async function main() {
 }
 
 main().catch((err) => {
-  console.error(JSON.stringify({ event: 'db.migrate', status: 'failed', message: String(err?.message ?? err) }));
+  console.error(
+    JSON.stringify({ event: 'db.migrate', status: 'failed', message: String(err?.message ?? err) }),
+  );
   process.exit(1);
 });

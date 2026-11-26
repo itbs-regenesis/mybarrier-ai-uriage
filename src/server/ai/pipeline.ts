@@ -1,6 +1,11 @@
 import { sanitizeObservation, type SanitizeReport } from '@/domain/blocklist';
 import { ObservationSchema, REGIONS, type Angle, type Observation } from '@/domain/observation';
-import { TransientProviderError, type AnalyzeInput, type SkinVisionProvider, type TokenUsage } from './provider';
+import {
+  TransientProviderError,
+  type AnalyzeInput,
+  type SkinVisionProvider,
+  type TokenUsage,
+} from './provider';
 
 /**
  * Provider-independent analysis pipeline: call, validate, sanitise, retry once on invalid JSON or a
@@ -29,7 +34,9 @@ export function validateModelOutput(raw: string): ValidationOutcome {
   }
   // Severity 0 means "nothing visible": keep only none or unclear at 0, drop contradictory entries.
   for (const r of regions) {
-    r.observations = r.observations.filter((ob) => ob.severity > 0 || ob.type === 'none' || ob.type === 'unclear');
+    r.observations = r.observations.filter(
+      (ob) => ob.severity > 0 || ob.type === 'none' || ob.type === 'unclear',
+    );
     if (!r.visible) r.observations = [];
   }
   const { observation, report } = sanitizeObservation({ ...o, regions });
@@ -85,7 +92,13 @@ export async function runAnalysis(
   return { status: last?.status ?? 'error', observation: null, report: null, attempts };
 }
 
-export function estimateCostUsd(u: TokenUsage, prices: { inputPerMTok: number; outputPerMTok: number }): number {
+export function estimateCostUsd(
+  u: TokenUsage,
+  prices: { inputPerMTok: number; outputPerMTok: number },
+): number {
   // Thinking tokens are billed as output (pricing page: "Output price (including thinking tokens)").
-  return (u.inputTokens * prices.inputPerMTok + (u.outputTokens + u.thinkingTokens) * prices.outputPerMTok) / 1_000_000;
+  return (
+    (u.inputTokens * prices.inputPerMTok + (u.outputTokens + u.thinkingTokens) * prices.outputPerMTok) /
+    1_000_000
+  );
 }

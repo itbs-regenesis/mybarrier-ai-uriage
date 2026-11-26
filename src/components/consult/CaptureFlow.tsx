@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import * as copy from '@/copy/id';
 import { fill } from '@/copy/id';
-import { ANGLES, type Angle } from '@/domain/observation';
+import { ANGLES, type Angle } from '@/domain/taxonomy';
 import { evaluateQuality, type QualityReport } from '@/domain/quality';
 import { loadDetector, type Detector } from '@/lib/landmarks';
 import { captureFrom, captureFromFile, metricPixels, UPLOAD_TYPES, type Capture } from '@/lib/image';
@@ -18,7 +18,13 @@ const TICK_MS = 140;
  * Guided capture of front, left, and right (prompt 8.1). The camera is requested only here, after
  * consent B. Live checks run on-device with MediaPipe; nothing leaves the browser in this component.
  */
-export function CaptureFlow({ onDone, onCancel }: { onDone: (captures: Partial<Record<Angle, Capture>>) => void; onCancel: () => void }) {
+export function CaptureFlow({
+  onDone,
+  onCancel,
+}: {
+  onDone: (captures: Partial<Record<Angle, Capture>>) => void;
+  onCancel: () => void;
+}) {
   const [idx, setIdx] = useState(0);
   const angle = ANGLES[idx]!;
   const [mode, setMode] = useState<Mode>('loading');
@@ -153,9 +159,16 @@ export function CaptureFlow({ onDone, onCancel }: { onDone: (captures: Partial<R
     }
   };
 
-  const hint = live ? (live.passed ? (stable >= STABLE_FRAMES ? copy.photo.ready : copy.photo.holdStill) : copy.photo.hints[live.issues[0]!]) : copy.photo.starting;
+  const hint = live
+    ? live.passed
+      ? stable >= STABLE_FRAMES
+        ? copy.photo.ready
+        : copy.photo.holdStill
+      : copy.photo.hints[live.issues[0]!]
+    : copy.photo.starting;
   const ready = mode === 'live' && stable >= STABLE_FRAMES && !busy;
-  const reviewIssues = review && !review.report.passed ? review.report.issues.map((i) => copy.photo.hints[i]).join(', ') : null;
+  const reviewIssues =
+    review && !review.report.passed ? review.report.issues.map((i) => copy.photo.hints[i]).join(', ') : null;
 
   return (
     <section className="card fade-in" aria-labelledby="cap-title">
@@ -174,18 +187,35 @@ export function CaptureFlow({ onDone, onCancel }: { onDone: (captures: Partial<R
       </p>
 
       <div className="camera">
-        {mode === 'review' && review ? (
+        {/* The video stays mounted for the whole flow, so the camera stream survives the photo review. */}
+        <video
+          ref={videoRef}
+          className="mirror"
+          playsInline
+          muted
+          aria-label="Pratinjau kamera"
+          hidden={mode !== 'live' && mode !== 'loading'}
+        />
+        {mode === 'review' && review && (
           <img src={review.url} alt={`Pratinjau foto ${copy.photo.angles[angle]}`} />
-        ) : (
-          <video ref={videoRef} className="mirror" playsInline muted aria-label="Pratinjau kamera" hidden={mode !== 'live' && mode !== 'loading'} />
         )}
         {mode !== 'review' && mode !== 'nocamera' && (
-          <svg className={`guide ${ready ? 'ok' : ''}`} viewBox="0 0 300 400" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
+          <svg
+            className={`guide ${ready ? 'ok' : ''}`}
+            viewBox="0 0 300 400"
+            preserveAspectRatio="xMidYMid meet"
+            aria-hidden="true"
+          >
             <ellipse cx="150" cy="190" rx={angle === 'front' ? 92 : 80} ry="122" />
           </svg>
         )}
         {mode === 'live' && (
-          <div className={`hint ${ready ? 'ok' : ''}`} role="status" aria-live="polite" data-testid="capture-hint">
+          <div
+            className={`hint ${ready ? 'ok' : ''}`}
+            role="status"
+            aria-live="polite"
+            data-testid="capture-hint"
+          >
             {hint}
           </div>
         )}
@@ -223,7 +253,12 @@ export function CaptureFlow({ onDone, onCancel }: { onDone: (captures: Partial<R
             <button className="btn btn-secondary" onClick={retake} data-testid="retake">
               {copy.photo.retake}
             </button>
-            <button className="btn btn-primary" disabled={!review.report.passed} onClick={() => finishAngle(review)} data-testid="use-photo">
+            <button
+              className="btn btn-primary"
+              disabled={!review.report.passed}
+              onClick={() => finishAngle(review)}
+              data-testid="use-photo"
+            >
               {copy.photo.useThis}
             </button>
           </>

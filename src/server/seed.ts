@@ -27,7 +27,11 @@ export const PRODUCT_SKUS: Record<(typeof PRODUCT_KEYS)[number], { sku: string; 
 /** Fixture stores for development and the pilot rehearsal; the owner imports the real list (O14). */
 export const FIXTURE_STORES = [
   { name: 'Guardian Grand Indonesia (contoh)', guardianName: 'GUARDIAN GRAND INDONESIA', city: 'Jakarta' },
-  { name: 'Guardian Pondok Indah Mall (contoh)', guardianName: 'GUARDIAN PONDOK INDAH MALL', city: 'Jakarta' },
+  {
+    name: 'Guardian Pondok Indah Mall (contoh)',
+    guardianName: 'GUARDIAN PONDOK INDAH MALL',
+    city: 'Jakarta',
+  },
   { name: 'Guardian Tunjungan Plaza (contoh)', guardianName: 'GUARDIAN TUNJUNGAN PLAZA', city: 'Surabaya' },
 ];
 
@@ -42,7 +46,15 @@ export async function seed(db: PostgresJsDatabase<typeof schema>, opts: { fixtur
       const c = productCopy[key];
       const r = await tx
         .insert(schema.products)
-        .values({ key, skuCode: PRODUCT_SKUS[key].sku, name: c.name, category: c.category, descriptionId: c.description, image: PRODUCT_SKUS[key].image, sortOrder: i })
+        .values({
+          key,
+          skuCode: PRODUCT_SKUS[key].sku,
+          name: c.name,
+          category: c.category,
+          descriptionId: c.description,
+          image: PRODUCT_SKUS[key].image,
+          sortOrder: i,
+        })
         .onConflictDoNothing()
         .returning({ key: schema.products.key });
       report.products += r.length;
@@ -62,7 +74,9 @@ export async function seed(db: PostgresJsDatabase<typeof schema>, opts: { fixtur
       });
       report.consent = 1;
     } else if (existing[0].sha !== consentSha256()) {
-      throw new Error(`Consent text for version ${consent.version} changed in src/copy/id.ts: bump consent.version`);
+      throw new Error(
+        `Consent text for version ${consent.version} changed in src/copy/id.ts: bump consent.version`,
+      );
     }
     const s = await tx
       .insert(schema.appSettings)
@@ -72,7 +86,11 @@ export async function seed(db: PostgresJsDatabase<typeof schema>, opts: { fixtur
     report.settings = s.length;
     if (opts.fixtureStores) {
       for (const st of FIXTURE_STORES) {
-        const r = await tx.insert(schema.stores).values({ id: uuidv7(), ...st }).onConflictDoNothing().returning({ id: schema.stores.id });
+        const r = await tx
+          .insert(schema.stores)
+          .values({ id: uuidv7(), ...st })
+          .onConflictDoNothing()
+          .returning({ id: schema.stores.id });
         report.stores += r.length;
       }
     }

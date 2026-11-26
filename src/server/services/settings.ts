@@ -32,8 +32,17 @@ export async function updateSettings(actorId: string, patch: Partial<Settings>):
     await tx
       .insert(appSettings)
       .values({ key: 'app', value: next, updatedBy: actorId })
-      .onConflictDoUpdate({ target: appSettings.key, set: { value: next, updatedBy: actorId, updatedAt: new Date() } });
-    await audit(tx, { actorId, action: 'settings.update', targetType: 'settings', targetId: 'app', detail: { patch } });
+      .onConflictDoUpdate({
+        target: appSettings.key,
+        set: { value: next, updatedBy: actorId, updatedAt: new Date() },
+      });
+    await audit(tx, {
+      actorId,
+      action: 'settings.update',
+      targetType: 'settings',
+      targetId: 'app',
+      detail: { patch },
+    });
   });
   return next;
 }

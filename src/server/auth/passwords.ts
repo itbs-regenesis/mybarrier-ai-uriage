@@ -6,7 +6,8 @@ const OPTIONS = { memoryCost: 19456, timeCost: 2, parallelism: 1 };
 export const MIN_PASSWORD_LENGTH = 10;
 
 export async function hashPassword(pw: string): Promise<string> {
-  if (pw.length < MIN_PASSWORD_LENGTH) throw new Error(`Password must have at least ${MIN_PASSWORD_LENGTH} characters`);
+  if (pw.length < MIN_PASSWORD_LENGTH)
+    throw new Error(`Password must have at least ${MIN_PASSWORD_LENGTH} characters`);
   return hash(pw, OPTIONS);
 }
 

@@ -17,11 +17,7 @@ export function generateDeletionCode(randomBytes: (n: number) => Uint8Array): st
 
 /** Accepts what a person might type: lower case, spaces, hyphens, O for 0, I or L for 1. */
 export function normalizeDeletionCode(input: string): string | null {
-  const s = input
-    .toUpperCase()
-    .replace(/[\s-]/g, '')
-    .replace(/O/g, '0')
-    .replace(/[IL]/g, '1');
+  const s = input.toUpperCase().replace(/[\s-]/g, '').replace(/O/g, '0').replace(/[IL]/g, '1');
   if (s.length !== CODE_LENGTH) return null;
   for (const ch of s) if (!CODE_ALPHABET.includes(ch)) return null;
   return s;

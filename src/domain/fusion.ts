@@ -19,7 +19,11 @@ export function fuseWithPhoto(questionnaireProfile: Profile, signal: PhotoSignal
     return { finalProfile: questionnaireProfile, basis: 'questionnaire', raisedByPhoto: false };
   }
   if (signal.raise && questionnaireProfile !== 'fragile') {
-    return { finalProfile: nextProfile(questionnaireProfile), basis: 'questionnaire_and_photo', raisedByPhoto: true };
+    return {
+      finalProfile: nextProfile(questionnaireProfile),
+      basis: 'questionnaire_and_photo',
+      raisedByPhoto: true,
+    };
   }
   return { finalProfile: questionnaireProfile, basis: 'questionnaire_and_photo', raisedByPhoto: false };
 }

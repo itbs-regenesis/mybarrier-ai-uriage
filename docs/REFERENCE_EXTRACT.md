@@ -191,3 +191,18 @@ Disclaimer in the prototype: "This result is an educational skincare guide, not 
 6. **Timeline** (baseline, current, 3, 6, 12 months as dots on a line, future points hollow).
 
 Visual style: light blue panels, navy headings, round icon badges, thin rules, generous spacing. The skin barrier version replaces "before vs after" with "questionnaire vs photo vs final profile" and adds the URIAGE routine.
+
+## 9. Indonesian translation for CMP review (DECISIONS.md D038, OPEN_ITEMS.md O08)
+
+Source of truth: `src/copy/id.ts`. Option order and scores are unchanged (option i scores i for questions 1 to 5).
+
+| # | Prototype (English) | Indonesian (formal, "Anda") | Options (score 0 to 3, or concern) |
+|---|---|---|---|
+| 1 | After cleansing, how often does your skin feel tight or uncomfortable? | Setelah mencuci muka, seberapa sering kulit Anda terasa tertarik (tight) atau tidak nyaman? | Tidak pernah atau jarang / Kadang-kadang / Sering / Hampir setiap kali |
+| 2 | How easily does your skin become red, hot, itchy or irritated? | Seberapa mudah kulit Anda menjadi kemerahan (redness), terasa panas, gatal, atau iritasi? | Jarang / Sesekali / Sering / Sangat mudah |
+| 3 | Do skincare products ever sting or feel uncomfortable when applied? | Apakah produk skincare pernah terasa perih (stinging) atau tidak nyaman saat dioleskan? | Tidak / Kadang-kadang / Sering / Sangat sering |
+| 4 | How often do you notice dry, rough or flaky areas? | Seberapa sering Anda melihat area kulit yang kering, kasar, atau mengelupas (flaking)? | Jarang / Kadang-kadang / Sering / Sangat sering |
+| 5 | Has your skin recently been stressed by weather, air-conditioning, procedures or trying new skincare? | Apakah belakangan ini kulit Anda mengalami stres karena cuaca, AC, prosedur perawatan, atau mencoba skincare baru? | Tidak juga / Sedikit / Ya / Sangat |
+| 6 | What is your main skin concern today? | Apa keluhan utama kulit Anda hari ini? | Skin barrier atau kulit sensitif (barrier) / Blemish atau kulit rentan berjerawat (blemish) / Dark spot atau warna kulit tidak merata (darkspot) / Kulit kering atau sangat kering (dry) |
+
+Points for CMP attention: question 2 keeps "iritasi" (the prototype's "irritated"); question 3 adds "(stinging)" to anchor "perih"; question 5 translates "procedures" as "prosedur perawatan" (cosmetic or clinical treatments) and "air-conditioning" as "AC". Profile names and prototype result texts are in `src/copy/id.ts` (`profiles`, `recommendations`), rewritten in the formal register with "indikasi" wording.

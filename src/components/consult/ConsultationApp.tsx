@@ -5,7 +5,8 @@ import * as copy from '@/copy/id';
 import { fill } from '@/copy/id';
 import { canUsePhoto, type ConsentState } from '@/domain/consent';
 import { browserRandomBytes, generateDeletionCode } from '@/domain/deletionCode';
-import { ANGLES, type Angle, type Observation } from '@/domain/observation';
+import { ANGLES, type Angle } from '@/domain/taxonomy';
+import type { Observation } from '@/domain/observation';
 import { QUESTION_COUNT, type AgeRange } from '@/domain/questionnaire';
 import { computeResult, type ResultPayload } from '@/domain/result';
 import { uuidv7 } from '@/domain/uuid';
@@ -14,17 +15,45 @@ import { api, ApiClientError } from '@/lib/api';
 import { enqueue } from '@/lib/outbox';
 import type { Capture } from '@/lib/image';
 import { useInactivity } from '../useInactivity';
-import { AgeStep, Analyzing, Consent, EndScreen, PhotoChoice, PhotoConsent, Quiz, SafetyStep, Welcome } from './screens';
+import {
+  AgeStep,
+  Analyzing,
+  Consent,
+  EndScreen,
+  PhotoChoice,
+  PhotoConsent,
+  Quiz,
+  SafetyStep,
+  Welcome,
+} from './screens';
 import { CaptureFlow } from './CaptureFlow';
 import { ResultView, type ProductInfo } from './ResultView';
 import { OutcomeForm } from './OutcomeForm';
 
 type Step =
-  | 'welcome' | 'consent' | 'declined' | 'age' | 'minor' | 'quiz' | 'safety'
-  | 'photoChoice' | 'photoConsent' | 'capture' | 'analyzing' | 'result' | 'outcome' | 'saved';
+  | 'welcome'
+  | 'consent'
+  | 'declined'
+  | 'age'
+  | 'minor'
+  | 'quiz'
+  | 'safety'
+  | 'photoChoice'
+  | 'photoConsent'
+  | 'capture'
+  | 'analyzing'
+  | 'result'
+  | 'outcome'
+  | 'saved';
 
 export type ConsultationProps = {
-  config: { inactivitySeconds: number; safetyQuestionEnabled: boolean; privacyContact: string; retentionMonths: number; rewardOptions: string[] };
+  config: {
+    inactivitySeconds: number;
+    safetyQuestionEnabled: boolean;
+    privacyContact: string;
+    retentionMonths: number;
+    rewardOptions: string[];
+  };
   products: ProductInfo[];
   consentVersionId: string;
   storeName: string;
@@ -95,7 +124,10 @@ export function ConsultationApp(props: ConsultationProps) {
     stateRef.current = { ...stateRef.current, ...p };
     setS((prev) => ({ ...prev, ...p }));
   }, []);
-  const productMap = useMemo(() => Object.fromEntries(props.products.map((p) => [p.key, p])), [props.products]);
+  const productMap = useMemo(
+    () => Object.fromEntries(props.products.map((p) => [p.key, p])),
+    [props.products],
+  );
 
   useEffect(() => {
     const t = Number(localStorage.getItem('sb.tone') ?? '2');
@@ -132,8 +164,17 @@ export function ConsultationApp(props: ConsultationProps) {
 
   // Inactivity: 90 s (configurable) on consent and result screens, twice that elsewhere in the flow.
   const timed = s.step !== 'welcome' && s.step !== 'analyzing' && s.step !== 'capture';
-  const strict = s.step === 'consent' || s.step === 'result' || s.step === 'declined' || s.step === 'minor' || s.step === 'saved';
-  const inactivity = useInactivity(timed, strict ? props.config.inactivitySeconds : props.config.inactivitySeconds * 2, wipe);
+  const strict =
+    s.step === 'consent' ||
+    s.step === 'result' ||
+    s.step === 'declined' ||
+    s.step === 'minor' ||
+    s.step === 'saved';
+  const inactivity = useInactivity(
+    timed,
+    strict ? props.config.inactivitySeconds : props.config.inactivitySeconds * 2,
+    wipe,
+  );
 
   useEffect(() => {
     window.scrollTo(0, 0);
@@ -142,7 +183,13 @@ export function ConsultationApp(props: ConsultationProps) {
   const startServerConsultation = (consent: ConsentState, ageRange: AgeRange, id: string) => {
     createRef.current = (async () => {
       try {
-        await api('/api/consultations', { body: { id, ageRange, consent: { consentVersionId: props.consentVersionId, a: true, b: consent.b } } });
+        await api('/api/consultations', {
+          body: {
+            id,
+            ageRange,
+            consent: { consentVersionId: props.consentVersionId, a: true, b: consent.b },
+          },
+        });
         patch({ serverCreated: true });
       } catch (e) {
         if (handleAuthError(e)) return;
@@ -163,7 +210,10 @@ export function ConsultationApp(props: ConsultationProps) {
     let offline = cur.offline;
     if (cur.serverCreated && !offline) {
       try {
-        await api(`/api/consultations/${cur.id}/answers`, { method: 'PUT', body: { answers, safetyPositive: safety } });
+        await api(`/api/consultations/${cur.id}/answers`, {
+          method: 'PUT',
+          body: { answers, safetyPositive: safety },
+        });
       } catch (e) {
         if (handleAuthError(e)) return;
         offline = true;
@@ -200,8 +250,18 @@ export function ConsultationApp(props: ConsultationProps) {
     const cur = stateRef.current;
     if (cur.serverCreated && !cur.offline) {
       try {
-        const r = await api<{ result: ResultPayload; deletionCode: string }>(`/api/consultations/${cur.id}/result`, { method: 'POST', body: {} });
-        patch({ result: r.result, deletionCode: r.deletionCode, analyses: analysesDone, photoNotice, step: 'result', outcomeKey: uuidv7() });
+        const r = await api<{ result: ResultPayload; deletionCode: string }>(
+          `/api/consultations/${cur.id}/result`,
+          { method: 'POST', body: {} },
+        );
+        patch({
+          result: r.result,
+          deletionCode: r.deletionCode,
+          analyses: analysesDone,
+          photoNotice,
+          step: 'result',
+          outcomeKey: uuidv7(),
+        });
         return;
       } catch (e) {
         if (handleAuthError(e)) return;
@@ -230,7 +290,16 @@ export function ConsultationApp(props: ConsultationProps) {
         deletionCode,
       },
     });
-    patch({ result, deletionCode, analyses: {}, photoNotice: Object.keys(cur.captures).length ? 'fallback' : null, offline: true, pendingOffline: true, step: 'result', outcomeKey: uuidv7() });
+    patch({
+      result,
+      deletionCode,
+      analyses: {},
+      photoNotice: Object.keys(cur.captures).length ? 'fallback' : null,
+      offline: true,
+      pendingOffline: true,
+      step: 'result',
+      outcomeKey: uuidv7(),
+    });
   };
 
   const onPhotoChosen = async () => {
@@ -242,7 +311,9 @@ export function ConsultationApp(props: ConsultationProps) {
   const onPhotoConsent = async () => {
     const cur = stateRef.current;
     try {
-      await api(`/api/consultations/${cur.id}/consent-b`, { body: { consentVersionId: props.consentVersionId, b: true } });
+      await api(`/api/consultations/${cur.id}/consent-b`, {
+        body: { consentVersionId: props.consentVersionId, b: true },
+      });
       patch({ consent: { a: true, b: true }, step: 'capture' });
     } catch (e) {
       if (handleAuthError(e)) return;
@@ -271,7 +342,10 @@ export function ConsultationApp(props: ConsultationProps) {
         const mock = sessionStorage.getItem('sb.mockScenario');
         if (mock) form.set('mockScenario', mock);
         try {
-          const r = await api<AnalyzeResponse>(`/api/consultations/${cur.id}/photos/analyze`, { form, signal: controller.signal });
+          const r = await api<AnalyzeResponse>(`/api/consultations/${cur.id}/photos/analyze`, {
+            form,
+            signal: controller.signal,
+          });
           done[a] = { observation: r.observation, usable: r.usable };
         } catch {
           failures++;
@@ -296,12 +370,22 @@ export function ConsultationApp(props: ConsultationProps) {
         if (!(e instanceof ApiClientError) || !e.isNetwork) throw e;
       }
     }
-    await enqueue({ id: `outcome-${cur.id}`, kind: 'outcome', path, body: o, idempotencyKey: cur.outcomeKey });
+    await enqueue({
+      id: `outcome-${cur.id}`,
+      kind: 'outcome',
+      path,
+      body: o,
+      idempotencyKey: cur.outcomeKey,
+    });
     patch({ step: 'saved', pendingOffline: true });
   };
 
   const progressIndex = PROGRESS_STEPS.indexOf(
-    s.step === 'quiz' || s.step === 'safety' ? 'quiz' : s.step === 'photoConsent' || s.step === 'capture' || s.step === 'analyzing' ? 'photoChoice' : s.step,
+    s.step === 'quiz' || s.step === 'safety'
+      ? 'quiz'
+      : s.step === 'photoConsent' || s.step === 'capture' || s.step === 'analyzing'
+        ? 'photoChoice'
+        : s.step,
   );
 
   return (
@@ -315,7 +399,17 @@ export function ConsultationApp(props: ConsultationProps) {
         </div>
       )}
       {inactivity.left !== null && (
-        <div className="notice info no-print" role="alert" style={{ marginBottom: 12, display: 'flex', justifyContent: 'space-between', gap: 12, alignItems: 'center' }}>
+        <div
+          className="notice info no-print"
+          role="alert"
+          style={{
+            marginBottom: 12,
+            display: 'flex',
+            justifyContent: 'space-between',
+            gap: 12,
+            alignItems: 'center',
+          }}
+        >
           <span>{fill(copy.inactivity.warning, { seconds: inactivity.left })}</span>
           <button className="btn btn-sm btn-primary" onClick={inactivity.reset}>
             {copy.inactivity.stay}
@@ -330,7 +424,9 @@ export function ConsultationApp(props: ConsultationProps) {
         </div>
       )}
 
-      {s.step === 'welcome' && <Welcome onStart={() => patch({ step: 'consent' })} tone={tone} setTone={setTone} />}
+      {s.step === 'welcome' && (
+        <Welcome onStart={() => patch({ step: 'consent' })} tone={tone} setTone={setTone} />
+      )}
       {s.step === 'consent' && (
         <div className="shell narrow">
           <Consent
@@ -347,7 +443,11 @@ export function ConsultationApp(props: ConsultationProps) {
       )}
       {s.step === 'age' && (
         <div className="shell narrow">
-          <AgeStep onPick={onAge} onMinor={() => patch({ step: 'minor' })} onBack={() => patch({ step: 'consent' })} />
+          <AgeStep
+            onPick={onAge}
+            onMinor={() => patch({ step: 'minor' })}
+            onBack={() => patch({ step: 'consent' })}
+          />
         </div>
       )}
       {s.step === 'minor' && (
@@ -368,7 +468,10 @@ export function ConsultationApp(props: ConsultationProps) {
       )}
       {s.step === 'safety' && (
         <div className="shell narrow">
-          <SafetyStep onAnswer={(v) => void afterQuestions(stateRef.current.answers, v)} onBack={() => patch({ step: 'quiz', qIndex: QUESTION_COUNT - 1 })} />
+          <SafetyStep
+            onAnswer={(v) => void afterQuestions(stateRef.current.answers, v)}
+            onBack={() => patch({ step: 'quiz', qIndex: QUESTION_COUNT - 1 })}
+          />
         </div>
       )}
       {s.step === 'photoChoice' && (
@@ -439,7 +542,11 @@ export function ConsultationApp(props: ConsultationProps) {
       )}
       {s.step === 'saved' && (
         <div className="shell narrow">
-          <EndScreen title={s.pendingOffline ? copy.outcome.queued : copy.outcome.saved} body="" onBack={wipe} />
+          <EndScreen
+            title={s.pendingOffline ? copy.outcome.queued : copy.outcome.saved}
+            body=""
+            onBack={wipe}
+          />
         </div>
       )}
     </div>

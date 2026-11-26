@@ -28,7 +28,11 @@ function subscribeOnline(cb: () => void) {
 }
 
 export function AppShell({ children, user, storeName, showDraftBanner }: Props) {
-  const online = useSyncExternalStore(subscribeOnline, () => navigator.onLine, () => true);
+  const online = useSyncExternalStore(
+    subscribeOnline,
+    () => navigator.onLine,
+    () => true,
+  );
   const [pending, setPending] = useState(0);
   const router = useRouter();
 

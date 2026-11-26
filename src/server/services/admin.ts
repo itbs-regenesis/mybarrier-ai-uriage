@@ -4,7 +4,17 @@ import { PROFILES } from '@/domain/questionnaire';
 import type { ExportRow } from '@/domain/csv';
 import { uuidv7 } from '@/domain/uuid';
 import { db } from '../db/client';
-import { aiUsage, auditLog, consultations, outcomes, products, results, stores, userStores, users } from '../db/schema';
+import {
+  aiUsage,
+  auditLog,
+  consultations,
+  outcomes,
+  products,
+  results,
+  stores,
+  userStores,
+  users,
+} from '../db/schema';
 import { audit } from '../audit';
 import { Errors } from '../http/errors';
 import { hashPassword, MIN_PASSWORD_LENGTH } from '../auth/passwords';
@@ -112,9 +122,13 @@ export async function summary(f: OutcomeFilter) {
         n: count(),
         withOutcome: count(outcomes.consultationId),
         purchases: sql<number>`count(*) filter (where ${outcomes.purchase})`.mapWith(Number),
-        avgBasket: sql<number>`avg(${outcomes.basketIdr}) filter (where ${outcomes.purchase})`.mapWith(Number),
+        avgBasket: sql<number>`avg(${outcomes.basketIdr}) filter (where ${outcomes.purchase})`.mapWith(
+          Number,
+        ),
         avgSku: sql<number>`avg(${outcomes.skuCount}) filter (where ${outcomes.purchase})`.mapWith(Number),
-        withPhoto: sql<number>`count(*) filter (where ${results.basis} = 'questionnaire_and_photo')`.mapWith(Number),
+        withPhoto: sql<number>`count(*) filter (where ${results.basis} = 'questionnaire_and_photo')`.mapWith(
+          Number,
+        ),
       })
       .from(consultations)
       .innerJoin(results, eq(results.consultationId, consultations.id))
@@ -127,7 +141,11 @@ export async function summary(f: OutcomeFilter) {
     .where(w)
     .groupBy(results.finalProfile);
   const perStore = await db()
-    .select({ name: stores.name, n: count(), purchases: sql<number>`count(*) filter (where ${outcomes.purchase})`.mapWith(Number) })
+    .select({
+      name: stores.name,
+      n: count(),
+      purchases: sql<number>`count(*) filter (where ${outcomes.purchase})`.mapWith(Number),
+    })
     .from(consultations)
     .innerJoin(results, eq(results.consultationId, consultations.id))
     .innerJoin(stores, eq(stores.id, consultations.storeId))
@@ -136,7 +154,11 @@ export async function summary(f: OutcomeFilter) {
     .groupBy(stores.name)
     .orderBy(desc(count()));
   const perDa = await db()
-    .select({ name: users.username, n: count(), purchases: sql<number>`count(*) filter (where ${outcomes.purchase})`.mapWith(Number) })
+    .select({
+      name: users.username,
+      n: count(),
+      purchases: sql<number>`count(*) filter (where ${outcomes.purchase})`.mapWith(Number),
+    })
     .from(consultations)
     .innerJoin(results, eq(results.consultationId, consultations.id))
     .innerJoin(users, eq(users.id, consultations.daId))
@@ -163,7 +185,11 @@ export async function summary(f: OutcomeFilter) {
 
 export const CreateUserSchema = z
   .object({
-    username: z.string().min(3).max(64).regex(/^[a-zA-Z0-9._-]+$/),
+    username: z
+      .string()
+      .min(3)
+      .max(64)
+      .regex(/^[a-zA-Z0-9._-]+$/),
     displayName: z.string().min(1).max(80),
     role: z.enum(['admin', 'da']),
     password: z.string().min(MIN_PASSWORD_LENGTH).max(200),
@@ -183,7 +209,14 @@ export const UpdateUserSchema = z
 
 export async function listUsers() {
   const us = await db()
-    .select({ id: users.id, username: users.username, displayName: users.displayName, role: users.role, active: users.active, lastLoginAt: users.lastLoginAt })
+    .select({
+      id: users.id,
+      username: users.username,
+      displayName: users.displayName,
+      role: users.role,
+      active: users.active,
+      lastLoginAt: users.lastLoginAt,
+    })
     .from(users)
     .orderBy(users.username);
   const links = await db().select().from(userStores);
@@ -193,12 +226,24 @@ export async function listUsers() {
 export async function createUser(actorId: string, b: z.infer<typeof CreateUserSchema>) {
   const passwordHash = await hashPassword(b.password);
   return db().transaction(async (tx) => {
-    const dup = await tx.select({ id: users.id }).from(users).where(sql`lower(${users.username}) = ${b.username.toLowerCase()}`);
+    const dup = await tx
+      .select({ id: users.id })
+      .from(users)
+      .where(sql`lower(${users.username}) = ${b.username.toLowerCase()}`);
     if (dup[0]) throw Errors.conflict('Username exists');
     const id = uuidv7();
-    await tx.insert(users).values({ id, username: b.username, displayName: b.displayName, role: b.role, passwordHash });
-    if (b.storeIds.length) await tx.insert(userStores).values(b.storeIds.map((storeId) => ({ userId: id, storeId })));
-    await audit(tx, { actorId, action: 'user.create', targetType: 'user', targetId: id, detail: { role: b.role, stores: b.storeIds.length } });
+    await tx
+      .insert(users)
+      .values({ id, username: b.username, displayName: b.displayName, role: b.role, passwordHash });
+    if (b.storeIds.length)
+      await tx.insert(userStores).values(b.storeIds.map((storeId) => ({ userId: id, storeId })));
+    await audit(tx, {
+      actorId,
+      action: 'user.create',
+      targetType: 'user',
+      targetId: id,
+      detail: { role: b.role, stores: b.storeIds.length },
+    });
     return { id };
   });
 }
@@ -208,7 +253,8 @@ export async function updateUser(actorId: string, id: string, b: z.infer<typeof 
   return db().transaction(async (tx) => {
     const found = await tx.select({ id: users.id }).from(users).where(eq(users.id, id));
     if (!found[0]) throw Errors.notFound();
-    if (id === actorId && (b.active === false || b.role === 'da')) throw Errors.validation('Cannot demote or deactivate yourself');
+    if (id === actorId && (b.active === false || b.role === 'da'))
+      throw Errors.validation('Cannot demote or deactivate yourself');
     const set: Partial<typeof users.$inferInsert> = {};
     if (b.displayName !== undefined) set.displayName = b.displayName;
     if (b.role !== undefined) set.role = b.role;
@@ -217,7 +263,8 @@ export async function updateUser(actorId: string, id: string, b: z.infer<typeof 
     if (Object.keys(set).length) await tx.update(users).set(set).where(eq(users.id, id));
     if (b.storeIds) {
       await tx.delete(userStores).where(eq(userStores.userId, id));
-      if (b.storeIds.length) await tx.insert(userStores).values(b.storeIds.map((storeId) => ({ userId: id, storeId })));
+      if (b.storeIds.length)
+        await tx.insert(userStores).values(b.storeIds.map((storeId) => ({ userId: id, storeId })));
     }
     await audit(tx, {
       actorId,
@@ -247,7 +294,10 @@ export async function listStores() {
 
 export async function upsertStore(actorId: string, id: string | null, b: z.infer<typeof StoreSchema>) {
   return db().transaction(async (tx) => {
-    const dup = await tx.select({ id: stores.id }).from(stores).where(sql`lower(${stores.name}) = ${b.name.toLowerCase()}`);
+    const dup = await tx
+      .select({ id: stores.id })
+      .from(stores)
+      .where(sql`lower(${stores.name}) = ${b.name.toLowerCase()}`);
     if (dup[0] && dup[0].id !== id) throw Errors.conflict('Store name exists');
     if (id) {
       const r = await tx.update(stores).set(b).where(eq(stores.id, id)).returning({ id: stores.id });
@@ -272,9 +322,19 @@ export async function updateProduct(actorId: string, key: string, b: z.infer<typ
     const set: Partial<typeof products.$inferInsert> = { updatedAt: new Date() };
     if (b.active !== undefined) set.active = b.active;
     if (b.description !== undefined) set.descriptionId = b.description.trim();
-    const r = await tx.update(products).set(set).where(eq(products.key, key)).returning({ key: products.key });
+    const r = await tx
+      .update(products)
+      .set(set)
+      .where(eq(products.key, key))
+      .returning({ key: products.key });
     if (!r[0]) throw Errors.notFound();
-    await audit(tx, { actorId, action: 'product.update', targetType: 'product', targetId: key, detail: { fields: Object.keys(b) } });
+    await audit(tx, {
+      actorId,
+      action: 'product.update',
+      targetType: 'product',
+      targetId: key,
+      detail: { fields: Object.keys(b) },
+    });
     return { ok: true };
   });
 }
@@ -292,7 +352,10 @@ export async function aiUsageReport(days = 30) {
       outputTokens: sum(aiUsage.outputTokens).mapWith(Number),
       thinkingTokens: sum(aiUsage.thinkingTokens).mapWith(Number),
       costUsd: sum(aiUsage.estimatedCostUsd).mapWith(Number),
-      errors: sql<number>`count(*) filter (where ${aiUsage.status} in ('invalid_json','timeout','error'))`.mapWith(Number),
+      errors:
+        sql<number>`count(*) filter (where ${aiUsage.status} in ('invalid_json','timeout','error'))`.mapWith(
+          Number,
+        ),
       avgLatencyMs: avg(aiUsage.latencyMs).mapWith(Number),
     })
     .from(aiUsage)
@@ -300,20 +363,42 @@ export async function aiUsageReport(days = 30) {
     .groupBy(day)
     .orderBy(desc(day));
   const { month } = jakartaPeriodStarts();
-  const [m] = await db().select({ cost: sum(aiUsage.estimatedCostUsd).mapWith(Number), calls: count() }).from(aiUsage).where(gte(aiUsage.at, month));
+  const [m] = await db()
+    .select({ cost: sum(aiUsage.estimatedCostUsd).mapWith(Number), calls: count() })
+    .from(aiUsage)
+    .where(gte(aiUsage.at, month));
   const perModel = await db()
-    .select({ provider: aiUsage.provider, model: aiUsage.model, promptVersion: aiUsage.promptVersion, calls: count(), costUsd: sum(aiUsage.estimatedCostUsd).mapWith(Number) })
+    .select({
+      provider: aiUsage.provider,
+      model: aiUsage.model,
+      promptVersion: aiUsage.promptVersion,
+      calls: count(),
+      costUsd: sum(aiUsage.estimatedCostUsd).mapWith(Number),
+    })
     .from(aiUsage)
     .where(gte(aiUsage.at, since))
     .groupBy(aiUsage.provider, aiUsage.model, aiUsage.promptVersion);
-  return { perDay, perModel, month: { costUsd: m?.cost ?? 0, calls: m?.calls ?? 0 }, availability: await aiAvailability() };
+  return {
+    perDay,
+    perModel,
+    month: { costUsd: m?.cost ?? 0, calls: m?.calls ?? 0 },
+    availability: await aiAvailability(),
+  };
 }
 
 /* ---------- audit ---------- */
 
 export async function auditEntries(limit = 200) {
   const rows = await db()
-    .select({ id: auditLog.id, at: auditLog.at, action: auditLog.action, targetType: auditLog.targetType, targetId: auditLog.targetId, detail: auditLog.detail, actor: users.username })
+    .select({
+      id: auditLog.id,
+      at: auditLog.at,
+      action: auditLog.action,
+      targetType: auditLog.targetType,
+      targetId: auditLog.targetId,
+      detail: auditLog.detail,
+      actor: users.username,
+    })
     .from(auditLog)
     .leftJoin(users, eq(users.id, auditLog.actorId))
     .orderBy(desc(auditLog.id))
@@ -322,5 +407,9 @@ export async function auditEntries(limit = 200) {
 }
 
 export async function daOptions() {
-  return db().select({ id: users.id, name: users.username }).from(users).where(inArray(users.role, ['da', 'admin'])).orderBy(users.username);
+  return db()
+    .select({ id: users.id, name: users.username })
+    .from(users)
+    .where(inArray(users.role, ['da', 'admin']))
+    .orderBy(users.username);
 }

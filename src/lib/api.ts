@@ -13,7 +13,13 @@ export class ApiClientError extends Error {
   }
 }
 
-type Opts = { method?: string; body?: unknown; form?: FormData; headers?: Record<string, string>; signal?: AbortSignal };
+type Opts = {
+  method?: string;
+  body?: unknown;
+  form?: FormData;
+  headers?: Record<string, string>;
+  signal?: AbortSignal;
+};
 
 export async function api<T = unknown>(path: string, opts: Opts = {}): Promise<T> {
   const headers: Record<string, string> = { 'x-requested-with': 'skinbarrier', ...(opts.headers ?? {}) };
@@ -25,7 +31,14 @@ export async function api<T = unknown>(path: string, opts: Opts = {}): Promise<T
   }
   let res: Response;
   try {
-    res = await fetch(path, { method: opts.method ?? (body ? 'POST' : 'GET'), headers, body, signal: opts.signal, credentials: 'same-origin', cache: 'no-store' });
+    res = await fetch(path, {
+      method: opts.method ?? (body ? 'POST' : 'GET'),
+      headers,
+      body,
+      signal: opts.signal,
+      credentials: 'same-origin',
+      cache: 'no-store',
+    });
   } catch (e) {
     if ((e as Error)?.name === 'AbortError') throw new ApiClientError('TIMEOUT', 0);
     throw new ApiClientError('NETWORK', 0);

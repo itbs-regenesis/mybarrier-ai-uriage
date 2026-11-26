@@ -30,10 +30,15 @@ export function sessionCookieOptions(expires: Date) {
   };
 }
 
-export async function createSession(userId: string, storeId: string | null = null): Promise<{ token: string; expiresAt: Date }> {
+export async function createSession(
+  userId: string,
+  storeId: string | null = null,
+): Promise<{ token: string; expiresAt: Date }> {
   const token = randomToken(32);
   const expiresAt = new Date(Date.now() + env().SESSION_TTL_HOURS * 3600_000);
-  await db().insert(sessions).values({ tokenHash: sha256Hex(token), userId, storeId, expiresAt });
+  await db()
+    .insert(sessions)
+    .values({ tokenHash: sha256Hex(token), userId, storeId, expiresAt });
   // Opportunistic cleanup of expired sessions.
   await db().delete(sessions).where(lt(sessions.expiresAt, new Date()));
   return { token, expiresAt };

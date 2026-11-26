@@ -8,7 +8,11 @@ const EVENTS = ['pointerdown', 'keydown', 'wheel', 'touchstart', 'scroll'] as co
  * Calls `onTimeout` after `seconds` without interaction while `active`. Returns the seconds left once
  * the warning window (last 15 seconds) starts, otherwise null.
  */
-export function useInactivity(active: boolean, seconds: number, onTimeout: () => void): { left: number | null; reset: () => void } {
+export function useInactivity(
+  active: boolean,
+  seconds: number,
+  onTimeout: () => void,
+): { left: number | null; reset: () => void } {
   const last = useRef(0);
   const cb = useRef(onTimeout);
   const [left, setLeft] = useState<number | null>(null);

@@ -13,7 +13,13 @@ export type Landmark = { x: number; y: number; z: number };
  * person turned to their right) into normalised image coordinates of a frame of `w` by `h` pixels.
  * The face spans about `faceFrac` of the frame height. Returns 478 points (10 iris points appended).
  */
-export function syntheticLandmarks(yawDeg: number, w = 960, h = 1280, faceFrac = 0.55, rollDeg = 0): Landmark[] {
+export function syntheticLandmarks(
+  yawDeg: number,
+  w = 960,
+  h = 1280,
+  faceFrac = 0.55,
+  rollDeg = 0,
+): Landmark[] {
   const v: V3[] = loadCanonical();
   const t = (yawDeg * Math.PI) / 180;
   const rr = (rollDeg * Math.PI) / 180;

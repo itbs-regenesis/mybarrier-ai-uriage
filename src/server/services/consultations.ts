@@ -7,7 +7,15 @@ import type { Observation } from '@/domain/observation';
 import { uuidv7 } from '@/domain/uuid';
 import type { AnswersBody, CreateConsultationBody, OfflineConsultationBody, OutcomeBody } from '@/domain/api';
 import { db, type Tx } from '../db/client';
-import { answers, consentRecords, consentVersions, consultations, outcomes, photoAnalyses, results } from '../db/schema';
+import {
+  answers,
+  consentRecords,
+  consentVersions,
+  consultations,
+  outcomes,
+  photoAnalyses,
+  results,
+} from '../db/schema';
 import { hmacHex, nodeRandomBytes } from '../crypto';
 import { env, rewardOptions } from '../env';
 import { Errors } from '../http/errors';
@@ -20,7 +28,11 @@ export const deletionCodeHash = (code: string) => hmacHex('deletion-code', code)
 type Consultation = typeof consultations.$inferSelect;
 
 /** Loads a consultation the user may act on. A DA sees only their own; other ids look like 404. */
-export async function loadOwned(id: string, user: SessionUser, q: Tx | ReturnType<typeof db> = db()): Promise<Consultation> {
+export async function loadOwned(
+  id: string,
+  user: SessionUser,
+  q: Tx | ReturnType<typeof db> = db(),
+): Promise<Consultation> {
   const rows = await q.select().from(consultations).where(eq(consultations.id, id)).limit(1);
   const c = rows[0];
   if (!c) throw Errors.notFound();
@@ -29,7 +41,11 @@ export async function loadOwned(id: string, user: SessionUser, q: Tx | ReturnTyp
 }
 
 async function assertConsentVersion(tx: Tx, versionId: string) {
-  const v = await tx.select({ id: consentVersions.id }).from(consentVersions).where(eq(consentVersions.id, versionId)).limit(1);
+  const v = await tx
+    .select({ id: consentVersions.id })
+    .from(consentVersions)
+    .where(eq(consentVersions.id, versionId))
+    .limit(1);
   if (!v[0]) throw Errors.validation('Unknown consent version');
 }
 
@@ -48,7 +64,9 @@ export async function createConsultation(user: SessionUser, body: CreateConsulta
     }
     await assertConsentVersion(tx, body.consent.consentVersionId);
     const now = new Date();
-    await tx.insert(consultations).values({ id, storeId: user.storeId!, daId: user.id, ageRange: body.ageRange, startedAt: now });
+    await tx
+      .insert(consultations)
+      .values({ id, storeId: user.storeId!, daId: user.id, ageRange: body.ageRange, startedAt: now });
     await tx.insert(consentRecords).values({
       id: uuidv7(),
       consultationId: id,
@@ -100,7 +118,13 @@ function answerRows(id: string, a: readonly number[], safetyPositive: boolean | 
     concern: q.kind === 'concern' ? (q.concerns[a[i]!] ?? null) : null,
   }));
   if (env().SAFETY_QUESTION_ENABLED && typeof safetyPositive === 'boolean') {
-    rows.push({ consultationId: id, questionKey: 'safety', optionIndex: safetyPositive ? 1 : 0, score: null, concern: null });
+    rows.push({
+      consultationId: id,
+      questionKey: 'safety',
+      optionIndex: safetyPositive ? 1 : 0,
+      score: null,
+      concern: null,
+    });
   }
   return rows;
 }
@@ -119,14 +143,19 @@ async function loadAnswers(tx: Tx, id: string): Promise<{ indexes: number[]; saf
   const rows = await tx.select().from(answers).where(eq(answers.consultationId, id));
   const byKey = new Map(rows.map((r) => [r.questionKey, r.optionIndex]));
   const indexes = QUESTIONS.map((q) => byKey.get(q.key));
-  if (indexes.some((x) => x === undefined) || indexes.length !== QUESTION_COUNT) throw Errors.conflict('Answers are incomplete');
+  if (indexes.some((x) => x === undefined) || indexes.length !== QUESTION_COUNT)
+    throw Errors.conflict('Answers are incomplete');
   const s = byKey.get('safety');
   return { indexes: indexes as number[], safety: s === undefined ? null : s === 1 };
 }
 
 /** Latest stored analysis per angle. */
 async function loadAnalyses(tx: Tx, id: string): Promise<AngleAnalysis[]> {
-  const rows = await tx.select().from(photoAnalyses).where(eq(photoAnalyses.consultationId, id)).orderBy(desc(photoAnalyses.createdAt));
+  const rows = await tx
+    .select()
+    .from(photoAnalyses)
+    .where(eq(photoAnalyses.consultationId, id))
+    .orderBy(desc(photoAnalyses.createdAt));
   const latest = new Map<string, AngleAnalysis>();
   for (const r of rows) {
     if (latest.has(r.angle)) continue;
@@ -166,13 +195,26 @@ export async function finalizeResult(id: string, user: SessionUser) {
     await loadOwned(id, user, tx);
     const { indexes, safety } = await loadAnswers(tx, id);
     const analyses = await loadAnalyses(tx, id);
-    const result = computeResult({ answers: indexes, safetyPositive: safety, analyses, activeProducts: active });
+    const result = computeResult({
+      answers: indexes,
+      safetyPositive: safety,
+      analyses,
+      activeProducts: active,
+    });
     const row = resultRow(id, result);
-    await tx.insert(results).values(row).onConflictDoUpdate({ target: results.consultationId, set: { ...row, createdAt: new Date() } });
+    await tx
+      .insert(results)
+      .values(row)
+      .onConflictDoUpdate({ target: results.consultationId, set: { ...row, createdAt: new Date() } });
     const code = generateDeletionCode(nodeRandomBytes);
     await tx
       .update(consultations)
-      .set({ status: 'completed', finishedAt: new Date(), scoringVersion: result.scoringVersion, deletionCodeHash: deletionCodeHash(code) })
+      .set({
+        status: 'completed',
+        finishedAt: new Date(),
+        scoringVersion: result.scoringVersion,
+        deletionCodeHash: deletionCodeHash(code),
+      })
       .where(eq(consultations.id, id));
     return { result, deletionCode: code };
   });
@@ -185,21 +227,39 @@ export async function syncOfflineConsultation(user: SessionUser, b: OfflineConsu
   if (!code) throw Errors.validation('Invalid deletion code');
   const active = await activeProductKeys();
   return db().transaction(async (tx) => {
-    const existing = await tx.select({ daId: consultations.daId }).from(consultations).where(eq(consultations.id, b.id)).limit(1);
+    const existing = await tx
+      .select({ daId: consultations.daId })
+      .from(consultations)
+      .where(eq(consultations.id, b.id))
+      .limit(1);
     if (existing[0]) {
       if (existing[0].daId !== user.id) throw Errors.conflict();
-      const done = await tx.select({ id: results.consultationId }).from(results).where(eq(results.consultationId, b.id)).limit(1);
+      const done = await tx
+        .select({ id: results.consultationId })
+        .from(results)
+        .where(eq(results.consultationId, b.id))
+        .limit(1);
       if (done[0]) return { id: b.id, created: false };
       // Created online, then the network dropped before the result. The customer saw a questionnaire-only
       // result computed on the device, so the stored result is computed the same way (no photo), with the
       // deletion code the customer already received.
       await tx.delete(answers).where(eq(answers.consultationId, b.id));
       await tx.insert(answers).values(answerRows(b.id, b.answers, b.safetyPositive));
-      const r = computeResult({ answers: b.answers, safetyPositive: b.safetyPositive, analyses: [], activeProducts: active });
+      const r = computeResult({
+        answers: b.answers,
+        safetyPositive: b.safetyPositive,
+        analyses: [],
+        activeProducts: active,
+      });
       await tx.insert(results).values(resultRow(b.id, r));
       await tx
         .update(consultations)
-        .set({ status: 'completed', finishedAt: new Date(), scoringVersion: r.scoringVersion, deletionCodeHash: deletionCodeHash(code) })
+        .set({
+          status: 'completed',
+          finishedAt: new Date(),
+          scoringVersion: r.scoringVersion,
+          deletionCodeHash: deletionCodeHash(code),
+        })
         .where(eq(consultations.id, b.id));
       return { id: b.id, created: false };
     }
@@ -211,7 +271,12 @@ export async function syncOfflineConsultation(user: SessionUser, b: OfflineConsu
     };
     const startedAt = clamp(b.startedAt);
     const finishedAt = clamp(b.finishedAt);
-    const result = computeResult({ answers: b.answers, safetyPositive: b.safetyPositive, analyses: [], activeProducts: active });
+    const result = computeResult({
+      answers: b.answers,
+      safetyPositive: b.safetyPositive,
+      analyses: [],
+      activeProducts: active,
+    });
     await tx.insert(consultations).values({
       id: b.id,
       storeId: user.storeId!,
@@ -241,18 +306,31 @@ export async function syncOfflineConsultation(user: SessionUser, b: OfflineConsu
 }
 
 /** Idempotent outcome: the same Idempotency-Key replays; a different key for the same consultation is a conflict. */
-export async function recordOutcome(id: string, user: SessionUser, body: OutcomeBody, idempotencyKey: string) {
+export async function recordOutcome(
+  id: string,
+  user: SessionUser,
+  body: OutcomeBody,
+  idempotencyKey: string,
+) {
   if (!rewardOptions().includes(body.reward)) throw Errors.validation('Unknown reward option');
   return db().transaction(async (tx) => {
     await loadOwned(id, user, tx);
-    const res = await tx.select({ id: results.consultationId }).from(results).where(eq(results.consultationId, id)).limit(1);
+    const res = await tx
+      .select({ id: results.consultationId })
+      .from(results)
+      .where(eq(results.consultationId, id))
+      .limit(1);
     if (!res[0]) throw Errors.conflict('Result not finalised');
     const prev = await tx.select().from(outcomes).where(eq(outcomes.consultationId, id)).limit(1);
     if (prev[0]) {
       if (prev[0].idempotencyKey === idempotencyKey) return { ok: true, replayed: true };
       throw Errors.conflict('Outcome already recorded');
     }
-    const byKey = await tx.select({ c: outcomes.consultationId }).from(outcomes).where(eq(outcomes.idempotencyKey, idempotencyKey)).limit(1);
+    const byKey = await tx
+      .select({ c: outcomes.consultationId })
+      .from(outcomes)
+      .where(eq(outcomes.idempotencyKey, idempotencyKey))
+      .limit(1);
     if (byKey[0]) throw Errors.conflict('Idempotency key reused');
     await tx.insert(outcomes).values({
       consultationId: id,
@@ -276,17 +354,30 @@ export async function deleteConsultation(actor: SessionUser, ref: { id?: string;
   return db().transaction(async (tx) => {
     let target: { id: string } | undefined;
     if (ref.id) {
-      target = (await tx.select({ id: consultations.id }).from(consultations).where(eq(consultations.id, ref.id)).limit(1))[0];
+      target = (
+        await tx
+          .select({ id: consultations.id })
+          .from(consultations)
+          .where(eq(consultations.id, ref.id))
+          .limit(1)
+      )[0];
     } else if (ref.code) {
       const code = normalizeDeletionCode(ref.code);
       if (!code) throw Errors.validation('Invalid deletion code');
       target = (
-        await tx.select({ id: consultations.id }).from(consultations).where(eq(consultations.deletionCodeHash, deletionCodeHash(code))).limit(1)
+        await tx
+          .select({ id: consultations.id })
+          .from(consultations)
+          .where(eq(consultations.deletionCodeHash, deletionCodeHash(code)))
+          .limit(1)
       )[0];
     }
     if (!target) throw Errors.notFound();
     await tx.delete(consultations).where(eq(consultations.id, target.id));
-    await tx.update(consentRecords).set({ withdrawnAt: new Date() }).where(eq(consentRecords.consultationId, target.id));
+    await tx
+      .update(consentRecords)
+      .set({ withdrawnAt: new Date() })
+      .where(eq(consentRecords.consultationId, target.id));
     await audit(tx, {
       actorId: actor.id,
       action: 'consultation.delete',

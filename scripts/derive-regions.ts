@@ -37,15 +37,19 @@ function cross(o: number[], a: number[], b: number[]) {
 
 /** Andrew's monotone chain on (x, y); returns vertex indices counter-clockwise. */
 export function hull(v: V3[], idx: number[]): number[] {
-  const pts = idx.map((i) => ({ i, p: [v[i]![0], v[i]![1]] })).sort((a, b) => a.p[0]! - b.p[0]! || a.p[1]! - b.p[1]!);
+  const pts = idx
+    .map((i) => ({ i, p: [v[i]![0], v[i]![1]] }))
+    .sort((a, b) => a.p[0]! - b.p[0]! || a.p[1]! - b.p[1]!);
   const lower: typeof pts = [];
   for (const q of pts) {
-    while (lower.length >= 2 && cross(lower[lower.length - 2]!.p, lower[lower.length - 1]!.p, q.p) <= 0) lower.pop();
+    while (lower.length >= 2 && cross(lower[lower.length - 2]!.p, lower[lower.length - 1]!.p, q.p) <= 0)
+      lower.pop();
     lower.push(q);
   }
   const upper: typeof pts = [];
   for (const q of [...pts].reverse()) {
-    while (upper.length >= 2 && cross(upper[upper.length - 2]!.p, upper[upper.length - 1]!.p, q.p) <= 0) upper.pop();
+    while (upper.length >= 2 && cross(upper[upper.length - 2]!.p, upper[upper.length - 1]!.p, q.p) <= 0)
+      upper.pop();
     upper.push(q);
   }
   return [...lower.slice(0, -1), ...upper.slice(0, -1)].map((q) => q.i);
@@ -56,7 +60,14 @@ export function derive(v: V3[]): Record<string, number[]> {
   for (const [name, b] of Object.entries(SELECTORS)) {
     const idx = v
       .map((p, i) => ({ p, i }))
-      .filter(({ p }) => p[0] >= b.x[0] && p[0] <= b.x[1] && p[1] >= b.y[0] && p[1] <= b.y[1] && (b.zMin === undefined || p[2] >= b.zMin))
+      .filter(
+        ({ p }) =>
+          p[0] >= b.x[0] &&
+          p[0] <= b.x[1] &&
+          p[1] >= b.y[0] &&
+          p[1] <= b.y[1] &&
+          (b.zMin === undefined || p[2] >= b.zMin),
+      )
       .map(({ i }) => i);
     out[name] = hull(v, idx);
   }

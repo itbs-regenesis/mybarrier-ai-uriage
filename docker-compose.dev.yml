@@ -13,12 +13,12 @@ services:
       MIGRATOR_DB_PASSWORD: devmigrator
       EXTRA_DATABASES: skinbarrier_test skinbarrier_e2e
     ports:
-      - "127.0.0.1:5433:5432"
+      - '127.0.0.1:5433:5432'
     volumes:
       - pgdata_dev:/var/lib/postgresql
       - ./db/init:/docker-entrypoint-initdb.d:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      test: ['CMD-SHELL', 'pg_isready -U postgres']
       interval: 3s
       retries: 30
 volumes:

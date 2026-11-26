@@ -116,7 +116,8 @@ export function laplacianVariance(grey: Float32Array, w: number, h: number): num
   for (let y = 1; y < h - 1; y++) {
     for (let x = 1; x < w - 1; x++) {
       const c = grey[y * w + x]!;
-      const v = grey[(y - 1) * w + x]! + grey[(y + 1) * w + x]! + grey[y * w + x - 1]! + grey[y * w + x + 1]! - 4 * c;
+      const v =
+        grey[(y - 1) * w + x]! + grey[(y + 1) * w + x]! + grey[y * w + x - 1]! + grey[y * w + x + 1]! - 4 * c;
       sum += v;
       sumSq += v * v;
       n++;
@@ -133,7 +134,15 @@ export function noiseEstimate(grey: Float32Array, w: number, h: number): number 
   for (let y = 1; y < h - 1; y += 2) {
     for (let x = 1; x < w - 1; x += 2) {
       const c = grey[y * w + x]!;
-      vals.push(Math.abs(grey[(y - 1) * w + x]! + grey[(y + 1) * w + x]! + grey[y * w + x - 1]! + grey[y * w + x + 1]! - 4 * c));
+      vals.push(
+        Math.abs(
+          grey[(y - 1) * w + x]! +
+            grey[(y + 1) * w + x]! +
+            grey[y * w + x - 1]! +
+            grey[y * w + x + 1]! -
+            4 * c,
+        ),
+      );
     }
   }
   if (!vals.length) return 0;
@@ -142,14 +151,24 @@ export function noiseEstimate(grey: Float32Array, w: number, h: number): number 
 }
 
 /** MediaPipe landmark indices used for pose: face edges and outer eye corners. */
-export const POSE_LANDMARKS = { faceRight: 234, faceLeft: 454, eyeRightOuter: 33, eyeLeftOuter: 263, noseTip: 1 } as const;
+export const POSE_LANDMARKS = {
+  faceRight: 234,
+  faceLeft: 454,
+  eyeRightOuter: 33,
+  eyeLeftOuter: 263,
+  noseTip: 1,
+} as const;
 
 /**
  * Yaw and roll in degrees from normalised MediaPipe landmarks (x by width, y by height, z on the x scale).
  * Yaw is the rotation of the line between the two face edges in the x-z plane. Positive yaw means the
  * person turned toward their own left, showing their left cheek to the camera (unmirrored image).
  */
-export function headPose(lm: readonly Point3[], width: number, height: number): { yaw: number; roll: number } {
+export function headPose(
+  lm: readonly Point3[],
+  width: number,
+  height: number,
+): { yaw: number; roll: number } {
   const a = lm[POSE_LANDMARKS.faceRight];
   const b = lm[POSE_LANDMARKS.faceLeft];
   const e1 = lm[POSE_LANDMARKS.eyeRightOuter];
@@ -162,7 +181,12 @@ export function headPose(lm: readonly Point3[], width: number, height: number): 
   return { yaw: -yaw, roll };
 }
 
-export function boundingBox(lm: readonly Point3[]): { minX: number; minY: number; maxX: number; maxY: number } {
+export function boundingBox(lm: readonly Point3[]): {
+  minX: number;
+  minY: number;
+  maxX: number;
+  maxY: number;
+} {
   let minX = 1;
   let minY = 1;
   let maxX = 0;
@@ -177,7 +201,11 @@ export function boundingBox(lm: readonly Point3[]): { minX: number; minY: number
 }
 
 /** Yaw that the given angle needs, as a signed check. Left = the person shows their left cheek. */
-export function yawIssue(angle: Angle, yaw: number, t: Thresholds = QUALITY_THRESHOLDS): QualityIssueKey | null {
+export function yawIssue(
+  angle: Angle,
+  yaw: number,
+  t: Thresholds = QUALITY_THRESHOLDS,
+): QualityIssueKey | null {
   if (Number.isNaN(yaw)) return 'no_face';
   if (angle === 'front') return Math.abs(yaw) > t.front.maxAbsYaw ? 'look_straight' : null;
   const signed = angle === 'left' ? yaw : -yaw;
@@ -196,7 +224,15 @@ export type GateInput = {
 
 /** Runs every check and returns the issues in the order a person should fix them. */
 export function evaluateQuality(input: GateInput, t: Thresholds = QUALITY_THRESHOLDS): QualityReport {
-  const metrics = { faces: input.faces.length, faceArea: 0, centerOffset: 0, luma: 0, sharpness: 0, yaw: NaN, roll: NaN };
+  const metrics = {
+    faces: input.faces.length,
+    faceArea: 0,
+    centerOffset: 0,
+    luma: 0,
+    sharpness: 0,
+    yaw: NaN,
+    roll: NaN,
+  };
   if (input.faces.length === 0) return { passed: false, issues: ['no_face'], metrics };
   if (input.faces.length > 1) return { passed: false, issues: ['multiple_faces'], metrics };
   const lm = input.faces[0]!;
@@ -215,8 +251,16 @@ export function evaluateQuality(input: GateInput, t: Thresholds = QUALITY_THRESH
   const rect: Rect = {
     x: Math.max(0, Math.floor(bb.minX * input.width)),
     y: Math.max(0, Math.floor(bb.minY * input.height)),
-    w: Math.max(1, Math.min(input.width, Math.ceil(bb.maxX * input.width)) - Math.max(0, Math.floor(bb.minX * input.width))),
-    h: Math.max(1, Math.min(input.height, Math.ceil(bb.maxY * input.height)) - Math.max(0, Math.floor(bb.minY * input.height))),
+    w: Math.max(
+      1,
+      Math.min(input.width, Math.ceil(bb.maxX * input.width)) -
+        Math.max(0, Math.floor(bb.minX * input.width)),
+    ),
+    h: Math.max(
+      1,
+      Math.min(input.height, Math.ceil(bb.maxY * input.height)) -
+        Math.max(0, Math.floor(bb.minY * input.height)),
+    ),
   };
   metrics.luma = meanLuma(input.rgba, input.width, rect);
   if (metrics.luma < t.minLuma) issues.push('too_dark');
@@ -234,7 +278,10 @@ export function evaluateQuality(input: GateInput, t: Thresholds = QUALITY_THRESH
   if (Math.abs(pose.roll) > t.maxAbsRoll) issues.push('tilted');
 
   const [r, g, b] = meanRgb(input.rgba, input.width, rect);
-  if (r > 0 && (b / r > t.maxBlueOverRed || g / r > t.maxGreenOverRed || r / Math.max(g, 1) < t.minRedOverGreen)) {
+  if (
+    r > 0 &&
+    (b / r > t.maxBlueOverRed || g / r > t.maxGreenOverRed || r / Math.max(g, 1) < t.minRedOverGreen)
+  ) {
     issues.push('color_cast');
   }
   if (metrics.sharpness >= t.minSharpness && noiseEstimate(grey, rect.w, rect.h) < t.minNoiseForNoFilter) {

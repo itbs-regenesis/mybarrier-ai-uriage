@@ -5,7 +5,8 @@ import * as copy from '@/copy/id';
 import { fill } from '@/copy/id';
 import type { ResultPayload } from '@/domain/result';
 import { buildAreaRows, buildKeyFindings, type DisplayAnalysis } from '@/domain/findings';
-import { ANGLES, type Angle, type Observation } from '@/domain/observation';
+import { ANGLES, type Angle } from '@/domain/taxonomy';
+import type { Observation } from '@/domain/observation';
 import { scoreMeterPercent } from '@/domain/scoring';
 import { formatDeletionCode } from '@/domain/deletionCode';
 import { PRODUCT_STEP, type RoutineStep } from '@/domain/routine';
@@ -31,7 +32,14 @@ type Props = {
 
 const Icon = ({ d }: { d: string }) => (
   <span className="ig-icon" aria-hidden="true">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
       <path d={d} />
     </svg>
   </span>
@@ -66,7 +74,9 @@ export function ResultView(p: Props) {
   const [downloadError, setDownloadError] = useState(false);
   const r = p.result;
   const profile = copy.profiles[r.finalProfile];
-  const date = new Intl.DateTimeFormat('id-ID', { dateStyle: 'long', timeZone: 'Asia/Jakarta' }).format(new Date());
+  const date = new Intl.DateTimeFormat('id-ID', { dateStyle: 'long', timeZone: 'Asia/Jakarta' }).format(
+    new Date(),
+  );
 
   const display: DisplayAnalysis[] = useMemo(
     () =>
@@ -90,9 +100,15 @@ export function ResultView(p: Props) {
         : copy.result.photoAgrees;
   let findingExplanation = '';
   if (r.photo.used && r.photo.finding === 'redness')
-    findingExplanation = (p.answers[1] ?? 0) >= 2 ? copy.findingExplanations.rednessAgrees : copy.findingExplanations.rednessDiffers;
+    findingExplanation =
+      (p.answers[1] ?? 0) >= 2
+        ? copy.findingExplanations.rednessAgrees
+        : copy.findingExplanations.rednessDiffers;
   if (r.photo.used && r.photo.finding === 'flakes')
-    findingExplanation = (p.answers[3] ?? 0) >= 2 ? copy.findingExplanations.flakesAgrees : copy.findingExplanations.flakesDiffers;
+    findingExplanation =
+      (p.answers[3] ?? 0) >= 2
+        ? copy.findingExplanations.flakesAgrees
+        : copy.findingExplanations.flakesDiffers;
 
   const rec = copy.recommendations[r.recommendation.variant];
   const firstProduct = r.recommendation.keys[0] ? (p.products[r.recommendation.keys[0]]?.name ?? '') : '';
@@ -142,8 +158,17 @@ export function ResultView(p: Props) {
           <div className="visual-only">{copy.result.visualOnly}</div>
         </header>
 
-        <section className={`profile-card ${r.finalProfile}`} aria-labelledby="profile-h" data-testid="profile-card" data-profile={r.finalProfile}>
-          <Illustration name={`profile-${r.finalProfile}`} label={`Visual profil ${profile.badge}`} className="visual" />
+        <section
+          className={`profile-card ${r.finalProfile}`}
+          aria-labelledby="profile-h"
+          data-testid="profile-card"
+          data-profile={r.finalProfile}
+        >
+          <Illustration
+            name={`profile-${r.finalProfile}`}
+            label={`Visual profil ${profile.badge}`}
+            className="visual"
+          />
           <div>
             <div className="badge">{copy.result.profileTitle}</div>
             <h2 id="profile-h">
@@ -158,7 +183,11 @@ export function ResultView(p: Props) {
 
         {(p.photoNotice || !hasPhotoSection) && (
           <p className="notice info" style={{ marginTop: 14 }} role="status" data-testid="basis-note">
-            {p.photoNotice === 'fallback' ? copy.analyzing.fallback : p.photoNotice === 'partial' ? copy.analyzing.partial : photoSentence}
+            {p.photoNotice === 'fallback'
+              ? copy.analyzing.fallback
+              : p.photoNotice === 'partial'
+                ? copy.analyzing.partial
+                : photoSentence}
           </p>
         )}
         {r.doctorSuggested && (
@@ -176,14 +205,19 @@ export function ResultView(p: Props) {
                   {copy.result.photosTitle}
                 </h2>
                 <label className="toggle no-print" data-no-export="true">
-                  <input type="checkbox" checked={showOverlay} onChange={(e) => setShowOverlay(e.target.checked)} data-testid="overlay-toggle" />
+                  <input
+                    type="checkbox"
+                    checked={showOverlay}
+                    onChange={(e) => setShowOverlay(e.target.checked)}
+                    data-testid="overlay-toggle"
+                  />
                   {copy.result.overlayToggle}
                 </label>
               </div>
               <div className="photos">
                 {photoAngles.map((a) => {
                   const c = p.captures[a]!;
-                  const mine = findings.filter((f) => f.angle === a);
+                  const mine = findings.filter((f) => f.angles.includes(a));
                   return (
                     <PhotoOverlay
                       key={a}
@@ -196,7 +230,9 @@ export function ResultView(p: Props) {
                       show={showOverlay}
                       caption={{
                         title: copy.photo.angles[a],
-                        text: mine.length ? ` ${mine.map((f) => f.n).join(', ')}: ${mine.map((f) => copy.observationTypes[f.type]).join(', ')}` : ` ${copy.result.noFindings}`,
+                        text: mine.length
+                          ? ` ${mine.map((f) => f.n).join(', ')}: ${mine.map((f) => copy.observationTypes[f.type]).join(', ')}`
+                          : ` ${copy.result.noFindings}`,
                       }}
                     />
                   );
@@ -221,7 +257,8 @@ export function ResultView(p: Props) {
                       <span className="num">{f.n}</span>
                       <div>
                         <strong>
-                          {copy.regions[f.region]}: {copy.observationTypes[f.type]} ({copy.levels[f.severity as 1 | 2 | 3]})
+                          {copy.regions[f.region]}: {copy.observationTypes[f.type]} (
+                          {copy.levels[f.severity as 1 | 2 | 3]})
                         </strong>
                         <div className="small muted">{f.note}</div>
                       </div>
@@ -239,7 +276,12 @@ export function ResultView(p: Props) {
               <Icon d={ICONS.chart} />
               {copy.result.areaTitle}
             </h2>
-            <div className="table-wrap">
+            <div
+              className="table-wrap"
+              tabIndex={0}
+              role="region"
+              aria-label="Tabel, geser untuk melihat semua kolom"
+            >
               <table className="table" data-testid="area-table">
                 <thead>
                   <tr>
@@ -290,7 +332,12 @@ export function ResultView(p: Props) {
               <Icon d={ICONS.list} />
               {copy.result.comparisonTitle}
             </h2>
-            <div className="table-wrap">
+            <div
+              className="table-wrap"
+              tabIndex={0}
+              role="region"
+              aria-label="Tabel, geser untuk melihat semua kolom"
+            >
               <table className="table" data-testid="comparison-table">
                 <thead>
                   <tr>
@@ -320,13 +367,21 @@ export function ResultView(p: Props) {
                   <tr>
                     <th scope="row">{copy.result.comparisonRows.score}</th>
                     <td>{fill(copy.result.scoreValue, { score: r.questionnaireScore })}</td>
-                    <td>{r.photo.used ? `${r.photo.barrierFindings.length} area dengan indikasi` : copy.result.notAvailable}</td>
+                    <td>
+                      {r.photo.used
+                        ? `${r.photo.barrierFindings.length} area dengan indikasi`
+                        : copy.result.notAvailable}
+                    </td>
                     <td>{fill(copy.result.scoreValue, { score: r.questionnaireScore })}</td>
                   </tr>
                   <tr>
                     <th scope="row">{copy.result.comparisonRows.concern}</th>
                     <td>{copy.concerns[r.concern]}</td>
-                    <td>{r.photo.used && r.photo.finding ? copy.findings[r.photo.finding] : copy.result.notAvailable}</td>
+                    <td>
+                      {r.photo.used && r.photo.finding
+                        ? copy.findings[r.photo.finding]
+                        : copy.result.notAvailable}
+                    </td>
                     <td>{copy.concerns[r.concern]}</td>
                   </tr>
                   <tr>

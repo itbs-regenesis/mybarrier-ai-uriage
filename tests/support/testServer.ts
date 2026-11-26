@@ -16,7 +16,8 @@ export const DB_HOST = process.env.TEST_DB_HOST ?? '127.0.0.1:5433';
 
 export function urls(dbName: string) {
   return {
-    migrator: process.env.TEST_MIGRATOR_URL ?? `postgres://skinbarrier_migrator:devmigrator@${DB_HOST}/${dbName}`,
+    migrator:
+      process.env.TEST_MIGRATOR_URL ?? `postgres://skinbarrier_migrator:devmigrator@${DB_HOST}/${dbName}`,
     app: process.env.TEST_APP_URL ?? `postgres://skinbarrier_app:devapp@${DB_HOST}/${dbName}`,
   };
 }
@@ -42,9 +43,27 @@ export async function resetDatabase(dbName: string) {
   const stores = await db.select().from(schema.stores).orderBy(schema.stores.name);
   const ids = { admin: uuidv7(), da1: uuidv7(), da2: uuidv7() };
   await db.insert(schema.users).values([
-    { id: ids.admin, username: 'admin', displayName: 'Admin Test', role: 'admin', passwordHash: await hashPassword(PASSWORDS.admin) },
-    { id: ids.da1, username: 'da1', displayName: 'DA Satu', role: 'da', passwordHash: await hashPassword(PASSWORDS.da1) },
-    { id: ids.da2, username: 'da2', displayName: 'DA Dua', role: 'da', passwordHash: await hashPassword(PASSWORDS.da2) },
+    {
+      id: ids.admin,
+      username: 'admin',
+      displayName: 'Admin Test',
+      role: 'admin',
+      passwordHash: await hashPassword(PASSWORDS.admin),
+    },
+    {
+      id: ids.da1,
+      username: 'da1',
+      displayName: 'DA Satu',
+      role: 'da',
+      passwordHash: await hashPassword(PASSWORDS.da1),
+    },
+    {
+      id: ids.da2,
+      username: 'da2',
+      displayName: 'DA Dua',
+      role: 'da',
+      passwordHash: await hashPassword(PASSWORDS.da2),
+    },
   ]);
   await db.insert(schema.userStores).values([
     { userId: ids.da1, storeId: stores[0]!.id },
@@ -55,7 +74,11 @@ export async function resetDatabase(dbName: string) {
   return { userIds: ids, storeIds: stores.map((s) => s.id) };
 }
 
-export async function startServer(port: number, dbName: string, extraEnv: Record<string, string> = {}): Promise<ChildProcess> {
+export async function startServer(
+  port: number,
+  dbName: string,
+  extraEnv: Record<string, string> = {},
+): Promise<ChildProcess> {
   const env: NodeJS.ProcessEnv = {
     ...process.env,
     NODE_ENV: 'production',
@@ -69,7 +92,10 @@ export async function startServer(port: number, dbName: string, extraEnv: Record
     TRUSTED_PROXY: 'none',
     ...extraEnv,
   } as NodeJS.ProcessEnv;
-  const child = spawn(process.execPath, ['scripts/start-standalone.mjs'], { env, stdio: ['ignore', 'pipe', 'pipe'] });
+  const child = spawn(process.execPath, ['scripts/start-standalone.mjs'], {
+    env,
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
   let log = '';
   child.stdout?.on('data', (d: Buffer) => (log += d.toString()));
   child.stderr?.on('data', (d: Buffer) => (log += d.toString()));
@@ -91,7 +117,17 @@ export class Client {
   cookie = '';
   constructor(readonly base: string) {}
 
-  async req(path: string, init: { method?: string; body?: unknown; form?: FormData; headers?: Record<string, string>; csrf?: boolean; origin?: string } = {}) {
+  async req(
+    path: string,
+    init: {
+      method?: string;
+      body?: unknown;
+      form?: FormData;
+      headers?: Record<string, string>;
+      csrf?: boolean;
+      origin?: string;
+    } = {},
+  ) {
     const headers: Record<string, string> = { ...(init.headers ?? {}) };
     if (this.cookie) headers.cookie = this.cookie;
     const method = init.method ?? (init.body !== undefined || init.form ? 'POST' : 'GET');

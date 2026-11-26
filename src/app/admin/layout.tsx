@@ -9,7 +9,11 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   if (!user) redirect('/masuk');
   if (user.role !== 'admin') redirect('/toko');
   return (
-    <AppShell user={{ displayName: user.displayName, role: user.role }} storeName={user.storeName} showDraftBanner={!env().CONSENT_APPROVED}>
+    <AppShell
+      user={{ displayName: user.displayName, role: user.role }}
+      storeName={user.storeName}
+      showDraftBanner={!env().CONSENT_APPROVED}
+    >
       <div className="shell admin">
         <AdminNav />
         <div className="stack">{children}</div>

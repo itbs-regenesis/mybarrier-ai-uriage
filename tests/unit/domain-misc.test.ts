@@ -1,9 +1,29 @@
 import { describe, expect, it } from 'vitest';
-import { findBlockedTerm, NEUTRAL_REGION_NOTE, NEUTRAL_SUMMARY, sanitizeObservation } from '@/domain/blocklist';
+import {
+  findBlockedTerm,
+  NEUTRAL_REGION_NOTE,
+  NEUTRAL_SUMMARY,
+  sanitizeObservation,
+} from '@/domain/blocklist';
 import { BOM, csvField, EXPORT_COLUMNS, toCsv } from '@/domain/csv';
-import { CODE_ALPHABET, formatDeletionCode, generateDeletionCode, normalizeDeletionCode } from '@/domain/deletionCode';
-import { canCreateConsultation, canUsePhoto, primaryButtonEnabled, resolveConsentChoice } from '@/domain/consent';
-import { AnswersSchema, CreateConsultationSchema, OfflineConsultationSchema, OutcomeSchema } from '@/domain/api';
+import {
+  CODE_ALPHABET,
+  formatDeletionCode,
+  generateDeletionCode,
+  normalizeDeletionCode,
+} from '@/domain/deletionCode';
+import {
+  canCreateConsultation,
+  canUsePhoto,
+  primaryButtonEnabled,
+  resolveConsentChoice,
+} from '@/domain/consent';
+import {
+  AnswersSchema,
+  CreateConsultationSchema,
+  OfflineConsultationSchema,
+  OutcomeSchema,
+} from '@/domain/api';
 import { ObservationSchema, observationJsonSchema } from '@/domain/observation';
 import { buildRoutine } from '@/domain/routine';
 import { uuidv7, UUID_RE } from '@/domain/uuid';
@@ -39,7 +59,9 @@ describe('diagnostic blocklist', () => {
   });
 
   it('replaces blocked notes and summaries with neutral text and reports them', () => {
-    const o = makeObservation([{ region: 'chin', type: 'redness', severity: 2 }], { notes: 'Seperti rosacea' });
+    const o = makeObservation([{ region: 'chin', type: 'redness', severity: 2 }], {
+      notes: 'Seperti rosacea',
+    });
     o.overall.summary_id = 'Kemungkinan dermatitis';
     const { observation, report } = sanitizeObservation(o);
     expect(observation.regions[0]!.note_id).toBe(NEUTRAL_REGION_NOTE);
@@ -48,7 +70,9 @@ describe('diagnostic blocklist', () => {
   });
 
   it('strips markup and control characters and caps the length', () => {
-    const o = makeObservation([{ region: 'chin', type: 'redness', severity: 1 }], { notes: `<b>Tampak</b>\u0007 ${'a'.repeat(300)}` });
+    const o = makeObservation([{ region: 'chin', type: 'redness', severity: 1 }], {
+      notes: `<b>Tampak</b>\u0007 ${'a'.repeat(300)}`,
+    });
     const note = sanitizeObservation(o).observation.regions[0]!.note_id;
     expect(note).not.toMatch(/[<>\u0007]/);
     expect(note.length).toBeLessThanOrEqual(200);
@@ -59,9 +83,20 @@ describe('CSV export', () => {
   it('starts with a BOM, uses the agreed 14 columns, CRLF, and quotes every field', () => {
     const csv = toCsv([
       {
-        consultation_id: 'id-1', timestamp: '2026-11-26T03:00:00.000Z', store: 'Guardian "GI"', da: 'dina',
-        age_range: '25-34', profile: 'stressed', basis: 'questionnaire', score: 6, concern: 'barrier',
-        purchase: true, sku_count: 2, basket_idr: 450000, reward: 'SAMPLE', notes: 'line1\nline2',
+        consultation_id: 'id-1',
+        timestamp: '2026-11-26T03:00:00.000Z',
+        store: 'Guardian "GI"',
+        da: 'dina',
+        age_range: '25-34',
+        profile: 'stressed',
+        basis: 'questionnaire',
+        score: 6,
+        concern: 'barrier',
+        purchase: true,
+        sku_count: 2,
+        basket_idr: 450000,
+        reward: 'SAMPLE',
+        notes: 'line1\nline2',
       },
     ]);
     expect(csv.startsWith(BOM)).toBe(true);
@@ -117,7 +152,9 @@ describe('consent gating', () => {
   it('the API schema refuses a consultation without consent A or for a minor', () => {
     const base = { ageRange: '25-34', consent: { consentVersionId: uuidv7(), a: true, b: false } };
     expect(CreateConsultationSchema.safeParse(base).success).toBe(true);
-    expect(CreateConsultationSchema.safeParse({ ...base, consent: { ...base.consent, a: false } }).success).toBe(false);
+    expect(
+      CreateConsultationSchema.safeParse({ ...base, consent: { ...base.consent, a: false } }).success,
+    ).toBe(false);
     expect(CreateConsultationSchema.safeParse({ ...base, ageRange: 'under18' }).success).toBe(false);
     expect(CreateConsultationSchema.safeParse({ ...base, name: 'x' }).success).toBe(false);
   });
@@ -131,23 +168,38 @@ describe('schemas', () => {
   });
 
   it('outcome without purchase must have zero SKU and basket', () => {
-    expect(OutcomeSchema.safeParse({ purchase: false, skuCount: 0, basketIdr: 0, reward: 'NONE', notes: '' }).success).toBe(true);
-    expect(OutcomeSchema.safeParse({ purchase: false, skuCount: 2, basketIdr: 0, reward: 'NONE' }).success).toBe(false);
-    expect(OutcomeSchema.safeParse({ purchase: true, skuCount: 51, basketIdr: 0, reward: 'NONE' }).success).toBe(false);
+    expect(
+      OutcomeSchema.safeParse({ purchase: false, skuCount: 0, basketIdr: 0, reward: 'NONE', notes: '' })
+        .success,
+    ).toBe(true);
+    expect(
+      OutcomeSchema.safeParse({ purchase: false, skuCount: 2, basketIdr: 0, reward: 'NONE' }).success,
+    ).toBe(false);
+    expect(
+      OutcomeSchema.safeParse({ purchase: true, skuCount: 51, basketIdr: 0, reward: 'NONE' }).success,
+    ).toBe(false);
   });
 
   it('offline bundle requires a valid deletion code', () => {
     const now = new Date().toISOString();
     const ok = {
-      id: uuidv7(), startedAt: now, finishedAt: now, ageRange: '18-24',
-      consent: { consentVersionId: uuidv7(), a: true, b: false }, answers: [0, 0, 0, 0, 0, 0], deletionCode: 'ABCDEFGH',
+      id: uuidv7(),
+      startedAt: now,
+      finishedAt: now,
+      ageRange: '18-24',
+      consent: { consentVersionId: uuidv7(), a: true, b: false },
+      answers: [0, 0, 0, 0, 0, 0],
+      deletionCode: 'ABCDEFGH',
     };
     expect(OfflineConsultationSchema.safeParse(ok).success).toBe(true);
     expect(OfflineConsultationSchema.safeParse({ ...ok, deletionCode: 'abcdefgh' }).success).toBe(false);
   });
 
   it('observation schema validates and exports a JSON schema for structured output', () => {
-    expect(ObservationSchema.safeParse(makeObservation([{ region: 'nose', type: 'redness', severity: 2 }])).success).toBe(true);
+    expect(
+      ObservationSchema.safeParse(makeObservation([{ region: 'nose', type: 'redness', severity: 2 }]))
+        .success,
+    ).toBe(true);
     expect(ObservationSchema.safeParse({ photo_quality: {}, regions: [], overall: {} }).success).toBe(false);
     const bad = makeObservation([{ region: 'nose', type: 'redness', severity: 2 }]);
     (bad.regions[0]!.observations[0] as { severity: number }).severity = 4;

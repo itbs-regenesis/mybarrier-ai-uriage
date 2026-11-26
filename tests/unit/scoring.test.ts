@@ -28,9 +28,21 @@ describe('scoreQuestionnaire', () => {
   });
 
   it('sums the five scored questions and reads the concern from question six', () => {
-    expect(scoreQuestionnaire([3, 3, 3, 3, 3, 2])).toEqual({ total: 15, questionnaireProfile: 'fragile', concern: 'darkspot' });
-    expect(scoreQuestionnaire([1, 1, 1, 1, 0, 0])).toEqual({ total: 4, questionnaireProfile: 'stable', concern: 'barrier' });
-    expect(scoreQuestionnaire([1, 1, 1, 1, 1, 3])).toEqual({ total: 5, questionnaireProfile: 'stressed', concern: 'dry' });
+    expect(scoreQuestionnaire([3, 3, 3, 3, 3, 2])).toEqual({
+      total: 15,
+      questionnaireProfile: 'fragile',
+      concern: 'darkspot',
+    });
+    expect(scoreQuestionnaire([1, 1, 1, 1, 0, 0])).toEqual({
+      total: 4,
+      questionnaireProfile: 'stable',
+      concern: 'barrier',
+    });
+    expect(scoreQuestionnaire([1, 1, 1, 1, 1, 3])).toEqual({
+      total: 5,
+      questionnaireProfile: 'stressed',
+      concern: 'dry',
+    });
     expect(scoreQuestionnaire([2, 2, 2, 2, 1, 1]).questionnaireProfile).toBe('stressed');
     expect(scoreQuestionnaire([2, 2, 2, 2, 2, 1]).questionnaireProfile).toBe('fragile');
   });
@@ -70,8 +82,15 @@ describe('recommend equals the prototype renderReco mapping', () => {
       const proto = prototypeCalculate(a);
       const mine = scoreQuestionnaire(a);
       for (const f of findingsList) {
-        const r = recommend(mine.questionnaireProfile, mine.concern, { q2Score: a[1]!, q3Score: a[2]!, photoFinding: f });
-        const expected = prototypeRecoKeys({ result: proto.level, concern: proto.concern, answers: a }, f ?? '');
+        const r = recommend(mine.questionnaireProfile, mine.concern, {
+          q2Score: a[1]!,
+          q3Score: a[2]!,
+          photoFinding: f,
+        });
+        const expected = prototypeRecoKeys(
+          { result: proto.level, concern: proto.concern, answers: a },
+          f ?? '',
+        );
         expect(r.keys).toEqual(expected);
         compared++;
       }

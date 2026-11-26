@@ -1,7 +1,13 @@
 import type { Observation, RegionKey, ObservationType } from '@/domain/observation';
 import type { AngleAnalysis } from '@/domain/photoSignal';
 
-type Obs = { region: RegionKey; type: ObservationType; severity: 0 | 1 | 2 | 3; confidence?: number; visible?: boolean };
+type Obs = {
+  region: RegionKey;
+  type: ObservationType;
+  severity: 0 | 1 | 2 | 3;
+  confidence?: number;
+  visible?: boolean;
+};
 
 export function makeObservation(
   items: Obs[],
@@ -14,17 +20,35 @@ export function makeObservation(
     regions: [...byRegion.entries()].map(([region, list]) => ({
       region,
       visible: list[0]!.visible ?? true,
-      observations: list.map((o) => ({ type: o.type, severity: o.severity, confidence: o.confidence ?? 0.85 })),
+      observations: list.map((o) => ({
+        type: o.type,
+        severity: o.severity,
+        confidence: o.confidence ?? 0.85,
+      })),
       note_id: opts.notes ?? 'Tampak sedikit kemerahan pada area ini.',
     })),
-    overall: { summary_id: 'Observasi visual menunjukkan beberapa area kemerahan ringan.', confidence: opts.overall ?? 0.85 },
+    overall: {
+      summary_id: 'Observasi visual menunjukkan beberapa area kemerahan ringan.',
+      confidence: opts.overall ?? 0.85,
+    },
   };
 }
 
-export function front(items: Obs[], opts: Parameters<typeof makeObservation>[1] & { client?: boolean } = {}): AngleAnalysis {
-  return { angle: 'front', clientQualityPassed: opts.client ?? true, observation: makeObservation(items, opts) };
+export function front(
+  items: Obs[],
+  opts: Parameters<typeof makeObservation>[1] & { client?: boolean } = {},
+): AngleAnalysis {
+  return {
+    angle: 'front',
+    clientQualityPassed: opts.client ?? true,
+    observation: makeObservation(items, opts),
+  };
 }
 
-export function side(angle: 'left' | 'right', items: Obs[], opts: Parameters<typeof makeObservation>[1] = {}): AngleAnalysis {
+export function side(
+  angle: 'left' | 'right',
+  items: Obs[],
+  opts: Parameters<typeof makeObservation>[1] = {},
+): AngleAnalysis {
   return { angle, clientQualityPassed: true, observation: makeObservation(items, opts) };
 }

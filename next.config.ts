@@ -12,12 +12,14 @@ const securityHeaders = [
   { key: 'Cross-Origin-Resource-Policy', value: 'same-origin' },
   {
     key: 'Permissions-Policy',
-    value: 'camera=(self), microphone=(), geolocation=(), payment=(), usb=(), bluetooth=(), interest-cohort=()',
+    value: 'camera=(self), microphone=(), geolocation=(), payment=(), usb=(), bluetooth=()',
   },
 ];
 
 const nextConfig: NextConfig = {
   output: 'standalone',
+  // A separate build directory lets the e2e build (NEXT_PUBLIC_E2E=1) live next to the normal one.
+  distDir: process.env.NEXT_DIST_DIR || '.next',
   poweredByHeader: false,
   reactStrictMode: true,
   serverExternalPackages: ['@node-rs/argon2', 'pino', 'postgres'],

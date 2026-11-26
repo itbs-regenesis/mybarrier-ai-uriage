@@ -33,3 +33,9 @@ Thumbs.db
 
 # Copied from node_modules at dev and build time (scripts/vendor-mediapipe.mjs)
 public/vendor/mediapipe/wasm/
+
+.next-e2e/
+
+# Server-side data folders
+backups/
+import/

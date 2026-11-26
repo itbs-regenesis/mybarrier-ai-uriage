@@ -1,6 +1,14 @@
 node_modules
 .next
+.next-e2e
 public/vendor
 db/migrations/meta
 docs/SPEC.md
 package-lock.json
+docs
+*.md
+public
+db/migrations
+.next-e2e
+test-results
+playwright-report

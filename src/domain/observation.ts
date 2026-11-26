@@ -2,46 +2,9 @@ import { z } from 'zod';
 
 /** AI observation schema (prompt section 8.3). Enforced by the provider's structured output and again here. */
 
-export const ANGLES = ['front', 'left', 'right'] as const;
-export type Angle = (typeof ANGLES)[number];
+import { OBSERVATION_TYPES, QUALITY_ISSUES, REGIONS } from './taxonomy';
 
-export const REGIONS = [
-  'forehead',
-  'left_cheek',
-  'right_cheek',
-  'nose',
-  'chin',
-  'perioral',
-  'under_eye_left',
-  'under_eye_right',
-] as const;
-export type RegionKey = (typeof REGIONS)[number];
-
-export const OBSERVATION_TYPES = [
-  'redness',
-  'flaking',
-  'dryness_texture',
-  'shine_oiliness',
-  'blemish',
-  'dark_spot',
-  'dullness',
-  'none',
-  'unclear',
-] as const;
-export type ObservationType = (typeof OBSERVATION_TYPES)[number];
-
-export const QUALITY_ISSUES = [
-  'too_dark',
-  'too_bright',
-  'blurry',
-  'heavy_filter',
-  'makeup_heavy',
-  'occluded',
-  'multiple_faces',
-  'no_face',
-  'color_cast',
-] as const;
-export type QualityIssue = (typeof QUALITY_ISSUES)[number];
+export * from './taxonomy';
 
 const confidence = z.number().min(0).max(1);
 
@@ -81,6 +44,3 @@ export function observationJsonSchema(): Record<string, unknown> {
   delete s.$schema;
   return s;
 }
-
-export const SEVERITY_LEVELS = [0, 1, 2, 3] as const;
-export type Severity = (typeof SEVERITY_LEVELS)[number];

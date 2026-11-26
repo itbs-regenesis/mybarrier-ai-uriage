@@ -24,3 +24,8 @@ Items that need the owner, CMP, Brand, or Legal. Each item has a working default
 | O18 | **PostgreSQL version.** 18 (matches the shared server) instead of the prompt's 16 (D005). | Owner | 18 | Phase 1 |
 | O19 | **SKU count field.** Exact number instead of the prototype's "4+" bucket (D035). | CMP | Exact number | Phase 3 |
 | O20 | **Store naming.** Tractivity keeps a Regenesis name and a Guardian name per outlet; we reuse both columns so the two systems can be reconciled later. Confirm the store master source. | Owner | Same two-name model | Phase 3 |
+| O21 | **Real-face overlay check.** Region polygons and the quality gate are verified on the canonical face model and synthetic video only; confirm alignment on a few consenting colleagues on a store tablet (docs/EVALUATION.md section 4). | Owner | Synthetic verification only | Before pilot |
+| O22 | **Quality gate thresholds on real tablets** (brightness, sharpness, colour cast, filter heuristic) may need tuning to store lighting. | Owner, DA | Defaults in `src/domain/quality.ts` | Pilot week 1 |
+| O23 | **First live Gemini call** to confirm the request shape (structured output, media resolution, thinking level) against the live API; contract tests cover it offline. | Owner | Mock provider | Before enabling `AI_PROVIDER=gemini` |
+| O24 | **Consent evidence retention** after data deletion: 12 months beyond the data retention by default (`CONSENT_EVIDENCE_EXTRA_MONTHS`). | Legal | 12 months | Before pilot |
+| O25 | **DA notes field** may attract personal data despite the instruction; keep, or remove the field. | Legal, CMP | Kept, with an on-screen instruction | Before pilot |

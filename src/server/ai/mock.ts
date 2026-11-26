@@ -1,5 +1,12 @@
 import type { Angle, Observation, ObservationType, RegionKey } from '@/domain/observation';
-import { PROMPT_VERSION, TransientProviderError, type AnalyzeInput, type MockScenario, type ProviderResult, type SkinVisionProvider } from './provider';
+import {
+  PROMPT_VERSION,
+  TransientProviderError,
+  type AnalyzeInput,
+  type MockScenario,
+  type ProviderResult,
+  type SkinVisionProvider,
+} from './provider';
 
 /**
  * Deterministic mock provider (prompt section 9). Seeded by the angle and a simple hash of the image,
@@ -19,12 +26,30 @@ export function imageHash(buf: Buffer): number {
 }
 
 const VISIBLE: Record<Angle, RegionKey[]> = {
-  front: ['forehead', 'left_cheek', 'right_cheek', 'nose', 'chin', 'perioral', 'under_eye_left', 'under_eye_right'],
+  front: [
+    'forehead',
+    'left_cheek',
+    'right_cheek',
+    'nose',
+    'chin',
+    'perioral',
+    'under_eye_left',
+    'under_eye_right',
+  ],
   left: ['left_cheek', 'under_eye_left', 'forehead', 'chin'],
   right: ['right_cheek', 'under_eye_right', 'forehead', 'chin'],
 };
 
-const ALL_REGIONS: RegionKey[] = ['forehead', 'left_cheek', 'right_cheek', 'nose', 'chin', 'perioral', 'under_eye_left', 'under_eye_right'];
+const ALL_REGIONS: RegionKey[] = [
+  'forehead',
+  'left_cheek',
+  'right_cheek',
+  'nose',
+  'chin',
+  'perioral',
+  'under_eye_left',
+  'under_eye_right',
+];
 
 const NOTES: Record<ObservationType, string> = {
   redness: 'Tampak kemerahan pada area ini.',
@@ -57,11 +82,19 @@ const PLANS: Record<'clear' | 'mild' | 'severe', Plan> = {
   },
 };
 
-export function mockObservation(angle: Angle, scenario: 'clear' | 'mild' | 'severe' | 'unusable' | 'low_confidence'): Observation {
+export function mockObservation(
+  angle: Angle,
+  scenario: 'clear' | 'mild' | 'severe' | 'unusable' | 'low_confidence',
+): Observation {
   if (scenario === 'unusable') {
     return {
       photo_quality: { usable: false, issues: ['too_dark', 'blurry'], confidence: 0.9 },
-      regions: ALL_REGIONS.map((region) => ({ region, visible: false, observations: [], note_id: NOTES.unclear })),
+      regions: ALL_REGIONS.map((region) => ({
+        region,
+        visible: false,
+        observations: [],
+        note_id: NOTES.unclear,
+      })),
       overall: { summary_id: 'Foto kurang jelas untuk dinilai.', confidence: 0.3 },
     };
   }
@@ -71,7 +104,8 @@ export function mockObservation(angle: Angle, scenario: 'clear' | 'mild' | 'seve
   return {
     photo_quality: { usable: true, issues: [], confidence: conf },
     regions: ALL_REGIONS.map((region) => {
-      if (!visible.includes(region)) return { region, visible: false, observations: [], note_id: NOTES.unclear };
+      if (!visible.includes(region))
+        return { region, visible: false, observations: [], note_id: NOTES.unclear };
       const p = plan[region];
       const ob = p ?? { type: 'none' as const, severity: 0 };
       return {
@@ -99,12 +133,15 @@ export class MockProvider implements SkinVisionProvider {
   constructor(private readonly defaultScenario: MockScenario = 'auto') {}
 
   async analyze(input: AnalyzeInput): Promise<ProviderResult> {
-    const scenario = input.mockScenario && input.mockScenario !== 'auto' ? input.mockScenario : this.defaultScenario;
+    const scenario =
+      input.mockScenario && input.mockScenario !== 'auto' ? input.mockScenario : this.defaultScenario;
     const usage = { inputTokens: 1800, outputTokens: 520, thinkingTokens: 0 };
     await delay(150, input.signal);
     if (scenario === 'timeout') {
       return new Promise<never>((_, reject) => {
-        input.signal.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')), { once: true });
+        input.signal.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')), {
+          once: true,
+        });
       });
     }
     if (scenario === 'error') throw new TransientProviderError('mock transient error');

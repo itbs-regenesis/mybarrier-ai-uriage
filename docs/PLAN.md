@@ -1,6 +1,6 @@
 # Plan: URIAGE Skin Barrier Check
 
-Status: Phase 0 complete, awaiting owner review. Last update 2026-11-26.
+Status: Phases 0 to 7 complete (see FINAL_REPORT.md). Last update 2026-11-26.
 Inputs: master prompt, `REFERENCE_EXTRACT.md` (prototype rules), `DECISIONS.md` (D001 to D050), `OPEN_ITEMS.md` (O01 to O20).
 
 ## 1. What we build
@@ -69,50 +69,50 @@ Legend: [x] done, [ ] to do. Each phase ends with `npm run check`, a commit on `
 - [x] Git repository with `main` and `develop`
 
 ### Phase 1: Foundation
-- [ ] Scaffold Next.js 16 + TypeScript 6 strict, ESLint, Prettier, Vitest, Playwright; `npm run check` (lint, typecheck, unit, `npm audit --omit=dev`)
-- [ ] `CLAUDE.md`, `README.md`, `.env.example` (empty placeholders), `.gitignore` (eval photos, env files)
-- [ ] Design tokens ported to `src/styles/tokens.css`; hero image optimised (D049)
-- [ ] Drizzle schema for all tables in 2.1, migrations, two DB roles, seed (stores fixture, products, consent draft), `scripts/create-admin.ts`, `scripts/import-stores.ts`
-- [ ] Auth: login, logout, `/api/me`, sessions, CSRF, login rate limit, roles; store selection per device
-- [ ] `/api/health`, pino logger with redaction, typed errors with Indonesian messages
-- [ ] `Dockerfile`, `docker-compose.yml`; verify `docker compose up` locally
+- [x] Scaffold Next.js 16 + TypeScript 6 strict, ESLint, Prettier, Vitest, Playwright; `npm run check` (lint, typecheck, unit, `npm audit --omit=dev`)
+- [x] `CLAUDE.md`, `README.md`, `.env.example` (empty placeholders), `.gitignore` (eval photos, env files)
+- [x] Design tokens ported to `src/styles/tokens.css`; hero image optimised (D049)
+- [x] Drizzle schema for all tables in 2.1, migrations, two DB roles, seed (stores fixture, products, consent draft), `scripts/create-admin.ts`, `scripts/import-stores.ts`
+- [x] Auth: login, logout, `/api/me`, sessions, CSRF, login rate limit, roles; store selection per device
+- [x] `/api/health`, pino logger with redaction, typed errors with Indonesian messages
+- [x] `Dockerfile`, `docker-compose.yml`; verify `docker compose up` locally
 - Accept: compose up works, admin logs in, migrations and seeds run clean, tests green
 
 ### Phase 2: Consent, questionnaire, result without photo
-- [ ] `src/copy/id.ts` (all strings, consent draft v0.1, disclaimer)
-- [ ] Welcome, consent (A, B, decline), age gate (under 18 ends, nothing stored), six questions with auto-advance
-- [ ] Six question SVGs plus three profile visuals, three skin tones, manifest
-- [ ] `scoreQuestionnaire`, `recommend` (prototype port incl. override), routine builder; property test against a verbatim port of the prototype's `calculateResult` and `renderReco` over all 4^6 = 4,096 answer combinations times 4 photo findings
-- [ ] API: create consultation with consent, answers, result; deletion code
-- [ ] Result infographic (questionnaire-only variant), inactivity wipe, safety question behind flag
-- [ ] E2E: happy path, decline path, under-18 path (database row counts unchanged)
+- [x] `src/copy/id.ts` (all strings, consent draft v0.1, disclaimer)
+- [x] Welcome, consent (A, B, decline), age gate (under 18 ends, nothing stored), six questions with auto-advance
+- [x] Six question SVGs plus three profile visuals, three skin tones, manifest
+- [x] `scoreQuestionnaire`, `recommend` (prototype port incl. override), routine builder; property test against a verbatim port of the prototype's `calculateResult` and `renderReco` over all 4^6 = 4,096 answer combinations times 4 photo findings
+- [x] API: create consultation with consent, answers, result; deletion code
+- [x] Result infographic (questionnaire-only variant), inactivity wipe, safety question behind flag
+- [x] E2E: happy path, decline path, under-18 path (database row counts unchanged)
 
 ### Phase 3: Outcomes and admin
-- [ ] Outcome form, idempotent endpoint, IndexedDB outbox with retry and sync on reconnect
-- [ ] Admin: summary, filtered table, CSV export, users, stores, products (active, description), consultation deletion, audit log view
-- [ ] Tests: role matrix, idempotency, CSV format, offline sync e2e
+- [x] Outcome form, idempotent endpoint, IndexedDB outbox with retry and sync on reconnect
+- [x] Admin: summary, filtered table, CSV export, users, stores, products (active, description), consultation deletion, audit log view
+- [x] Tests: role matrix, idempotency, CSV format, offline sync e2e
 
 ### Phase 4: Photo capture and quality gate (mock AI)
-- [ ] Self-hosted MediaPipe (WASM + model, license recorded), camera flow with guide oval and hints, yaw and roll, brightness, sharpness, colour cast, single face
-- [ ] Upload fallback with the same checks; downscale to 1024 px, JPEG 0.85
-- [ ] `src/domain/regions.ts` polygons (8 regions, visibility per angle), canvas overlay with callouts, overlay toggle
-- [ ] Photo sections of the infographic, PNG download, print stylesheet
-- [ ] Screenshot verification on synthetic faces in three angles
+- [x] Self-hosted MediaPipe (WASM + model, license recorded), camera flow with guide oval and hints, yaw and roll, brightness, sharpness, colour cast, single face
+- [x] Upload fallback with the same checks; downscale to 1024 px, JPEG 0.85
+- [x] `src/domain/regions.ts` polygons (8 regions, visibility per angle), canvas overlay with callouts, overlay toggle
+- [x] Photo sections of the infographic, PNG download, print stylesheet
+- [x] Screenshot verification on synthetic faces in three angles
 
 ### Phase 5: AI provider and fusion
-- [ ] Provider interface, `MockProvider` (all severities and failure modes), `GeminiProvider` (structured output, media resolution, thinking level), prompt `skin_observation.v1.md`
-- [ ] Post-validation and diagnostic blocklist, fusion (raise at most one level, never lower), finding mapping (D029)
-- [ ] `ai_usage`, daily cap, monthly budget soft stop, kill switch, admin "Penggunaan AI" page
-- [ ] Contract tests with fabricated responses; no live call
+- [x] Provider interface, `MockProvider` (all severities and failure modes), `GeminiProvider` (structured output, media resolution, thinking level), prompt `skin_observation.v1.md`
+- [x] Post-validation and diagnostic blocklist, fusion (raise at most one level, never lower), finding mapping (D029)
+- [x] `ai_usage`, daily cap, monthly budget soft stop, kill switch, admin "Penggunaan AI" page
+- [x] Contract tests with fabricated responses; no live call
 
 ### Phase 6: Hardening
-- [ ] CSP with nonce, HSTS, Permissions-Policy (camera self only), rate limits, upload limits, magic bytes
-- [ ] `scripts/purge.ts`, deletion flow, `/privasi`, PWA caching, error boundaries
-- [ ] Accessibility pass (axe, Lighthouse at least 90), performance budget, copy review
+- [x] CSP with nonce, HSTS, Permissions-Policy (camera self only), rate limits, upload limits, magic bytes
+- [x] `scripts/purge.ts`, deletion flow, `/privasi`, PWA caching, error boundaries
+- [x] Accessibility pass (axe, Lighthouse at least 90), performance budget, copy review
 
 ### Phase 7: Evaluation harness and handoff
-- [ ] `eval/` scripts (refuse without `AI_PROVIDER=gemini` and `--confirm-paid`, print the call count first), report metrics
-- [ ] `DEPLOY.md` (exact commands, reverse proxy, subdomain placeholder, backup, restore, rollback), `EVALUATION.md`, one-page DA runbook (Indonesian), final report
+- [x] `eval/` scripts (refuse without `AI_PROVIDER=gemini` and `--confirm-paid`, print the call count first), report metrics
+- [x] `DEPLOY.md` (exact commands, reverse proxy, subdomain placeholder, backup, restore, rollback), `EVALUATION.md`, one-page DA runbook (Indonesian), final report
 
 ## 4. Risks
 

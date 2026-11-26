@@ -101,7 +101,11 @@ export function route<B = undefined, Q = undefined>(
     } catch (err) {
       if (err instanceof ApiError) return errorResponse(err.status, err.code, err.message);
       if (err instanceof ZodError) {
-        return errorResponse(400, 'VALIDATION', err.issues.map((i) => i.path.join('.') || i.message).join(', '));
+        return errorResponse(
+          400,
+          'VALIDATION',
+          err.issues.map((i) => i.path.join('.') || i.message).join(', '),
+        );
       }
       logger.error(
         {

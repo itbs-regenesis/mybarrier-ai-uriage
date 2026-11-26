@@ -23,8 +23,10 @@ import {
  * No table holds a customer name, phone, email, address, raw IP, or any image.
  */
 
-const ts = (name?: string) => (name ? timestamp(name, { withTimezone: true }) : timestamp({ withTimezone: true }));
-const inList = (col: string, values: readonly string[]) => sql.raw(`${col} IN (${values.map((v) => `'${v}'`).join(', ')})`);
+const ts = (name?: string) =>
+  name ? timestamp(name, { withTimezone: true }) : timestamp({ withTimezone: true });
+const inList = (col: string, values: readonly string[]) =>
+  sql.raw(`${col} IN (${values.map((v) => `'${v}'`).join(', ')})`);
 
 export const stores = pgTable(
   'stores',
@@ -158,7 +160,10 @@ export const consentRecords = pgTable(
     userAgentHash: text(),
     withdrawnAt: ts(),
   },
-  (t) => [uniqueIndex('consent_records_consultation_key').on(t.consultationId), check('consent_records_a_chk', sql`consent_a = true`)],
+  (t) => [
+    uniqueIndex('consent_records_consultation_key').on(t.consultationId),
+    check('consent_records_a_chk', sql`consent_a = true`),
+  ],
 );
 
 export const answers = pgTable(
@@ -287,7 +292,10 @@ export const aiUsage = pgTable(
   },
   (t) => [
     index('ai_usage_at_idx').on(t.at.desc()),
-    check('ai_usage_status_chk', inList('status', ['ok', 'invalid_json', 'timeout', 'error', 'unusable', 'blocked'])),
+    check(
+      'ai_usage_status_chk',
+      inList('status', ['ok', 'invalid_json', 'timeout', 'error', 'unusable', 'blocked']),
+    ),
   ],
 );
 
@@ -327,7 +335,9 @@ export const auditLog = pgTable(
     action: text().notNull(),
     targetType: text(),
     targetId: text(),
-    detail: jsonb().notNull().default(sql`'{}'::jsonb`),
+    detail: jsonb()
+      .notNull()
+      .default(sql`'{}'::jsonb`),
   },
   (t) => [index('audit_log_at_idx').on(t.at.desc()), index('audit_log_action_idx').on(t.action)],
 );

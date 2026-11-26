@@ -4,7 +4,11 @@ import { useCallback, useEffect, useState } from 'react';
 import * as copy from '@/copy/id';
 import { api, ApiClientError } from '@/lib/api';
 
-const dt = new Intl.DateTimeFormat('id-ID', { dateStyle: 'short', timeStyle: 'short', timeZone: 'Asia/Jakarta' });
+const dt = new Intl.DateTimeFormat('id-ID', {
+  dateStyle: 'short',
+  timeStyle: 'short',
+  timeZone: 'Asia/Jakarta',
+});
 const usd = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 4 });
 
 function useLoad<T>(path: string) {
@@ -35,42 +39,78 @@ function Msg({ text, error }: { text: string | null; error?: boolean }) {
   );
 }
 
-async function run(fn: () => Promise<unknown>, setMsg: (m: { text: string; error?: boolean } | null) => void, after?: () => void) {
+async function run(
+  fn: () => Promise<unknown>,
+  setMsg: (m: { text: string; error?: boolean } | null) => void,
+  after?: () => void,
+) {
   try {
     await fn();
     setMsg({ text: copy.admin.saved });
     after?.();
   } catch (e) {
-    setMsg({ text: e instanceof ApiClientError ? `${copy.errors[e.code] ?? e.code} (${e.code})` : copy.errors.INTERNAL!, error: true });
+    setMsg({
+      text:
+        e instanceof ApiClientError ? `${copy.errors[e.code] ?? e.code} (${e.code})` : copy.errors.INTERNAL!,
+      error: true,
+    });
   }
 }
 
 /* ---------- users ---------- */
 
-type UserRow = { id: string; username: string; displayName: string; role: 'admin' | 'da'; active: boolean; lastLoginAt: string | null; storeIds: string[] };
+type UserRow = {
+  id: string;
+  username: string;
+  displayName: string;
+  role: 'admin' | 'da';
+  active: boolean;
+  lastLoginAt: string | null;
+  storeIds: string[];
+};
 type StoreRow = { id: string; name: string; guardianName: string; city: string; active: boolean };
 
 export function Users() {
   const users = useLoad<{ users: UserRow[] }>('/api/admin/users');
   const stores = useLoad<{ stores: StoreRow[] }>('/api/admin/stores');
   const [msg, setMsg] = useState<{ text: string; error?: boolean } | null>(null);
-  const [form, setForm] = useState({ username: '', displayName: '', role: 'da' as 'admin' | 'da', password: '', storeIds: [] as string[] });
+  const [form, setForm] = useState({
+    username: '',
+    displayName: '',
+    role: 'da' as 'admin' | 'da',
+    password: '',
+    storeIds: [] as string[],
+  });
 
   const create = (e: React.FormEvent) => {
     e.preventDefault();
-    void run(() => api('/api/admin/users', { body: form }), setMsg, () => {
-      setForm({ username: '', displayName: '', role: 'da', password: '', storeIds: [] });
-      void users.reload();
-    });
+    void run(
+      () => api('/api/admin/users', { body: form }),
+      setMsg,
+      () => {
+        setForm({ username: '', displayName: '', role: 'da', password: '', storeIds: [] });
+        void users.reload();
+      },
+    );
   };
-  const update = (id: string, body: Record<string, unknown>) => void run(() => api(`/api/admin/users/${id}`, { method: 'PATCH', body }), setMsg, () => void users.reload());
+  const update = (id: string, body: Record<string, unknown>) =>
+    void run(
+      () => api(`/api/admin/users/${id}`, { method: 'PATCH', body }),
+      setMsg,
+      () => void users.reload(),
+    );
 
   return (
     <>
       <section className="card">
         <h1 className="title-md">{copy.admin.nav.users}</h1>
         <Msg text={msg?.text ?? users.error} error={msg?.error ?? Boolean(users.error)} />
-        <div className="table-wrap">
+        <div
+          className="table-wrap"
+          tabIndex={0}
+          role="region"
+          aria-label="Tabel, geser untuk melihat semua kolom"
+        >
           <table className="table">
             <thead>
               <tr>
@@ -94,7 +134,9 @@ export function Users() {
                       multiple
                       aria-label={`Toko untuk ${u.username}`}
                       value={u.storeIds}
-                      onChange={(e) => update(u.id, { storeIds: [...e.target.selectedOptions].map((o) => o.value) })}
+                      onChange={(e) =>
+                        update(u.id, { storeIds: [...e.target.selectedOptions].map((o) => o.value) })
+                      }
                       style={{ minWidth: 180 }}
                     >
                       {stores.data?.stores.map((s) => (
@@ -108,7 +150,10 @@ export function Users() {
                   <td>{u.lastLoginAt ? dt.format(new Date(u.lastLoginAt)) : ''}</td>
                   <td>
                     <div className="row">
-                      <button className="btn btn-sm btn-secondary" onClick={() => update(u.id, { active: !u.active })}>
+                      <button
+                        className="btn btn-sm btn-secondary"
+                        onClick={() => update(u.id, { active: !u.active })}
+                      >
                         {u.active ? 'Nonaktifkan' : 'Aktifkan'}
                       </button>
                       <button
@@ -135,26 +180,57 @@ export function Users() {
         <div className="form-grid">
           <div className="field">
             <label htmlFor="nu">Username</label>
-            <input id="nu" required minLength={3} value={form.username} onChange={(e) => setForm({ ...form, username: e.target.value })} autoComplete="off" />
+            <input
+              id="nu"
+              required
+              minLength={3}
+              value={form.username}
+              onChange={(e) => setForm({ ...form, username: e.target.value })}
+              autoComplete="off"
+            />
           </div>
           <div className="field">
             <label htmlFor="nd">Nama tampilan</label>
-            <input id="nd" required value={form.displayName} onChange={(e) => setForm({ ...form, displayName: e.target.value })} />
+            <input
+              id="nd"
+              required
+              value={form.displayName}
+              onChange={(e) => setForm({ ...form, displayName: e.target.value })}
+            />
           </div>
           <div className="field">
             <label htmlFor="nr">Peran</label>
-            <select id="nr" value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value as 'admin' | 'da' })}>
+            <select
+              id="nr"
+              value={form.role}
+              onChange={(e) => setForm({ ...form, role: e.target.value as 'admin' | 'da' })}
+            >
               <option value="da">Dermo Advisor</option>
               <option value="admin">Admin</option>
             </select>
           </div>
           <div className="field">
             <label htmlFor="np">Kata sandi awal (minimal 10 karakter)</label>
-            <input id="np" type="password" required minLength={10} value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} autoComplete="new-password" />
+            <input
+              id="np"
+              type="password"
+              required
+              minLength={10}
+              value={form.password}
+              onChange={(e) => setForm({ ...form, password: e.target.value })}
+              autoComplete="new-password"
+            />
           </div>
           <div className="field full">
             <label htmlFor="ns">Toko</label>
-            <select id="ns" multiple value={form.storeIds} onChange={(e) => setForm({ ...form, storeIds: [...e.target.selectedOptions].map((o) => o.value) })}>
+            <select
+              id="ns"
+              multiple
+              value={form.storeIds}
+              onChange={(e) =>
+                setForm({ ...form, storeIds: [...e.target.selectedOptions].map((o) => o.value) })
+              }
+            >
               {stores.data?.stores.map((s) => (
                 <option key={s.id} value={s.id}>
                   {s.name}
@@ -178,12 +254,19 @@ export function Stores() {
   const [msg, setMsg] = useState<{ text: string; error?: boolean } | null>(null);
   const [form, setForm] = useState({ name: '', guardianName: '', city: '', active: true });
   const save = (id: string | null, body: Omit<StoreRow, 'id'>) =>
-    void run(() => api(id ? `/api/admin/stores/${id}` : '/api/admin/stores', { method: id ? 'PATCH' : 'POST', body }), setMsg, () => void stores.reload());
+    void run(
+      () =>
+        api(id ? `/api/admin/stores/${id}` : '/api/admin/stores', { method: id ? 'PATCH' : 'POST', body }),
+      setMsg,
+      () => void stores.reload(),
+    );
   return (
     <>
       <section className="card">
         <h1 className="title-md">{copy.admin.nav.stores}</h1>
-        <p className="small muted">Impor daftar toko lengkap dengan perintah server: npm run stores:import (lihat docs/DEPLOY.md).</p>
+        <p className="small muted">
+          Impor daftar toko lengkap dengan perintah server: npm run stores:import (lihat docs/DEPLOY.md).
+        </p>
         <Msg text={msg?.text ?? stores.error} error={msg?.error ?? Boolean(stores.error)} />
         <table className="table">
           <thead>
@@ -201,7 +284,17 @@ export function Stores() {
                 <td>{s.guardianName}</td>
                 <td>{s.city}</td>
                 <td>
-                  <button className="btn btn-sm btn-secondary" onClick={() => save(s.id, { name: s.name, guardianName: s.guardianName, city: s.city, active: !s.active })}>
+                  <button
+                    className="btn btn-sm btn-secondary"
+                    onClick={() =>
+                      save(s.id, {
+                        name: s.name,
+                        guardianName: s.guardianName,
+                        city: s.city,
+                        active: !s.active,
+                      })
+                    }
+                  >
                     {s.active ? copy.admin.active : copy.admin.inactive}
                   </button>
                 </td>
@@ -224,11 +317,23 @@ export function Stores() {
         <div className="form-grid">
           <div className="field">
             <label htmlFor="sn">Nama (Regenesis)</label>
-            <input id="sn" required minLength={2} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+            <input
+              id="sn"
+              required
+              minLength={2}
+              value={form.name}
+              onChange={(e) => setForm({ ...form, name: e.target.value })}
+            />
           </div>
           <div className="field">
             <label htmlFor="sg">Nama Guardian</label>
-            <input id="sg" required minLength={2} value={form.guardianName} onChange={(e) => setForm({ ...form, guardianName: e.target.value })} />
+            <input
+              id="sg"
+              required
+              minLength={2}
+              value={form.guardianName}
+              onChange={(e) => setForm({ ...form, guardianName: e.target.value })}
+            />
           </div>
           <div className="field">
             <label htmlFor="sc">Kota</label>
@@ -245,18 +350,33 @@ export function Stores() {
 
 /* ---------- products ---------- */
 
-type ProductRow = { key: string; skuCode: string; name: string; category: string; description: string; image: string; active: boolean };
+type ProductRow = {
+  key: string;
+  skuCode: string;
+  name: string;
+  category: string;
+  description: string;
+  image: string;
+  active: boolean;
+};
 
 export function Products() {
   const products = useLoad<{ products: ProductRow[] }>('/api/admin/products');
   const [msg, setMsg] = useState<{ text: string; error?: boolean } | null>(null);
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const save = (key: string, body: Record<string, unknown>) =>
-    void run(() => api(`/api/admin/products/${key}`, { method: 'PATCH', body }), setMsg, () => void products.reload());
+    void run(
+      () => api(`/api/admin/products/${key}`, { method: 'PATCH', body }),
+      setMsg,
+      () => void products.reload(),
+    );
   return (
     <section className="card">
       <h1 className="title-md">{copy.admin.nav.products}</h1>
-      <p className="small muted">Rekomendasi hanya memuat produk aktif. Deskripsi Indonesia menunggu copy resmi dari CMP; jangan menambahkan klaim produk.</p>
+      <p className="small muted">
+        Rekomendasi hanya memuat produk aktif. Deskripsi Indonesia menunggu copy resmi dari CMP; jangan
+        menambahkan klaim produk.
+      </p>
       <Msg text={msg?.text ?? products.error} error={msg?.error ?? Boolean(products.error)} />
       <table className="table">
         <thead>
@@ -284,15 +404,28 @@ export function Products() {
                     value={drafts[p.key] ?? p.description}
                     maxLength={300}
                     onChange={(e) => setDrafts({ ...drafts, [p.key]: e.target.value })}
-                    style={{ minWidth: 220, minHeight: 44, borderRadius: 10, border: '1.5px solid var(--line)', padding: '0 10px' }}
+                    style={{
+                      minWidth: 220,
+                      minHeight: 44,
+                      borderRadius: 10,
+                      border: '1.5px solid var(--line)',
+                      padding: '0 10px',
+                    }}
                   />
-                  <button className="btn btn-sm btn-secondary" onClick={() => save(p.key, { description: drafts[p.key] ?? p.description })}>
+                  <button
+                    className="btn btn-sm btn-secondary"
+                    onClick={() => save(p.key, { description: drafts[p.key] ?? p.description })}
+                  >
                     {copy.admin.save}
                   </button>
                 </div>
               </td>
               <td>
-                <button className="btn btn-sm btn-secondary" onClick={() => save(p.key, { active: !p.active })} data-testid={`product-toggle-${p.key}`}>
+                <button
+                  className="btn btn-sm btn-secondary"
+                  onClick={() => save(p.key, { active: !p.active })}
+                  data-testid={`product-toggle-${p.key}`}
+                >
                   {p.active ? copy.admin.active : copy.admin.inactive}
                 </button>
               </td>
@@ -307,7 +440,16 @@ export function Products() {
 /* ---------- AI usage and kill switch ---------- */
 
 type AiReport = {
-  perDay: { day: string; calls: number; inputTokens: number; outputTokens: number; thinkingTokens: number; costUsd: number; errors: number; avgLatencyMs: number }[];
+  perDay: {
+    day: string;
+    calls: number;
+    inputTokens: number;
+    outputTokens: number;
+    thinkingTokens: number;
+    costUsd: number;
+    errors: number;
+    avgLatencyMs: number;
+  }[];
   perModel: { provider: string; model: string; promptVersion: string; calls: number; costUsd: number }[];
   month: { costUsd: number; calls: number };
   availability: { available: boolean; reason: string };
@@ -318,12 +460,20 @@ export function AiUsage() {
   const report = useLoad<AiReport>('/api/admin/ai-usage');
   const settings = useLoad<Settings>('/api/admin/settings');
   const [msg, setMsg] = useState<{ text: string; error?: boolean } | null>(null);
-  const save = (body: Partial<Settings>) =>
-    void run(() => api('/api/admin/settings', { body }), setMsg, () => {
-      void settings.reload();
-      void report.reload();
-    });
+  const [optimistic, setOptimistic] = useState<boolean | null>(null);
+  const save = (body: Partial<Settings>) => {
+    if (body.aiEnabled !== undefined) setOptimistic(body.aiEnabled);
+    void run(
+      () => api('/api/admin/settings', { body }),
+      setMsg,
+      () => {
+        void settings.reload().then(() => setOptimistic(null));
+        void report.reload();
+      },
+    );
+  };
   const r = report.data;
+  const enabled = optimistic ?? settings.data?.aiEnabled ?? false;
   return (
     <>
       <section className="card">
@@ -331,10 +481,19 @@ export function AiUsage() {
         <Msg text={msg?.text ?? report.error} error={msg?.error ?? Boolean(report.error)} />
         {settings.data && (
           <label className="check" style={{ maxWidth: 520 }}>
-            <input type="checkbox" checked={settings.data.aiEnabled} onChange={(e) => save({ aiEnabled: e.target.checked })} data-testid="ai-kill-switch" />
+            <input
+              type="checkbox"
+              checked={enabled}
+              onChange={(e) => save({ aiEnabled: e.target.checked })}
+              data-testid="ai-kill-switch"
+            />
             <span>
               <strong>{copy.admin.aiEnabled}</strong>
-              {r ? (r.availability.available ? 'Tersedia untuk DA.' : `Tidak tersedia (${r.availability.reason}).`) : ''}
+              {r
+                ? r.availability.available
+                  ? 'Tersedia untuk DA.'
+                  : `Tidak tersedia (${r.availability.reason}).`
+                : ''}
             </span>
           </label>
         )}
@@ -355,18 +514,37 @@ export function AiUsage() {
         <h2 className="title-md" style={{ fontSize: 20 }}>
           Per hari (30 hari)
         </h2>
-        <div className="table-wrap">
+        <div
+          className="table-wrap"
+          tabIndex={0}
+          role="region"
+          aria-label="Tabel, geser untuk melihat semua kolom"
+        >
           <table className="table" data-testid="ai-usage-table">
             <thead>
               <tr>
                 <th scope="col">Tanggal</th>
-                <th scope="col" className="num-cell">Panggilan</th>
-                <th scope="col" className="num-cell">Token input</th>
-                <th scope="col" className="num-cell">Token output</th>
-                <th scope="col" className="num-cell">Token thinking</th>
-                <th scope="col" className="num-cell">Estimasi biaya</th>
-                <th scope="col" className="num-cell">Tingkat error</th>
-                <th scope="col" className="num-cell">Latensi rata-rata</th>
+                <th scope="col" className="num-cell">
+                  Panggilan
+                </th>
+                <th scope="col" className="num-cell">
+                  Token input
+                </th>
+                <th scope="col" className="num-cell">
+                  Token output
+                </th>
+                <th scope="col" className="num-cell">
+                  Token thinking
+                </th>
+                <th scope="col" className="num-cell">
+                  Estimasi biaya
+                </th>
+                <th scope="col" className="num-cell">
+                  Tingkat error
+                </th>
+                <th scope="col" className="num-cell">
+                  Latensi rata-rata
+                </th>
               </tr>
             </thead>
             <tbody>
@@ -383,7 +561,9 @@ export function AiUsage() {
                   <td className="num-cell">{d.outputTokens}</td>
                   <td className="num-cell">{d.thinkingTokens}</td>
                   <td className="num-cell">{usd.format(d.costUsd)}</td>
-                  <td className="num-cell">{d.calls ? `${((d.errors / d.calls) * 100).toFixed(1)}%` : '0%'}</td>
+                  <td className="num-cell">
+                    {d.calls ? `${((d.errors / d.calls) * 100).toFixed(1)}%` : '0%'}
+                  </td>
                   <td className="num-cell">{Math.round(d.avgLatencyMs)} ms</td>
                 </tr>
               ))}
@@ -399,8 +579,12 @@ export function AiUsage() {
               <th scope="col">Provider</th>
               <th scope="col">Model</th>
               <th scope="col">Prompt</th>
-              <th scope="col" className="num-cell">Panggilan</th>
-              <th scope="col" className="num-cell">Biaya</th>
+              <th scope="col" className="num-cell">
+                Panggilan
+              </th>
+              <th scope="col" className="num-cell">
+                Biaya
+              </th>
             </tr>
           </thead>
           <tbody>
@@ -434,7 +618,10 @@ export function Deletion() {
       setMsg({ text: copy.admin.deleted });
       setRef('');
     } catch (e) {
-      setMsg({ text: e instanceof ApiClientError ? (copy.errors[e.code] ?? e.code) : copy.errors.INTERNAL!, error: true });
+      setMsg({
+        text: e instanceof ApiClientError ? (copy.errors[e.code] ?? e.code) : copy.errors.INTERNAL!,
+        error: true,
+      });
     } finally {
       setConfirming(false);
     }
@@ -443,15 +630,27 @@ export function Deletion() {
     <section className="card">
       <h1 className="title-md">{copy.admin.nav.deletion}</h1>
       <p className="muted">
-        Menghapus konsultasi, jawaban, analisis, hasil, dan catatan hasil. Bukti persetujuan disimpan dalam bentuk minimal dan ditandai ditarik. Tindakan ini tercatat di audit log dan tidak dapat dibatalkan.
+        Menghapus konsultasi, jawaban, analisis, hasil, dan catatan hasil. Bukti persetujuan disimpan dalam
+        bentuk minimal dan ditandai ditarik. Tindakan ini tercatat di audit log dan tidak dapat dibatalkan.
       </p>
       <div className="field" style={{ maxWidth: 420 }}>
         <label htmlFor="del-ref">{copy.admin.deleteByCode}</label>
-        <input id="del-ref" value={ref} onChange={(e) => setRef(e.target.value)} autoComplete="off" data-testid="delete-ref" />
+        <input
+          id="del-ref"
+          value={ref}
+          onChange={(e) => setRef(e.target.value)}
+          autoComplete="off"
+          data-testid="delete-ref"
+        />
       </div>
       <div className="row" style={{ marginTop: 12 }}>
         {!confirming ? (
-          <button className="btn btn-danger" disabled={ref.trim().length < 8} onClick={() => setConfirming(true)} data-testid="delete-start">
+          <button
+            className="btn btn-danger"
+            disabled={ref.trim().length < 8}
+            onClick={() => setConfirming(true)}
+            data-testid="delete-start"
+          >
             {copy.admin.deleteConfirm}
           </button>
         ) : (
@@ -472,7 +671,15 @@ export function Deletion() {
 
 /* ---------- audit ---------- */
 
-type AuditRow = { id: number; at: string; action: string; targetType: string | null; targetId: string | null; detail: unknown; actor: string | null };
+type AuditRow = {
+  id: number;
+  at: string;
+  action: string;
+  targetType: string | null;
+  targetId: string | null;
+  detail: unknown;
+  actor: string | null;
+};
 
 export function Audit() {
   const a = useLoad<{ entries: AuditRow[] }>('/api/admin/audit');
@@ -480,7 +687,12 @@ export function Audit() {
     <section className="card">
       <h1 className="title-md">{copy.admin.nav.audit}</h1>
       <Msg text={a.error} error />
-      <div className="table-wrap">
+      <div
+        className="table-wrap"
+        tabIndex={0}
+        role="region"
+        aria-label="Tabel, geser untuk melihat semua kolom"
+      >
         <table className="table">
           <thead>
             <tr>

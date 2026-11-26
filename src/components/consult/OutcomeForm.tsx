@@ -70,10 +70,20 @@ export function OutcomeForm({
             {copy.outcome.purchase}
           </span>
           <div className="segmented" role="group" aria-labelledby="purchase-l">
-            <button type="button" aria-pressed={purchase} onClick={() => setPurchase(true)} data-testid="purchase-yes">
+            <button
+              type="button"
+              aria-pressed={purchase}
+              onClick={() => setPurchase(true)}
+              data-testid="purchase-yes"
+            >
               {copy.outcome.yes}
             </button>
-            <button type="button" aria-pressed={!purchase} onClick={() => setPurchase(false)} data-testid="purchase-no">
+            <button
+              type="button"
+              aria-pressed={!purchase}
+              onClick={() => setPurchase(false)}
+              data-testid="purchase-no"
+            >
               {copy.outcome.no}
             </button>
           </div>
@@ -84,17 +94,37 @@ export function OutcomeForm({
           </span>
           <div className="segmented" role="group" aria-labelledby="sku-l">
             {[0, 1, 2, 3, 4].map((n) => (
-              <button type="button" key={n} aria-pressed={sku === n} disabled={!purchase} onClick={() => setSku(n)} data-testid={`sku-${n}`}>
+              <button
+                type="button"
+                key={n}
+                aria-pressed={sku === n}
+                disabled={!purchase}
+                onClick={() => setSku(n)}
+                data-testid={`sku-${n}`}
+              >
                 {n}
               </button>
             ))}
-            <button type="button" aria-label="Kurangi" disabled={!purchase || sku <= 0} onClick={() => setSku(Math.max(0, sku - 1))}>
+            <button
+              type="button"
+              aria-label="Kurangi"
+              disabled={!purchase || sku <= 0}
+              onClick={() => setSku(Math.max(0, sku - 1))}
+            >
               −
             </button>
-            <span aria-live="polite" style={{ alignSelf: 'center', minWidth: 28, textAlign: 'center', fontWeight: 700 }}>
+            <span
+              aria-live="polite"
+              style={{ alignSelf: 'center', minWidth: 28, textAlign: 'center', fontWeight: 700 }}
+            >
               {sku}
             </span>
-            <button type="button" aria-label="Tambah" disabled={!purchase || sku >= 50} onClick={() => setSku(Math.min(50, sku + 1))}>
+            <button
+              type="button"
+              aria-label="Tambah"
+              disabled={!purchase || sku >= 50}
+              onClick={() => setSku(Math.min(50, sku + 1))}
+            >
               +
             </button>
           </div>
@@ -124,7 +154,14 @@ export function OutcomeForm({
         </div>
         <div className="field full">
           <label htmlFor="notes">{copy.outcome.notes}</label>
-          <textarea id="notes" rows={2} maxLength={500} value={notes} placeholder={copy.outcome.notesPlaceholder} onChange={(e) => setNotes(e.target.value)} />
+          <textarea
+            id="notes"
+            rows={2}
+            maxLength={500}
+            value={notes}
+            placeholder={copy.outcome.notesPlaceholder}
+            onChange={(e) => setNotes(e.target.value)}
+          />
         </div>
       </div>
       {!purchase && <p className="small muted">{copy.outcome.noPurchaseRule}</p>}

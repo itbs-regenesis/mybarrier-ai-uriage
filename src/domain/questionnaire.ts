@@ -17,7 +17,11 @@ export type AgeRange = (typeof AGE_RANGES)[number];
 /** The under-18 choice ends the flow on the client and is never accepted by the server. */
 export const UNDER_18 = 'under18' as const;
 
-export type ScoredQuestion = { key: string; kind: 'scored'; scores: readonly [number, number, number, number] };
+export type ScoredQuestion = {
+  key: string;
+  kind: 'scored';
+  scores: readonly [number, number, number, number];
+};
 export type ConcernQuestion = { key: string; kind: 'concern'; concerns: readonly Concern[] };
 export type Question = ScoredQuestion | ConcernQuestion;
 
@@ -48,7 +52,8 @@ export function isCompleteAnswerSet(answers: AnswerIndexes): boolean {
 export function questionScore(answers: AnswerIndexes, questionIndex: number): number {
   const q = QUESTIONS[questionIndex];
   const a = answers[questionIndex];
-  if (!q || q.kind !== 'scored' || a === undefined) throw new Error(`Question ${questionIndex} is not scored`);
+  if (!q || q.kind !== 'scored' || a === undefined)
+    throw new Error(`Question ${questionIndex} is not scored`);
   const s = q.scores[a];
   if (s === undefined) throw new Error(`Invalid option ${a} for question ${questionIndex}`);
   return s;

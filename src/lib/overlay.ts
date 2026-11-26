@@ -28,7 +28,7 @@ export type Callout = { n: number; badge: Pt; anchor: Pt; side: 'left' | 'right'
 export function layoutCallouts(input: OverlayInput): Callout[] {
   const { width, height } = input;
   const r = Math.max(13, Math.round(width * 0.024));
-  const mine = input.findings.filter((f) => f.angle === input.angle);
+  const mine = input.findings.filter((f) => f.angles.includes(input.angle));
   const faceXs = input.landmarks.map((p) => p.x * width);
   const faceMid = faceXs.length ? (Math.min(...faceXs) + Math.max(...faceXs)) / 2 : width / 2;
   const items = mine
@@ -47,7 +47,12 @@ export function layoutCallouts(input: OverlayInput): Callout[] {
     for (const it of list) {
       const y = Math.min(height - r - 4, Math.max(it.anchor.y, lastY + 2.4 * r, r + 4));
       lastY = y;
-      out.push({ n: it.n, anchor: it.anchor, side, badge: { x: side === 'left' ? r + 8 : width - r - 8, y } });
+      out.push({
+        n: it.n,
+        anchor: it.anchor,
+        side,
+        badge: { x: side === 'left' ? r + 8 : width - r - 8, y },
+      });
     }
   }
   return out;
@@ -63,7 +68,7 @@ export function drawOverlay(ctx: CanvasRenderingContext2D, input: OverlayInput):
   const { width, height } = input;
   ctx.clearRect(0, 0, width, height);
   const lw = Math.max(1.5, width / 420);
-  const mine = input.findings.filter((f) => f.angle === input.angle);
+  const mine = input.findings.filter((f) => f.angles.includes(input.angle));
   // Examined regions without a finding: a faint outline only.
   for (const region of REGIONS_BY_ANGLE[input.angle]) {
     const poly = regionPolygon(input.landmarks, region, width, height);

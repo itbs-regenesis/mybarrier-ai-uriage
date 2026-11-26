@@ -1,8 +1,20 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { GoogleGenAI, MediaResolution, ThinkingLevel, type GenerateContentParameters, type GenerateContentResponse } from '@google/genai';
+import {
+  GoogleGenAI,
+  MediaResolution,
+  ThinkingLevel,
+  type GenerateContentParameters,
+  type GenerateContentResponse,
+} from '@google/genai';
 import { observationJsonSchema } from '@/domain/observation';
-import { PROMPT_VERSION, TransientProviderError, type AnalyzeInput, type ProviderResult, type SkinVisionProvider } from './provider';
+import {
+  PROMPT_VERSION,
+  TransientProviderError,
+  type AnalyzeInput,
+  type ProviderResult,
+  type SkinVisionProvider,
+} from './provider';
 
 /**
  * Gemini provider (official @google/genai SDK, generateContent with structured JSON output).
@@ -29,7 +41,11 @@ export function loadSystemPrompt(): string {
   return promptCache;
 }
 
-export function buildRequest(cfg: GeminiConfig, input: Pick<AnalyzeInput, 'image' | 'mimeType' | 'angle'>, signal?: AbortSignal): GenerateContentParameters {
+export function buildRequest(
+  cfg: GeminiConfig,
+  input: Pick<AnalyzeInput, 'image' | 'mimeType' | 'angle'>,
+  signal?: AbortSignal,
+): GenerateContentParameters {
   const config: GenerateContentParameters['config'] = {
     systemInstruction: loadSystemPrompt(),
     responseMimeType: 'application/json',
@@ -99,7 +115,8 @@ export class GeminiProvider implements SkinVisionProvider {
       return parseResponse(await this.generate(buildRequest(this.cfg, input, input.signal)));
     } catch (err) {
       if (input.signal.aborted) throw err;
-      if (isTransient(err)) throw new TransientProviderError(err instanceof Error ? err.message : 'transient');
+      if (isTransient(err))
+        throw new TransientProviderError(err instanceof Error ? err.message : 'transient');
       throw err;
     }
   }

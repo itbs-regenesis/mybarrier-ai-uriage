@@ -4,7 +4,12 @@ import { useEffect, useRef, useState } from 'react';
 import * as copy from '@/copy/id';
 import { fill } from '@/copy/id';
 import { AGE_RANGES, type AgeRange } from '@/domain/questionnaire';
-import { primaryButtonEnabled, resolveConsentChoice, type ConsentChoice, type ConsentState } from '@/domain/consent';
+import {
+  primaryButtonEnabled,
+  resolveConsentChoice,
+  type ConsentChoice,
+  type ConsentState,
+} from '@/domain/consent';
 import { Illustration } from '../Illustration';
 
 /** Moves focus to the screen heading when a screen opens (screen reader and keyboard users). */
@@ -16,7 +21,15 @@ export function useFocusHeading<T extends HTMLElement>() {
   return ref;
 }
 
-export function Welcome({ onStart, tone, setTone }: { onStart: () => void; tone: number; setTone: (n: number) => void }) {
+export function Welcome({
+  onStart,
+  tone,
+  setTone,
+}: {
+  onStart: () => void;
+  tone: number;
+  setTone: (n: number) => void;
+}) {
   const h = useFocusHeading<HTMLHeadingElement>();
   return (
     <section className="hero fade-in" aria-labelledby="welcome-title">
@@ -108,14 +121,24 @@ export function Consent({
         </div>
       </div>
       <label className="check">
-        <input type="checkbox" checked={ticked.a} onChange={(e) => setTicked({ ...ticked, a: e.target.checked })} data-testid="consent-a" />
+        <input
+          type="checkbox"
+          checked={ticked.a}
+          onChange={(e) => setTicked({ ...ticked, a: e.target.checked })}
+          data-testid="consent-a"
+        />
         <span>
           <strong>{c.aLabel}</strong>
           {c.aText}
         </span>
       </label>
       <label className="check">
-        <input type="checkbox" checked={ticked.b} onChange={(e) => setTicked({ ...ticked, b: e.target.checked })} data-testid="consent-b" />
+        <input
+          type="checkbox"
+          checked={ticked.b}
+          onChange={(e) => setTicked({ ...ticked, b: e.target.checked })}
+          data-testid="consent-b"
+        />
         <span>
           <strong>{c.bLabel}</strong>
           {c.bText}
@@ -132,10 +155,21 @@ export function Consent({
         </p>
       )}
       <div className="row" style={{ marginTop: 16 }}>
-        <button className="btn btn-primary" disabled={!primaryButtonEnabled(ticked)} aria-describedby={!ticked.a ? 'need-a' : undefined} onClick={() => choose('agree')} data-testid="consent-agree">
+        <button
+          className="btn btn-primary"
+          disabled={!primaryButtonEnabled(ticked)}
+          aria-describedby={!ticked.a ? 'need-a' : undefined}
+          onClick={() => choose('agree')}
+          data-testid="consent-agree"
+        >
           {c.agree}
         </button>
-        <button className="btn btn-secondary" disabled={!ticked.a} onClick={() => choose('agree_without_photo')} data-testid="consent-no-photo">
+        <button
+          className="btn btn-secondary"
+          disabled={!ticked.a}
+          onClick={() => choose('agree_without_photo')}
+          data-testid="consent-no-photo"
+        >
           {c.agreeWithoutPhoto}
         </button>
         <button className="btn btn-ghost" onClick={() => choose('decline')} data-testid="consent-decline">
@@ -161,7 +195,15 @@ export function EndScreen({ title, body, onBack }: { title: string; body: string
   );
 }
 
-export function AgeStep({ onPick, onMinor, onBack }: { onPick: (a: AgeRange) => void; onMinor: () => void; onBack: () => void }) {
+export function AgeStep({
+  onPick,
+  onMinor,
+  onBack,
+}: {
+  onPick: (a: AgeRange) => void;
+  onMinor: () => void;
+  onBack: () => void;
+}) {
   const h = useFocusHeading<HTMLHeadingElement>();
   return (
     <section className="card fade-in" aria-labelledby="age-title">
@@ -222,7 +264,14 @@ export function Quiz({
   const total = copy.questions.length;
   return (
     <section className="fade-in" key={index} aria-labelledby="q-title">
-      <div className="progress" role="progressbar" aria-label={copy.quiz.progressLabel} aria-valuemin={1} aria-valuemax={total} aria-valuenow={index + 1}>
+      <div
+        className="progress"
+        role="progressbar"
+        aria-label={copy.quiz.progressLabel}
+        aria-valuemin={1}
+        aria-valuemax={total}
+        aria-valuenow={index + 1}
+      >
         {copy.questions.map((_, i) => (
           <span key={i} className={i < index ? 'done' : i === index ? 'current' : ''} />
         ))}
@@ -232,14 +281,25 @@ export function Quiz({
           <Illustration name={q.illustration} label={q.alt} className="illus float" />
           <div>
             <div className="eyebrow">{fill(copy.quiz.counter, { n: index + 1, total })}</div>
-            <h1 id="q-title" ref={h} tabIndex={-1} style={{ fontSize: 'clamp(22px, 3vw, 32px)', marginTop: 6 }}>
+            <h1
+              id="q-title"
+              ref={h}
+              tabIndex={-1}
+              style={{ fontSize: 'clamp(22px, 3vw, 32px)', marginTop: 6 }}
+            >
               {q.text}
             </h1>
           </div>
         </div>
         <div className="answers" role="group" aria-labelledby="q-title">
           {q.options.map((o, i) => (
-            <button key={i} className="answer" aria-pressed={picked === i} onClick={() => pick(i)} data-testid={`opt-${i}`}>
+            <button
+              key={i}
+              className="answer"
+              aria-pressed={picked === i}
+              onClick={() => pick(i)}
+              data-testid={`opt-${i}`}
+            >
               <span className="radio" aria-hidden="true" />
               {o}
             </button>
@@ -255,7 +315,13 @@ export function Quiz({
   );
 }
 
-export function SafetyStep({ onAnswer, onBack }: { onAnswer: (positive: boolean) => void; onBack: () => void }) {
+export function SafetyStep({
+  onAnswer,
+  onBack,
+}: {
+  onAnswer: (positive: boolean) => void;
+  onBack: () => void;
+}) {
   const h = useFocusHeading<HTMLHeadingElement>();
   return (
     <section className="card fade-in" aria-labelledby="safety-title">
@@ -307,7 +373,11 @@ export function PhotoChoice({
             {copy.photo.addPhoto}
           </button>
         )}
-        <button className={available ? 'btn btn-secondary' : 'btn btn-primary'} onClick={onSkip} data-testid="photo-skip">
+        <button
+          className={available ? 'btn btn-secondary' : 'btn btn-primary'}
+          onClick={onSkip}
+          data-testid="photo-skip"
+        >
           {copy.photo.skipPhoto}
         </button>
       </div>
@@ -324,14 +394,24 @@ export function PhotoConsent({ onAgree, onSkip }: { onAgree: () => void; onSkip:
         {copy.photo.consentBTitle}
       </h1>
       <label className="check">
-        <input type="checkbox" checked={ok} onChange={(e) => setOk(e.target.checked)} data-testid="photo-consent-b" />
+        <input
+          type="checkbox"
+          checked={ok}
+          onChange={(e) => setOk(e.target.checked)}
+          data-testid="photo-consent-b"
+        />
         <span>
           <strong>{copy.consent.bLabel}</strong>
           {copy.consent.bText}
         </span>
       </label>
       <div className="row" style={{ marginTop: 16 }}>
-        <button className="btn btn-primary" disabled={!ok} onClick={onAgree} data-testid="photo-consent-agree">
+        <button
+          className="btn btn-primary"
+          disabled={!ok}
+          onClick={onAgree}
+          data-testid="photo-consent-agree"
+        >
           {copy.photo.consentBConfirm}
         </button>
         <button className="btn btn-secondary" onClick={onSkip}>

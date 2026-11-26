@@ -5,7 +5,17 @@ const config = [
   ...next,
   ...nextTs,
   {
-    ignores: ['.next/**', 'node_modules/**', 'public/vendor/**', 'public/sw.js', 'next-env.d.ts', 'playwright-report/**', 'test-results/**'],
+    ignores: [
+      '.next/**',
+      '.next-e2e/**',
+      'docs/**',
+      'node_modules/**',
+      'public/vendor/**',
+      'public/sw.js',
+      'next-env.d.ts',
+      'playwright-report/**',
+      'test-results/**',
+    ],
   },
   {
     rules: {

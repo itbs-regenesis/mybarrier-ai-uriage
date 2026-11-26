@@ -23,8 +23,12 @@ async function main() {
     const report = await db.transaction(async (tx) => {
       const cutoff = dsql`now() - make_interval(months => ${months})`;
       const consentCutoff = dsql`now() - make_interval(months => ${months + extra})`;
-      const [due] = await tx.execute<{ n: number }>(dsql`select count(*)::int as n from consultations where started_at < ${cutoff}`);
-      const [consentDue] = await tx.execute<{ n: number }>(dsql`select count(*)::int as n from consent_records where given_at < ${consentCutoff}`);
+      const [due] = await tx.execute<{ n: number }>(
+        dsql`select count(*)::int as n from consultations where started_at < ${cutoff}`,
+      );
+      const [consentDue] = await tx.execute<{ n: number }>(
+        dsql`select count(*)::int as n from consent_records where given_at < ${consentCutoff}`,
+      );
       if (apply) {
         if (keepAggregates) {
           await tx.execute(dsql`
@@ -44,17 +48,29 @@ async function main() {
         await tx.execute(dsql`delete from consultations where started_at < ${cutoff}`);
         await tx.execute(dsql`delete from consent_records where given_at < ${consentCutoff}`);
         await tx.execute(dsql`delete from sessions where expires_at < now()`);
-        await tx.execute(dsql`insert into audit_log (action, detail) values ('data.purge', ${JSON.stringify({ consultations: due?.n ?? 0, consentRecords: consentDue?.n ?? 0, months })}::jsonb)`);
+        await tx.execute(
+          dsql`insert into audit_log (action, detail) values ('data.purge', ${JSON.stringify({ consultations: due?.n ?? 0, consentRecords: consentDue?.n ?? 0, months })}::jsonb)`,
+        );
       }
       return { consultations: due?.n ?? 0, consentRecords: consentDue?.n ?? 0 };
     });
-    console.log(JSON.stringify({ event: 'data.purge', mode: apply ? 'apply' : 'dry-run', retentionMonths: months, keepAggregates, ...report }));
+    console.log(
+      JSON.stringify({
+        event: 'data.purge',
+        mode: apply ? 'apply' : 'dry-run',
+        retentionMonths: months,
+        keepAggregates,
+        ...report,
+      }),
+    );
   } finally {
     await sql.end();
   }
 }
 
 main().catch((err) => {
-  console.error(JSON.stringify({ event: 'data.purge', status: 'failed', message: String(err?.message ?? err) }));
+  console.error(
+    JSON.stringify({ event: 'data.purge', status: 'failed', message: String(err?.message ?? err) }),
+  );
   process.exit(1);
 });

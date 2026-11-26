@@ -37,11 +37,18 @@ export async function aiAvailability(now = new Date()): Promise<AiAvailability> 
   const s = await getSettings();
   if (!s.aiEnabled) return { available: false, reason: 'disabled' };
   const { day, month } = jakartaPeriodStarts(now);
-  const cap = s.aiDailyCallCap === null ? e.AI_DAILY_CALL_CAP : Math.min(s.aiDailyCallCap, e.AI_DAILY_CALL_CAP);
-  const budget = s.aiMonthlyBudgetUsd === null ? e.AI_MONTHLY_BUDGET_USD : Math.min(s.aiMonthlyBudgetUsd, e.AI_MONTHLY_BUDGET_USD);
+  const cap =
+    s.aiDailyCallCap === null ? e.AI_DAILY_CALL_CAP : Math.min(s.aiDailyCallCap, e.AI_DAILY_CALL_CAP);
+  const budget =
+    s.aiMonthlyBudgetUsd === null
+      ? e.AI_MONTHLY_BUDGET_USD
+      : Math.min(s.aiMonthlyBudgetUsd, e.AI_MONTHLY_BUDGET_USD);
   const [calls] = await db().select({ n: count() }).from(aiUsage).where(gte(aiUsage.at, day));
   if ((calls?.n ?? 0) >= cap) return { available: false, reason: 'daily_cap' };
-  const [spent] = await db().select({ s: sum(aiUsage.estimatedCostUsd) }).from(aiUsage).where(and(gte(aiUsage.at, month), lt(aiUsage.at, now)));
+  const [spent] = await db()
+    .select({ s: sum(aiUsage.estimatedCostUsd) })
+    .from(aiUsage)
+    .where(and(gte(aiUsage.at, month), lt(aiUsage.at, now)));
   if (Number(spent?.s ?? 0) >= budget) return { available: false, reason: 'budget' };
   return { available: true, reason: 'ok' };
 }
@@ -71,7 +78,12 @@ export async function analyzePhoto(user: SessionUser, req: AnalyzeRequest) {
   const bumped = await db()
     .update(consultations)
     .set({ photoAttempts: sql`${consultations.photoAttempts} + 1` })
-    .where(and(eq(consultations.id, c.id), lt(consultations.photoAttempts, env().AI_MAX_ATTEMPTS_PER_CONSULTATION)))
+    .where(
+      and(
+        eq(consultations.id, c.id),
+        lt(consultations.photoAttempts, env().AI_MAX_ATTEMPTS_PER_CONSULTATION),
+      ),
+    )
     .returning({ n: consultations.photoAttempts });
   if (!bumped[0]) throw Errors.photoLimit();
 
@@ -79,11 +91,19 @@ export async function analyzePhoto(user: SessionUser, req: AnalyzeRequest) {
   const e = env();
   const out = await runAnalysis(
     p,
-    { image: req.image, mimeType: 'image/jpeg', angle: req.angle, mockScenario: p.name === 'mock' ? req.mockScenario : undefined },
+    {
+      image: req.image,
+      mimeType: 'image/jpeg',
+      angle: req.angle,
+      mockScenario: p.name === 'mock' ? req.mockScenario : undefined,
+    },
     { deadlineMs: e.AI_TIMEOUT_MS },
   );
 
-  const prices = { inputPerMTok: e.AI_PRICE_INPUT_PER_MTOK_USD, outputPerMTok: e.AI_PRICE_OUTPUT_PER_MTOK_USD };
+  const prices = {
+    inputPerMTok: e.AI_PRICE_INPUT_PER_MTOK_USD,
+    outputPerMTok: e.AI_PRICE_OUTPUT_PER_MTOK_USD,
+  };
   for (const a of out.attempts) {
     await db()
       .insert(aiUsage)
@@ -98,12 +118,23 @@ export async function analyzePhoto(user: SessionUser, req: AnalyzeRequest) {
         outputTokens: a.usage.outputTokens,
         thinkingTokens: a.usage.thinkingTokens,
         latencyMs: a.latencyMs,
-        status: out.report && out.report.terms.length > 0 && a === out.attempts.at(-1) && a.status === 'ok' ? 'blocked' : a.status,
+        status:
+          out.report && out.report.terms.length > 0 && a === out.attempts.at(-1) && a.status === 'ok'
+            ? 'blocked'
+            : a.status,
         estimatedCostUsd: estimateCostUsd(a.usage, prices).toFixed(6),
       });
   }
   logger.info(
-    { event: 'ai.analyze', provider: p.name, model: p.model, angle: req.angle, status: out.status, attempts: out.attempts.length, ms: out.attempts.reduce((s, a) => s + a.latencyMs, 0) },
+    {
+      event: 'ai.analyze',
+      provider: p.name,
+      model: p.model,
+      angle: req.angle,
+      status: out.status,
+      attempts: out.attempts.length,
+      ms: out.attempts.reduce((s, a) => s + a.latencyMs, 0),
+    },
     'photo analysed',
   );
 

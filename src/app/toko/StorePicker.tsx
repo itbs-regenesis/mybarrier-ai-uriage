@@ -8,7 +8,15 @@ import { api } from '@/lib/api';
 
 type Store = { id: string; name: string; city: string };
 
-export function StorePicker({ stores, currentStoreId, displayName }: { stores: Store[]; currentStoreId: string | null; displayName: string }) {
+export function StorePicker({
+  stores,
+  currentStoreId,
+  displayName,
+}: {
+  stores: Store[];
+  currentStoreId: string | null;
+  displayName: string;
+}) {
   const [selected, setSelected] = useState<string | null>(currentStoreId);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -49,11 +57,21 @@ export function StorePicker({ stores, currentStoreId, displayName }: { stores: S
       ) : (
         <div className="choices" role="group" aria-labelledby="store-title">
           {stores.map((s) => (
-            <button key={s.id} className="answer" aria-pressed={selected === s.id} onClick={() => setSelected(s.id)} data-testid="store-option">
+            <button
+              key={s.id}
+              className="answer"
+              aria-pressed={selected === s.id}
+              onClick={() => setSelected(s.id)}
+              data-testid="store-option"
+            >
               <span className="radio" aria-hidden="true" />
               <span>
                 {s.name}
-                {s.city && <span className="small muted" style={{ display: 'block', fontWeight: 400 }}>{s.city}</span>}
+                {s.city && (
+                  <span className="small muted" style={{ display: 'block', fontWeight: 400 }}>
+                    {s.city}
+                  </span>
+                )}
               </span>
             </button>
           ))}
@@ -64,7 +82,13 @@ export function StorePicker({ stores, currentStoreId, displayName }: { stores: S
           {error}
         </p>
       )}
-      <button className="btn btn-primary" style={{ marginTop: 18, width: '100%' }} disabled={!selected || busy} onClick={start} data-testid="start-consultation">
+      <button
+        className="btn btn-primary"
+        style={{ marginTop: 18, width: '100%' }}
+        disabled={!selected || busy}
+        onClick={start}
+        data-testid="start-consultation"
+      >
         {copy.auth.startConsultation}
       </button>
     </section>

@@ -23,11 +23,17 @@ export async function login(username: string, password: string, addressKey: stri
     .where(sql`lower(${users.username}) = ${username.toLowerCase()}`)
     .limit(1);
   const u = rows[0];
-  const ok = u ? u.active && (await verifyPassword(u.passwordHash, password)) : (await dummyVerify(password), false);
+  const ok = u
+    ? u.active && (await verifyPassword(u.passwordHash, password))
+    : (await dummyVerify(password), false);
   if (!u || !ok) {
     hit(LIMITS.loginPerUser, userKey);
     hit(LIMITS.loginPerAddress, addressKey);
-    await audit(db(), { actorId: u?.id ?? null, action: 'auth.login_failed', detail: { user: userKey.slice(0, 12) } });
+    await audit(db(), {
+      actorId: u?.id ?? null,
+      action: 'auth.login_failed',
+      detail: { user: userKey.slice(0, 12) },
+    });
     throw new ApiError(401, 'INVALID_CREDENTIALS');
   }
   clear(LIMITS.loginPerUser, userKey);

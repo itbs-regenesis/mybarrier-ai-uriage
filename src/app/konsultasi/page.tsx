@@ -21,7 +21,12 @@ export default async function ConsultationPage() {
     .where(and(eq(consentVersions.version, consent.version), eq(consentVersions.language, 'id')))
     .limit(1);
   if (!version) throw new Error(`Consent version ${consent.version} is not seeded: run npm run db:seed`);
-  const products = (await listProducts(true)).map((p) => ({ key: p.key, name: p.name, description: p.description, image: p.image }));
+  const products = (await listProducts(true)).map((p) => ({
+    key: p.key,
+    name: p.name,
+    description: p.description,
+    image: p.image,
+  }));
   const ai = await aiAvailability();
   const cfg = publicConfig();
   return (

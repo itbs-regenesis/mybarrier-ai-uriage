@@ -22,7 +22,13 @@ export function LoginForm() {
       router.refresh();
     } catch (err) {
       const code = err instanceof ApiClientError ? err.code : 'INTERNAL';
-      setError(code === 'RATE_LIMITED' ? copy.auth.locked : code === 'INVALID_CREDENTIALS' || code === 'VALIDATION' ? copy.auth.invalid : (copy.errors[code] ?? copy.errors.INTERNAL!));
+      setError(
+        code === 'RATE_LIMITED'
+          ? copy.auth.locked
+          : code === 'INVALID_CREDENTIALS' || code === 'VALIDATION'
+            ? copy.auth.invalid
+            : (copy.errors[code] ?? copy.errors.INTERNAL!),
+      );
       setPassword('');
     } finally {
       setBusy(false);
@@ -39,11 +45,27 @@ export function LoginForm() {
       <div className="stack" style={{ marginTop: 16 }}>
         <div className="field">
           <label htmlFor="username">{copy.auth.username}</label>
-          <input id="username" name="username" autoComplete="username" autoCapitalize="none" required value={username} onChange={(e) => setUsername(e.target.value)} />
+          <input
+            id="username"
+            name="username"
+            autoComplete="username"
+            autoCapitalize="none"
+            required
+            value={username}
+            onChange={(e) => setUsername(e.target.value)}
+          />
         </div>
         <div className="field">
           <label htmlFor="password">{copy.auth.password}</label>
-          <input id="password" name="password" type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
+          <input
+            id="password"
+            name="password"
+            type="password"
+            autoComplete="current-password"
+            required
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+          />
         </div>
       </div>
       {error && (
@@ -51,7 +73,13 @@ export function LoginForm() {
           {error}
         </p>
       )}
-      <button className="btn btn-primary" type="submit" disabled={busy} style={{ marginTop: 18, width: '100%' }} data-testid="login-submit">
+      <button
+        className="btn btn-primary"
+        type="submit"
+        disabled={busy}
+        style={{ marginTop: 18, width: '100%' }}
+        data-testid="login-submit"
+      >
         {copy.auth.submit}
       </button>
     </form>

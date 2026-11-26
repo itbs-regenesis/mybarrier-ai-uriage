@@ -100,7 +100,9 @@ export function flush(): Promise<void> {
           await tx('readwrite', (s) => s.put({ ...item, attempts: item.attempts + 1 }));
           break; // server busy or the DA must sign in again: keep the item
         } else {
-          await tx('readwrite', (s) => s.put({ ...item, attempts: item.attempts + 1, failed: `HTTP ${res.status}` }));
+          await tx('readwrite', (s) =>
+            s.put({ ...item, attempts: item.attempts + 1, failed: `HTTP ${res.status}` }),
+          );
         }
         notify();
       }

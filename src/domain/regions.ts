@@ -23,7 +23,16 @@ export const REGION_POLYGONS: Record<RegionKey, readonly number[]> = {
  * their frontal area at 25 to 45 degrees of yaw (see tests/unit/regions.test.ts).
  */
 export const REGIONS_BY_ANGLE: Record<Angle, readonly RegionKey[]> = {
-  front: ['forehead', 'left_cheek', 'right_cheek', 'nose', 'chin', 'perioral', 'under_eye_left', 'under_eye_right'],
+  front: [
+    'forehead',
+    'left_cheek',
+    'right_cheek',
+    'nose',
+    'chin',
+    'perioral',
+    'under_eye_left',
+    'under_eye_right',
+  ],
   left: ['left_cheek', 'under_eye_left'],
   right: ['right_cheek', 'under_eye_right'],
 };
@@ -31,7 +40,12 @@ export const REGIONS_BY_ANGLE: Record<Angle, readonly RegionKey[]> = {
 export type Pt = { x: number; y: number };
 
 /** Pixel polygon of a region from normalised landmarks (x by width, y by height). */
-export function regionPolygon(landmarks: readonly Pt[], region: RegionKey, width: number, height: number): Pt[] | null {
+export function regionPolygon(
+  landmarks: readonly Pt[],
+  region: RegionKey,
+  width: number,
+  height: number,
+): Pt[] | null {
   const out: Pt[] = [];
   for (const i of REGION_POLYGONS[region]) {
     const p = landmarks[i];

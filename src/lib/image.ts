@@ -18,7 +18,11 @@ export type Capture = {
 const METRIC_WIDTH = 480;
 
 /** Pixels of a source scaled to METRIC_WIDTH, for the quality metrics. */
-export function metricPixels(src: CanvasImageSource, w: number, h: number): { rgba: Uint8ClampedArray; width: number; height: number } {
+export function metricPixels(
+  src: CanvasImageSource,
+  w: number,
+  h: number,
+): { rgba: Uint8ClampedArray; width: number; height: number } {
   const mw = Math.min(METRIC_WIDTH, w);
   const mh = Math.round((h / w) * mw);
   const c = document.createElement('canvas');
@@ -35,7 +39,13 @@ export function metricPixels(src: CanvasImageSource, w: number, h: number): { rg
  * Draws the source to a canvas (unmirrored), downscales to at most 1024 px on the long edge, re-encodes
  * as JPEG quality 0.85 (this drops EXIF and location metadata), and runs the quality gate on the result.
  */
-export async function captureFrom(src: CanvasImageSource, w: number, h: number, angle: Angle, detector: Detector): Promise<Capture> {
+export async function captureFrom(
+  src: CanvasImageSource,
+  w: number,
+  h: number,
+  angle: Angle,
+  detector: Detector,
+): Promise<Capture> {
   const size = downscaleSize(w, h, 1024);
   const canvas = document.createElement('canvas');
   canvas.width = size.w;
@@ -44,9 +54,19 @@ export async function captureFrom(src: CanvasImageSource, w: number, h: number, 
   const faces = detector.detect(canvas, performance.now());
   const px = metricPixels(canvas, size.w, size.h);
   const report = evaluateQuality({ angle, faces, ...px });
-  const blob = await new Promise<Blob>((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('encode'))), 'image/jpeg', 0.85));
+  const blob = await new Promise<Blob>((resolve, reject) =>
+    canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('encode'))), 'image/jpeg', 0.85),
+  );
   canvas.width = canvas.height = 0;
-  return { angle, blob, url: URL.createObjectURL(blob), width: size.w, height: size.h, landmarks: faces[0] ?? [], report };
+  return {
+    angle,
+    blob,
+    url: URL.createObjectURL(blob),
+    width: size.w,
+    height: size.h,
+    landmarks: faces[0] ?? [],
+    report,
+  };
 }
 
 export const UPLOAD_TYPES = ['image/jpeg', 'image/png', 'image/webp'];

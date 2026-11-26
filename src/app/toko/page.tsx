@@ -11,7 +11,11 @@ export default async function StorePage() {
   if (!user) redirect('/masuk');
   const stores = await storesForUser(user);
   return (
-    <AppShell user={{ displayName: user.displayName, role: user.role }} storeName={user.storeName} showDraftBanner={!env().CONSENT_APPROVED}>
+    <AppShell
+      user={{ displayName: user.displayName, role: user.role }}
+      storeName={user.storeName}
+      showDraftBanner={!env().CONSENT_APPROVED}
+    >
       <div className="shell narrow">
         <StorePicker stores={stores} currentStoreId={user.storeId} displayName={user.displayName} />
       </div>

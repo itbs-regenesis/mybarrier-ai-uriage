@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { centroid, isSimplePolygon, polygonArea, REGION_POLYGONS, REGIONS_BY_ANGLE, regionPolygon } from '@/domain/regions';
+import {
+  centroid,
+  isSimplePolygon,
+  polygonArea,
+  REGION_POLYGONS,
+  REGIONS_BY_ANGLE,
+  regionPolygon,
+} from '@/domain/regions';
 import { REGIONS, type RegionKey } from '@/domain/observation';
 import { headPose, yawIssue, evaluateQuality } from '@/domain/quality';
 import { buildAreaRows, buildKeyFindings } from '@/domain/findings';
@@ -17,7 +24,9 @@ describe('region polygons', () => {
   const c = (r: RegionKey) => centroid(poly(front, r));
 
   it('match the derivation from the canonical model', () => {
-    expect(derive(loadCanonical())).toEqual(Object.fromEntries(Object.entries(REGION_POLYGONS).map(([k, v]) => [k, [...v]])));
+    expect(derive(loadCanonical())).toEqual(
+      Object.fromEntries(Object.entries(REGION_POLYGONS).map(([k, v]) => [k, [...v]])),
+    );
   });
 
   it('cover all eight regions with valid, simple polygons in the frontal view', () => {
@@ -111,7 +120,9 @@ describe('quality gate', () => {
   it('reports each problem', () => {
     const lm = syntheticLandmarks(0, 240, 320);
     expect(evaluateQuality({ angle: 'front', faces: [], ...textured }).issues).toEqual(['no_face']);
-    expect(evaluateQuality({ angle: 'front', faces: [lm, lm], ...textured }).issues).toEqual(['multiple_faces']);
+    expect(evaluateQuality({ angle: 'front', faces: [lm, lm], ...textured }).issues).toEqual([
+      'multiple_faces',
+    ]);
     const dark = frame((x, y) => [30 + ((x + y) % 9), 22, 20]);
     expect(evaluateQuality({ angle: 'front', faces: [lm], ...dark }).issues).toContain('too_dark');
     const flat = frame(() => [190, 150, 125]);
@@ -119,7 +130,9 @@ describe('quality gate', () => {
     const blue = frame((x, y) => [120 + ((x * 3 + y) % 13), 140, 190]);
     expect(evaluateQuality({ angle: 'front', faces: [lm], ...blue }).issues).toContain('color_cast');
     expect(evaluateQuality({ angle: 'left', faces: [lm], ...textured }).issues).toContain('turn_more');
-    expect(evaluateQuality({ angle: 'front', faces: [syntheticLandmarks(0, 240, 320, 0.15)], ...textured }).issues).toContain('too_far');
+    expect(
+      evaluateQuality({ angle: 'front', faces: [syntheticLandmarks(0, 240, 320, 0.15)], ...textured }).issues,
+    ).toContain('too_far');
   });
 });
 
@@ -136,8 +149,16 @@ describe('key findings and callouts', () => {
         { region: 'perioral', type: 'redness', severity: 2, confidence: 0.3 },
       ]),
     },
-    { angle: 'left' as const, usable: true, observation: makeObservation([{ region: 'left_cheek', type: 'redness', severity: 2 }]) },
-    { angle: 'right' as const, usable: false, observation: makeObservation([{ region: 'right_cheek', type: 'redness', severity: 3 }]) },
+    {
+      angle: 'left' as const,
+      usable: true,
+      observation: makeObservation([{ region: 'left_cheek', type: 'redness', severity: 2 }]),
+    },
+    {
+      angle: 'right' as const,
+      usable: false,
+      observation: makeObservation([{ region: 'right_cheek', type: 'redness', severity: 3 }]),
+    },
   ];
 
   it('numbers findings by severity, skips unusable photos and low confidence, and dedupes per region and type', () => {
@@ -147,22 +168,48 @@ describe('key findings and callouts', () => {
       [2, 'chin', 'flaking', 'front'],
       [3, 'nose', 'shine_oiliness', 'front'],
     ]);
+    // The left cheek redness is also seen in the left view, so that photo shows callout 1 too.
+    expect(f[0]!.angles).toEqual(['front', 'left']);
+    expect(f[1]!.angles).toEqual(['front']);
   });
 
   it('area rows: one per region, unclear for low confidence, null when not seen', () => {
     const rows = buildAreaRows(analyses);
     expect(rows).toHaveLength(8);
-    expect(rows.find((r) => r.region === 'left_cheek')).toEqual({ region: 'left_cheek', type: 'redness', severity: 3 });
-    expect(rows.find((r) => r.region === 'forehead')).toEqual({ region: 'forehead', type: 'none', severity: 0 });
-    expect(rows.find((r) => r.region === 'perioral')).toEqual({ region: 'perioral', type: 'unclear', severity: 'unclear' });
-    expect(rows.find((r) => r.region === 'under_eye_right')).toEqual({ region: 'under_eye_right', type: null, severity: null });
+    expect(rows.find((r) => r.region === 'left_cheek')).toEqual({
+      region: 'left_cheek',
+      type: 'redness',
+      severity: 3,
+    });
+    expect(rows.find((r) => r.region === 'forehead')).toEqual({
+      region: 'forehead',
+      type: 'none',
+      severity: 0,
+    });
+    expect(rows.find((r) => r.region === 'perioral')).toEqual({
+      region: 'perioral',
+      type: 'unclear',
+      severity: 'unclear',
+    });
+    expect(rows.find((r) => r.region === 'under_eye_right')).toEqual({
+      region: 'under_eye_right',
+      type: null,
+      severity: null,
+    });
   });
 
   it('places callouts on the correct side without overlapping', () => {
     const lm = syntheticLandmarks(0, W, H);
-    const callouts = layoutCallouts({ width: W, height: H, angle: 'front', landmarks: lm, findings: buildKeyFindings(analyses) });
+    const callouts = layoutCallouts({
+      width: W,
+      height: H,
+      angle: 'front',
+      landmarks: lm,
+      findings: buildKeyFindings(analyses),
+    });
     expect(callouts.find((c) => c.n === 1)!.side).toBe('right'); // the person's left cheek is on the image right
     const right = callouts.filter((c) => c.side === 'right').sort((a, b) => a.badge.y - b.badge.y);
-    for (let i = 1; i < right.length; i++) expect(right[i]!.badge.y - right[i - 1]!.badge.y).toBeGreaterThan(40);
+    for (let i = 1; i < right.length; i++)
+      expect(right[i]!.badge.y - right[i - 1]!.badge.y).toBeGreaterThan(40);
   });
 });

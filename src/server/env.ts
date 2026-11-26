@@ -36,7 +36,19 @@ const EnvSchema = z.object({
   AI_PRICE_INPUT_PER_MTOK_USD: num(0.3),
   AI_PRICE_OUTPUT_PER_MTOK_USD: num(2.5),
   AI_MAX_ATTEMPTS_PER_CONSULTATION: num(6),
-  MOCK_AI_SCENARIO: z.enum(['auto', 'clear', 'mild', 'severe', 'unusable', 'low_confidence', 'invalid_json', 'timeout', 'error']).default('auto'),
+  MOCK_AI_SCENARIO: z
+    .enum([
+      'auto',
+      'clear',
+      'mild',
+      'severe',
+      'unusable',
+      'low_confidence',
+      'invalid_json',
+      'timeout',
+      'error',
+    ])
+    .default('auto'),
 
   CONSENT_APPROVED: bool,
   PRIVACY_CONTACT: z.string().default('privasi@regenesis.example (placeholder)'),
@@ -64,11 +76,15 @@ export function env(): Env {
   if (e.AI_PROVIDER === 'gemini') {
     if (!e.GEMINI_API_KEY) throw new Error('AI_PROVIDER=gemini requires GEMINI_API_KEY');
     if (!e.GEMINI_PAID_TIER_CONFIRMED) {
-      throw new Error('AI_PROVIDER=gemini requires GEMINI_PAID_TIER_CONFIRMED=true (paid tier only, DECISIONS.md D023)');
+      throw new Error(
+        'AI_PROVIDER=gemini requires GEMINI_PAID_TIER_CONFIRMED=true (paid tier only, DECISIONS.md D023)',
+      );
     }
   }
   if (e.PHOTO_STORAGE_ENABLED) {
-    throw new Error('PHOTO_STORAGE_ENABLED is a disabled stub: storing photos needs a new consent and legal review');
+    throw new Error(
+      'PHOTO_STORAGE_ENABLED is a disabled stub: storing photos needs a new consent and legal review',
+    );
   }
   cached = e;
   return e;

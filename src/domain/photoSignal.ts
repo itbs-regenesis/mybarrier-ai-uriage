@@ -14,7 +14,12 @@ export type PhotoFinding = 'flakes' | 'redness' | 'none' | 'unclear';
 
 export type PhotoSignalReason = 'no_photo' | 'front_missing' | 'front_unusable' | 'low_confidence' | 'ok';
 
-export type RegionSeverity = { region: RegionKey; type: ObservationType; severity: number; confidence: number };
+export type RegionSeverity = {
+  region: RegionKey;
+  type: ObservationType;
+  severity: number;
+  confidence: number;
+};
 
 export type PhotoSignal = {
   /** At least one photo analysis exists. */
@@ -60,7 +65,10 @@ const EMPTY: Omit<PhotoSignal, 'available' | 'reason' | 'finding'> = {
  * Aggregates per-angle observations into one signal. Conservative by construction:
  * no usable front photo means the photo is ignored entirely.
  */
-export function computePhotoSignal(analyses: readonly AngleAnalysis[], cfg: ScoringConfig = SCORING_CONFIG): PhotoSignal {
+export function computePhotoSignal(
+  analyses: readonly AngleAnalysis[],
+  cfg: ScoringConfig = SCORING_CONFIG,
+): PhotoSignal {
   if (analyses.length === 0) return { ...EMPTY, available: false, reason: 'no_photo', finding: null };
   const front = analyses.find((a) => a.angle === 'front');
   if (!front || !front.observation) {
@@ -69,10 +77,22 @@ export function computePhotoSignal(analyses: readonly AngleAnalysis[], cfg: Scor
   const fo = front.observation;
   const frontConfidence = Math.min(fo.photo_quality.confidence, fo.overall.confidence);
   if (!front.clientQualityPassed || !fo.photo_quality.usable) {
-    return { ...EMPTY, available: true, reason: 'front_unusable', confidence: frontConfidence, finding: 'unclear' };
+    return {
+      ...EMPTY,
+      available: true,
+      reason: 'front_unusable',
+      confidence: frontConfidence,
+      finding: 'unclear',
+    };
   }
   if (!angleUsable(front, cfg)) {
-    return { ...EMPTY, available: true, reason: 'low_confidence', confidence: frontConfidence, finding: 'unclear' };
+    return {
+      ...EMPTY,
+      available: true,
+      reason: 'low_confidence',
+      confidence: frontConfidence,
+      finding: 'unclear',
+    };
   }
 
   const usable = analyses.filter((a) => angleUsable(a, cfg));
@@ -82,22 +102,35 @@ export function computePhotoSignal(analyses: readonly AngleAnalysis[], cfg: Scor
     for (const r of a.observation!.regions) {
       if (!r.visible) continue;
       for (const ob of r.observations) {
-        if (!barrierTypes.includes(ob.type) || ob.severity < 1 || ob.confidence < cfg.photo.minConfidence) continue;
+        if (!barrierTypes.includes(ob.type) || ob.severity < 1 || ob.confidence < cfg.photo.minConfidence)
+          continue;
         const key = `${r.region}:${ob.type}`;
         const prev = best.get(key);
-        if (!prev || ob.severity > prev.severity || (ob.severity === prev.severity && ob.confidence > prev.confidence)) {
-          best.set(key, { region: r.region, type: ob.type, severity: ob.severity, confidence: ob.confidence });
+        if (
+          !prev ||
+          ob.severity > prev.severity ||
+          (ob.severity === prev.severity && ob.confidence > prev.confidence)
+        ) {
+          best.set(key, {
+            region: r.region,
+            type: ob.type,
+            severity: ob.severity,
+            confidence: ob.confidence,
+          });
         }
       }
     }
   }
-  const barrierFindings = [...best.values()].sort((x, y) => y.severity - x.severity || x.region.localeCompare(y.region));
+  const barrierFindings = [...best.values()].sort(
+    (x, y) => y.severity - x.severity || x.region.localeCompare(y.region),
+  );
   const maxBarrierSeverity = barrierFindings.reduce((m, f) => Math.max(m, f.severity), 0);
   const regionsAtRaiseSeverity = new Set(
     barrierFindings.filter((f) => f.severity >= cfg.photo.raiseMinSeverity).map((f) => f.region),
   ).size;
   const raise =
-    regionsAtRaiseSeverity >= cfg.photo.raiseMinRegions || maxBarrierSeverity >= cfg.photo.raiseSingleSeverity;
+    regionsAtRaiseSeverity >= cfg.photo.raiseMinRegions ||
+    maxBarrierSeverity >= cfg.photo.raiseSingleSeverity;
 
   return {
     available: true,
@@ -117,7 +150,10 @@ export function computePhotoSignal(analyses: readonly AngleAnalysis[], cfg: Scor
 }
 
 /** Maps observations to the prototype's single finding (DECISIONS.md D029). */
-export function deriveFinding(findings: readonly RegionSeverity[], cfg: ScoringConfig = SCORING_CONFIG): PhotoFinding {
+export function deriveFinding(
+  findings: readonly RegionSeverity[],
+  cfg: ScoringConfig = SCORING_CONFIG,
+): PhotoFinding {
   const stat = (type: ObservationType) => {
     const fs = findings.filter((f) => f.type === type);
     return {

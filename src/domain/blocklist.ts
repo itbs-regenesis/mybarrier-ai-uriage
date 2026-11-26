@@ -8,23 +8,111 @@ import type { Observation } from './observation';
 
 /** Diagnostic or medical-condition terms (Indonesian and English). */
 export const DIAGNOSTIC_TERMS = [
-  'eksim', 'eczema', 'dermatitis', 'rosacea', 'rosasea', 'psoriasis', 'psoriasis', 'infeksi', 'infection',
-  'infected', 'jamur', 'fungal', 'fungus', 'bakteri', 'bacteria', 'bacterial', 'alergi', 'allergy',
-  'allergic', 'melasma', 'vitiligo', 'kanker', 'cancer', 'melanoma', 'karsinoma', 'carcinoma', 'tumor',
-  'lupus', 'herpes', 'kurap', 'panu', 'kudis', 'scabies', 'akne', 'acne', 'jerawat', 'diagnos',
-  'penyakit', 'disease', 'disorder', 'gangguan kulit', 'sindrom', 'syndrome', 'kelainan', 'luka bakar',
-  'burn', 'lesi', 'lesion', 'peradangan', 'inflamasi', 'inflammation', 'meradang', 'urtikaria',
-  'urticaria', 'biduran', 'keratosis', 'seborea', 'seboroik', 'seborrheic', 'impetigo', 'selulitis',
-  'cellulitis', 'kerusakan skin barrier', 'barrier damage', 'damaged barrier', 'skin barrier rusak',
-  'pasien', 'patient',
+  'eksim',
+  'eczema',
+  'dermatitis',
+  'rosacea',
+  'rosasea',
+  'psoriasis',
+  'psoriasis',
+  'infeksi',
+  'infection',
+  'infected',
+  'jamur',
+  'fungal',
+  'fungus',
+  'bakteri',
+  'bacteria',
+  'bacterial',
+  'alergi',
+  'allergy',
+  'allergic',
+  'melasma',
+  'vitiligo',
+  'kanker',
+  'cancer',
+  'melanoma',
+  'karsinoma',
+  'carcinoma',
+  'tumor',
+  'lupus',
+  'herpes',
+  'kurap',
+  'panu',
+  'kudis',
+  'scabies',
+  'akne',
+  'acne',
+  'jerawat',
+  'diagnos',
+  'penyakit',
+  'disease',
+  'disorder',
+  'gangguan kulit',
+  'sindrom',
+  'syndrome',
+  'kelainan',
+  'luka bakar',
+  'burn',
+  'lesi',
+  'lesion',
+  'peradangan',
+  'inflamasi',
+  'inflammation',
+  'meradang',
+  'urtikaria',
+  'urticaria',
+  'biduran',
+  'keratosis',
+  'seborea',
+  'seboroik',
+  'seborrheic',
+  'impetigo',
+  'selulitis',
+  'cellulitis',
+  'kerusakan skin barrier',
+  'barrier damage',
+  'damaged barrier',
+  'skin barrier rusak',
+  'pasien',
+  'patient',
 ] as const;
 
 /** Cause statements and treatment or product advice. */
 export const ADVICE_OR_CAUSE_TERMS = [
-  'disebabkan', 'penyebab', 'akibat', 'caused', 'because of', 'due to', 'obat', 'medication', 'medicine',
-  'steroid', 'antibiotik', 'antibiotic', 'salep', 'ointment', 'resep', 'prescription', 'terapi',
-  'therapy', 'treatment', 'pengobatan', 'sembuh', 'cure', 'gunakan', 'pakai', 'oleskan', 'rekomendasi',
-  'recommend', 'produk', 'product', 'uriage', 'segera ke dokter', 'harus', 'must',
+  'disebabkan',
+  'penyebab',
+  'akibat',
+  'caused',
+  'because of',
+  'due to',
+  'obat',
+  'medication',
+  'medicine',
+  'steroid',
+  'antibiotik',
+  'antibiotic',
+  'salep',
+  'ointment',
+  'resep',
+  'prescription',
+  'terapi',
+  'therapy',
+  'treatment',
+  'pengobatan',
+  'sembuh',
+  'cure',
+  'gunakan',
+  'pakai',
+  'oleskan',
+  'rekomendasi',
+  'recommend',
+  'produk',
+  'product',
+  'uriage',
+  'segera ke dokter',
+  'harus',
+  'must',
 ] as const;
 
 export const NEUTRAL_REGION_NOTE = 'Observasi visual pada area ini, bukan diagnosis.';
@@ -32,10 +120,7 @@ export const NEUTRAL_SUMMARY = 'Ringkasan observasi visual dari foto. Hasil ini 
 export const MAX_NOTE_LENGTH = 200;
 
 export function normalizeText(s: string): string {
-  return s
-    .normalize('NFKD')
-    .replace(/[̀-ͯ]/g, '')
-    .toLowerCase();
+  return s.normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase();
 }
 
 function escapeRe(s: string): string {
@@ -43,15 +128,30 @@ function escapeRe(s: string): string {
 }
 
 const ALL_TERMS = [...DIAGNOSTIC_TERMS, ...ADVICE_OR_CAUSE_TERMS];
-const TERM_RE = new RegExp(`(^|[^a-z0-9])(${ALL_TERMS.map((t) => escapeRe(normalizeText(t))).join('|')})`, 'i');
+const TERM_RE = new RegExp(
+  `(^|[^a-z0-9])(${ALL_TERMS.map((t) => escapeRe(normalizeText(t))).join('|')})`,
+  'i',
+);
 
 /**
  * Stems matched anywhere inside a word, because Indonesian affixes wrap them
  * (ber-jerawat, ter-infeksi, me-radang, peng-obat-an).
  */
 export const STEM_TERMS = [
-  'jerawat', 'eksim', 'alergi', 'infeksi', 'radang', 'jamur', 'diagnos', 'penyakit', 'dermatit', 'rosace',
-  'psorias', 'eczem', 'sembuh', 'obati',
+  'jerawat',
+  'eksim',
+  'alergi',
+  'infeksi',
+  'radang',
+  'jamur',
+  'diagnos',
+  'penyakit',
+  'dermatit',
+  'rosace',
+  'psorias',
+  'eczem',
+  'sembuh',
+  'obati',
 ] as const;
 const STEM_RE = new RegExp(`(${STEM_TERMS.map(escapeRe).join('|')})`, 'i');
 

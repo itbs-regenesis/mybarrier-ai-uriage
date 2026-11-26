@@ -1,5 +1,6 @@
 import { SCORING_CONFIG } from './config';
-import { REGIONS, type Angle, type Observation, type ObservationType, type RegionKey } from './observation';
+import { REGIONS, type Angle, type ObservationType, type RegionKey } from './taxonomy';
+import type { Observation } from './observation';
 import { REGIONS_BY_ANGLE } from './regions';
 
 /**
@@ -12,7 +13,10 @@ export type DisplayAnalysis = { angle: Angle; usable: boolean; observation: Obse
 
 export type Finding = {
   n: number;
+  /** The angle whose observation is quoted (front preferred). */
   angle: Angle;
+  /** Every usable angle in which this region shows this observation; each draws the same numbered callout. */
+  angles: Angle[];
   region: RegionKey;
   type: ObservationType;
   severity: number;
@@ -23,24 +27,43 @@ export type Finding = {
 export const MAX_KEY_FINDINGS = 5;
 const ANGLE_PREFERENCE: Angle[] = ['front', 'left', 'right'];
 
-export function buildKeyFindings(analyses: readonly DisplayAnalysis[], minConfidence: number = SCORING_CONFIG.photo.minConfidence): Finding[] {
+export function buildKeyFindings(
+  analyses: readonly DisplayAnalysis[],
+  minConfidence: number = SCORING_CONFIG.photo.minConfidence,
+): Finding[] {
   const best = new Map<string, Omit<Finding, 'n'>>();
-  for (const a of [...analyses].sort((x, y) => ANGLE_PREFERENCE.indexOf(x.angle) - ANGLE_PREFERENCE.indexOf(y.angle))) {
+  for (const a of [...analyses].sort(
+    (x, y) => ANGLE_PREFERENCE.indexOf(x.angle) - ANGLE_PREFERENCE.indexOf(y.angle),
+  )) {
     if (!a.usable) continue;
     for (const r of a.observation.regions) {
       if (!r.visible || !REGIONS_BY_ANGLE[a.angle].includes(r.region)) continue;
       for (const ob of r.observations) {
-        if (ob.type === 'none' || ob.type === 'unclear' || ob.severity < 1 || ob.confidence < minConfidence) continue;
+        if (ob.type === 'none' || ob.type === 'unclear' || ob.severity < 1 || ob.confidence < minConfidence)
+          continue;
         const key = `${r.region}:${ob.type}`;
         const prev = best.get(key);
         if (!prev || ob.severity > prev.severity) {
-          best.set(key, { angle: a.angle, region: r.region, type: ob.type, severity: ob.severity, confidence: ob.confidence, note: r.note_id });
-        }
+          best.set(key, {
+            angle: a.angle,
+            angles: [...(prev?.angles ?? []), a.angle],
+            region: r.region,
+            type: ob.type,
+            severity: ob.severity,
+            confidence: ob.confidence,
+            note: r.note_id,
+          });
+        } else if (!prev.angles.includes(a.angle)) prev.angles.push(a.angle);
       }
     }
   }
   return [...best.values()]
-    .sort((x, y) => y.severity - x.severity || y.confidence - x.confidence || REGIONS.indexOf(x.region) - REGIONS.indexOf(y.region))
+    .sort(
+      (x, y) =>
+        y.severity - x.severity ||
+        y.confidence - x.confidence ||
+        REGIONS.indexOf(x.region) - REGIONS.indexOf(y.region),
+    )
     .slice(0, MAX_KEY_FINDINGS)
     .map((f, i) => ({ ...f, n: i + 1 }));
 }
@@ -53,7 +76,10 @@ export type AreaRow = {
 };
 
 /** One row per region with the strongest confident observation across usable angles. */
-export function buildAreaRows(analyses: readonly DisplayAnalysis[], minConfidence: number = SCORING_CONFIG.photo.minConfidence): AreaRow[] {
+export function buildAreaRows(
+  analyses: readonly DisplayAnalysis[],
+  minConfidence: number = SCORING_CONFIG.photo.minConfidence,
+): AreaRow[] {
   return REGIONS.map((region) => {
     let row: AreaRow = { region, type: null, severity: null };
     for (const a of analyses) {
@@ -66,7 +92,8 @@ export function buildAreaRows(analyses: readonly DisplayAnalysis[], minConfidenc
           continue;
         }
         const cur = typeof row.severity === 'number' ? row.severity : -1;
-        if (ob.severity > cur || (row.type === 'unclear' && ob.type === 'none')) row = { region, type: ob.type, severity: ob.severity };
+        if (ob.severity > cur || (row.type === 'unclear' && ob.type === 'none'))
+          row = { region, type: ob.type, severity: ob.severity };
       }
     }
     return row;

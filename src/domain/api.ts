@@ -81,6 +81,8 @@ export const AnalyzeResponseSchema = z.object({
   angle: z.enum(ANGLES),
   observation: ObservationSchema,
   usable: z.boolean(),
+  /** True with the mock provider: the result page labels the analysis as a simulation (D085). */
+  simulated: z.boolean(),
 });
 export type AnalyzeResponse = z.infer<typeof AnalyzeResponseSchema>;
 

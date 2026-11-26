@@ -58,7 +58,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       </div>
       {/* Rising thermal-water bubbles: decorative only. */}
       <div className="bg-bubbles" aria-hidden="true">
-        {Array.from({ length: 14 }, (_, i) => (
+        {Array.from({ length: 10 }, (_, i) => (
           <span key={i} style={{ ['--i' as string]: i }} />
         ))}
       </div>
@@ -66,6 +66,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         {copy.app.skipToContent}
       </a>
       <header className="topbar">
+        <span className="topbar-sweep" aria-hidden="true" />
         <img
           className="topbar-logo"
           src="/assets/logo-uriage.png"

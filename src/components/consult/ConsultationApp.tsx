@@ -53,7 +53,7 @@ export type ConsultationProps = {
   aiAvailable: boolean;
 };
 
-type Analyses = Partial<Record<Angle, { observation: Observation; usable: boolean }>>;
+type Analyses = Partial<Record<Angle, { observation: Observation; usable: boolean; simulated: boolean }>>;
 
 type State = {
   step: Step;
@@ -262,7 +262,7 @@ export function ConsultationApp(props: ConsultationProps) {
             form,
             signal: controller.signal,
           });
-          done[a] = { observation: r.observation, usable: r.usable };
+          done[a] = { observation: r.observation, usable: r.usable, simulated: r.simulated };
         } catch {
           failures++;
         }

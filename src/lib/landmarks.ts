@@ -22,12 +22,31 @@ declare global {
 
 let loading: Promise<Detector> | null = null;
 
+/**
+ * MediaPipe's WebAssembly runtime prints its own info and warning log lines (for example "INFO:
+ * Created TensorFlow Lite XNNPACK delegate for CPU.") through console.error, which the Next.js
+ * development overlay then shows as an error. Only those informational lines are dropped; real errors
+ * (glog level E or F, and everything else) still reach the console.
+ */
+const MEDIAPIPE_INFO = /^(INFO: |[IW]\d{4} )/;
+let consoleFiltered = false;
+function quietMediaPipeInfo(): void {
+  if (consoleFiltered) return;
+  consoleFiltered = true;
+  const original = console.error.bind(console);
+  console.error = (...args: unknown[]) => {
+    if (typeof args[0] === 'string' && MEDIAPIPE_INFO.test(args[0])) return;
+    original(...args);
+  };
+}
+
 export function loadDetector(): Promise<Detector> {
   if (process.env.NEXT_PUBLIC_E2E === '1' && typeof window !== 'undefined' && window.__SB_TEST_LANDMARKS__) {
     const fn = window.__SB_TEST_LANDMARKS__;
     return Promise.resolve({ detect: () => fn(window.__SB_TEST_ANGLE__ ?? 'front') });
   }
   loading ??= (async () => {
+    quietMediaPipeInfo();
     const { FaceLandmarker, FilesetResolver } = await import('@mediapipe/tasks-vision');
     const fileset = await FilesetResolver.forVisionTasks('/vendor/mediapipe/wasm');
     const create = (delegate: 'GPU' | 'CPU') =>

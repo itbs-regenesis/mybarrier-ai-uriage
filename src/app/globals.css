@@ -127,9 +127,9 @@ a,
 .bg-blobs span {
   position: absolute;
   border-radius: 50%;
-  filter: blur(60px);
   opacity: 0.55;
   animation: blob 22s ease-in-out infinite alternate;
+  will-change: transform;
 }
 .bg-blobs span:nth-child(1) {
   width: 520px;
@@ -168,8 +168,7 @@ a,
 
 .topbar {
   height: var(--header-h);
-  background: rgba(255, 255, 255, 0.86);
-  backdrop-filter: saturate(1.4) blur(12px);
+  background: rgba(255, 255, 255, 0.95);
   display: flex;
   align-items: center;
   gap: 16px;
@@ -587,7 +586,7 @@ h3 {
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
-  animation: gradientMove 6s linear infinite;
+  animation: gradientMove 3.2s ease-in-out 1;
 }
 @keyframes gradientMove {
   to {
@@ -622,9 +621,9 @@ h3 {
   width: 70%;
   height: 30%;
   transform: translateX(-50%);
-  background: radial-gradient(ellipse, rgba(61, 187, 238, 0.55), transparent 70%);
-  filter: blur(10px);
+  background: radial-gradient(ellipse, rgba(61, 187, 238, 0.5), transparent 72%);
   animation: pulseGlow 4s ease-in-out infinite;
+  will-change: transform, opacity;
 }
 @keyframes pulseGlow {
   50% {
@@ -970,6 +969,7 @@ h3 {
   width: 90%;
   height: 90%;
   animation: floatA 5s ease-in-out infinite;
+  will-change: transform;
 }
 .illus svg {
   width: 100%;
@@ -1178,6 +1178,7 @@ h3 {
   box-shadow: 0 0 18px var(--aqua);
   animation: scan 1.8s ease-in-out infinite alternate;
 }
+/* A 3 px line: animating `top` repaints only the line (cheap once nothing blurs over the video). */
 @keyframes scan {
   to {
     top: 88%;
@@ -1355,12 +1356,22 @@ h3 {
   background: #fff;
   box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.4);
 }
-.shutter:not([disabled]) .shutter-dot {
+.shutter-dot {
+  position: relative;
+}
+.shutter:not([disabled]) .shutter-dot::after {
+  content: '';
+  position: absolute;
+  inset: -3px;
+  border-radius: 50%;
+  border: 3px solid rgba(255, 255, 255, 0.45);
   animation: breathe 1.4s ease-in-out infinite;
+  will-change: transform, opacity;
 }
 @keyframes breathe {
   50% {
-    box-shadow: 0 0 0 7px rgba(255, 255, 255, 0.15);
+    transform: scale(1.45);
+    opacity: 0.25;
   }
 }
 .capture-stage {
@@ -1456,8 +1467,7 @@ h3 {
   left: 14px;
   right: 14px;
   bottom: 14px;
-  background: rgba(11, 34, 66, 0.82);
-  backdrop-filter: blur(6px);
+  background: rgba(11, 34, 66, 0.88);
   color: #fff;
   border-radius: 16px;
   padding: 12px 14px;
@@ -1589,8 +1599,7 @@ h3 {
   font-size: 13px;
   padding: 6px 12px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.18);
-  backdrop-filter: blur(4px);
+  background: rgba(255, 255, 255, 0.2);
   font-weight: 600;
 }
 .score-ring {
@@ -2274,7 +2283,11 @@ h3 {
   background: #fff;
   font-weight: 700;
   font-size: 16px;
-  transition: all 0.2s var(--ease);
+  transition:
+    border-color 0.2s,
+    background-color 0.2s,
+    color 0.2s,
+    box-shadow 0.2s;
 }
 .choice-pair button:hover {
   border-color: var(--blue2);
@@ -2337,7 +2350,11 @@ h3 {
   background: #fff;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
-  transition: all 0.2s var(--ease);
+  transition:
+    border-color 0.2s,
+    background-color 0.2s,
+    color 0.2s,
+    box-shadow 0.2s;
 }
 .quick-chips button:hover:not([disabled]) {
   border-color: var(--blue2);
@@ -2802,10 +2819,36 @@ h2,
   right: 0;
   bottom: -1px;
   height: 2px;
-  background: linear-gradient(90deg, transparent, var(--aqua), var(--blue2), var(--aqua), transparent);
-  background-size: 200% 100%;
-  animation: hairline 7s linear infinite;
-  opacity: 0.75;
+  background: linear-gradient(
+    90deg,
+    rgba(61, 187, 238, 0.15),
+    rgba(0, 84, 184, 0.45),
+    rgba(61, 187, 238, 0.15)
+  );
+  opacity: 0.85;
+}
+/* A light sweeps along the line: one composited layer, no repaint per frame. */
+.topbar-sweep {
+  position: absolute;
+  left: 0;
+  bottom: -1px;
+  width: 30%;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, var(--aqua), #ffffff, var(--aqua), transparent);
+  animation: sweep 6s linear infinite;
+  will-change: transform;
+  pointer-events: none;
+}
+@keyframes sweep {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(340%);
+  }
+}
+.topbar {
+  overflow: hidden;
 }
 @keyframes hairline {
   to {
@@ -2839,7 +2882,6 @@ h2,
   from {
     opacity: 0;
     letter-spacing: 0.6em;
-    filter: blur(4px);
   }
 }
 footer.site {
@@ -2856,16 +2898,12 @@ footer.site {
   content: '';
   position: absolute;
   inset: -35%;
-  background: conic-gradient(
-    from 0deg at 50% 50%,
-    rgba(61, 187, 238, 0.16),
-    rgba(0, 84, 184, 0.08),
-    rgba(214, 240, 255, 0.2),
-    rgba(120, 200, 240, 0.12),
-    rgba(61, 187, 238, 0.16)
-  );
-  filter: blur(50px);
-  animation: spin 70s linear infinite;
+  background:
+    radial-gradient(40% 35% at 30% 30%, rgba(61, 187, 238, 0.16), transparent 70%),
+    radial-gradient(45% 40% at 70% 65%, rgba(0, 84, 184, 0.1), transparent 70%),
+    radial-gradient(35% 30% at 65% 25%, rgba(190, 232, 252, 0.22), transparent 70%);
+  animation: spin 90s linear infinite;
+  will-change: transform;
 }
 .bg-blobs span {
   opacity: 0.8;
@@ -2906,6 +2944,7 @@ footer.site {
   opacity: 0;
   animation: bubble calc(16s + (var(--i) * 5 % 14) * 1s) linear infinite;
   animation-delay: calc(var(--i) * -2.3s);
+  will-change: transform, opacity;
 }
 @keyframes bubble {
   0% {
@@ -2938,14 +2977,12 @@ footer.site {
   to {
     opacity: 0;
     transform: translateY(-14px) scale(0.985);
-    filter: blur(6px);
   }
 }
 @keyframes vtIn {
   from {
     opacity: 0;
     transform: translateY(22px) scale(0.985);
-    filter: blur(8px);
   }
 }
 ::view-transition-group(topbar),
@@ -2960,12 +2997,10 @@ footer.site {
   from {
     opacity: 0;
     transform: translateY(20px) scale(0.985);
-    filter: blur(6px);
   }
   to {
     opacity: 1;
     transform: none;
-    filter: none;
   }
 }
 :where(.page-enter, .quiz-card) > * {
@@ -3234,28 +3269,19 @@ footer.site {
 /* ---------- Hero: shimmering gradient word ---------- */
 .hero-gradient {
   background-size: 220% 100%;
-  animation: gradientMove 6s ease-in-out infinite alternate;
+  animation: gradientMove 3.2s ease-in-out 0.4s 1 both;
 }
 
 /* ---------- Progress: animated fill ---------- */
 .progress span.current {
   background-image: linear-gradient(90deg, var(--blue2), var(--aqua), var(--blue2));
-  background-size: 200% 100%;
-  animation: hairline 2.4s linear infinite;
 }
 
 /* ---------- Result: reveal with depth ---------- */
 .reveal {
-  filter: blur(5px);
   transition:
     opacity 0.8s var(--ease),
-    transform 0.8s var(--ease),
-    filter 0.8s var(--ease);
-}
-.reveal.in,
-.pdf-capture .reveal,
-.is-offscreen .reveal {
-  filter: none;
+    transform 0.8s var(--ease);
 }
 /* The PDF capture shows the finished page: no running animations, spotlights, or ripples. */
 .pdf-capture *,
@@ -3299,6 +3325,70 @@ footer.site {
   .bg-bubbles span:nth-child(n + 9) {
     display: none;
   }
+}
+
+/* ---------- Annotation legend and evidence (D085) ---------- */
+.mark-legend {
+  list-style: none;
+  margin: 0 0 14px;
+  padding: 10px 14px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  font-size: 13px;
+  color: var(--muted);
+  background: var(--soft);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+}
+.mark-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.lg {
+  width: 20px;
+  height: 20px;
+  flex: none;
+  display: inline-block;
+}
+.lg-area {
+  border-radius: 6px;
+  border: 2px solid #e67e22;
+  background: rgba(230, 126, 34, 0.08);
+}
+.lg-spot {
+  border-radius: 50%;
+  border: 2.5px solid #d81b60;
+  box-shadow:
+    0 0 0 2px #fff,
+    0 0 0 3px rgba(216, 27, 96, 0.25);
+}
+.lg-patch {
+  border-radius: 50%;
+  border: 2px dashed #e53935;
+  background: radial-gradient(circle, rgba(229, 57, 53, 0.35), rgba(229, 57, 53, 0.08));
+  height: 16px;
+}
+.sim-notice {
+  background: #fff6e5;
+  border: 1px solid #f3d29a;
+  color: #6b4a0e;
+  margin: 0 0 12px;
+  font-weight: 500;
+}
+.finding-located {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 6px 0 0;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--blue2);
+}
+.finding-located svg {
+  width: 15px;
+  height: 15px;
 }
 
 /*

@@ -125,6 +125,79 @@ export function mockObservation(
   };
 }
 
+/** Small seeded PRNG (mulberry32): the same photo always gives the same simulation. */
+function rng(seed: number): () => number {
+  let t = seed >>> 0;
+  return () => {
+    t = (t + 0x6d2b79f5) >>> 0;
+    let r = Math.imul(t ^ (t >>> 15), 1 | t);
+    r ^= r + Math.imul(r ^ (r >>> 7), 61 | r);
+    return ((r ^ (r >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/** Plausible finding types per region for the simulation. */
+const CANDIDATES: Record<RegionKey, ObservationType[]> = {
+  forehead: ['shine_oiliness', 'blemish', 'dryness_texture', 'dullness'],
+  left_cheek: ['redness', 'blemish', 'dark_spot', 'dryness_texture'],
+  right_cheek: ['redness', 'blemish', 'dark_spot', 'dryness_texture'],
+  nose: ['shine_oiliness', 'blemish', 'redness'],
+  chin: ['blemish', 'redness', 'flaking'],
+  perioral: ['dryness_texture', 'redness', 'flaking'],
+  under_eye_left: ['dullness', 'dryness_texture', 'dark_spot'],
+  under_eye_right: ['dullness', 'dryness_texture', 'dark_spot'],
+};
+
+const LEVEL_WORD = ['', 'ringan', 'sedang', 'cukup jelas'];
+
+/**
+ * Varied simulation for the "auto" scenario (D085): two to five findings over the visible regions,
+ * seeded by the photo, so repeated demos differ. It never returns locations: the result page marks
+ * the analysis as a simulation and places illustrative markers itself.
+ */
+export function mockVariedObservation(angle: Angle, seed: number): Observation {
+  const rand = rng(seed);
+  const visible = VISIBLE[angle].filter((r) => CANDIDATES[r]);
+  const count = 2 + Math.floor(rand() * 4);
+  const chosen = new Map<RegionKey, { type: ObservationType; severity: number; confidence: number }>();
+  for (let i = 0; i < count * 3 && chosen.size < Math.min(count, visible.length); i++) {
+    const region = visible[Math.floor(rand() * visible.length)]!;
+    if (chosen.has(region)) continue;
+    const types = CANDIDATES[region];
+    const roll = rand();
+    chosen.set(region, {
+      type: types[Math.floor(rand() * types.length)]!,
+      severity: roll < 0.45 ? 1 : roll < 0.85 ? 2 : 3,
+      confidence: Math.round((0.66 + rand() * 0.26) * 100) / 100,
+    });
+  }
+  return {
+    photo_quality: { usable: true, issues: [], confidence: 0.86 },
+    regions: ALL_REGIONS.map((region) => {
+      if (!VISIBLE[angle].includes(region))
+        return { region, visible: false, observations: [], note_id: NOTES.unclear };
+      const c = chosen.get(region);
+      if (!c)
+        return {
+          region,
+          visible: true,
+          observations: [{ type: 'none' as const, severity: 0, confidence: 0.8 }],
+          note_id: NOTES.none,
+        };
+      return {
+        region,
+        visible: true,
+        observations: [{ type: c.type, severity: c.severity, confidence: c.confidence }],
+        note_id: `${NOTES[c.type].replace(/\.$/, '')}, tingkat ${LEVEL_WORD[c.severity]}.`,
+      };
+    }),
+    overall: {
+      summary_id: `Simulasi: tampak ${chosen.size} area yang perlu perhatian pada foto ini.`,
+      confidence: 0.86,
+    },
+  };
+}
+
 export class MockProvider implements SkinVisionProvider {
   readonly name = 'mock' as const;
   readonly model = 'mock-deterministic-v1';
@@ -146,12 +219,12 @@ export class MockProvider implements SkinVisionProvider {
     }
     if (scenario === 'error') throw new TransientProviderError('mock transient error');
     if (scenario === 'invalid_json') return { rawText: '{"photo_quality": {"usable": tru', usage };
-    let s: 'clear' | 'mild' | 'severe' | 'unusable' | 'low_confidence';
-    if (scenario === 'auto') {
-      const pick = (imageHash(input.image) + input.angle.length) % 3;
-      s = (['clear', 'mild', 'severe'] as const)[pick]!;
-    } else s = scenario;
-    return { rawText: JSON.stringify(mockObservation(input.angle, s)), usage };
+    if (scenario === 'auto')
+      return {
+        rawText: JSON.stringify(mockVariedObservation(input.angle, imageHash(input.image))),
+        usage,
+      };
+    return { rawText: JSON.stringify(mockObservation(input.angle, scenario)), usage };
   }
 }
 

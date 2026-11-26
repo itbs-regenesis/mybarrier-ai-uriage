@@ -8,9 +8,10 @@ import type { Angle, RegionKey } from './observation';
  * Left and right are the person's own sides.
  */
 export const REGION_POLYGONS: Record<RegionKey, readonly number[]> = {
-  forehead: [103, 104, 333, 332, 297, 338, 10, 109, 67],
-  right_cheek: [147, 207, 206, 36, 101, 50],
-  left_cheek: [266, 426, 427, 376, 280, 330],
+  // Wider forehead and cheeks since D085 (owner: annotations must cover the whole forehead and cheeks).
+  forehead: [54, 68, 298, 284, 332, 297, 338, 10, 109, 67, 103],
+  right_cheek: [177, 58, 214, 206, 36, 119, 117, 116],
+  left_cheek: [266, 426, 434, 288, 401, 345, 346, 348],
   nose: [102, 64, 98, 97, 326, 327, 294, 331, 355, 465, 6, 245, 126],
   perioral: [206, 186, 43, 106, 182, 406, 335, 273, 410, 426],
   chin: [170, 149, 176, 148, 152, 377, 400, 378, 395, 431, 424, 313, 83, 204, 211],

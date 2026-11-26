@@ -425,7 +425,15 @@ export const result = {
   scoreValue: '{score} dari 15',
   faceTitle: 'Analisis Wajah',
   faceIntro:
-    'AI mengamati tiga foto wajahmu area demi area. Angka pada foto terhubung dengan catatan di bawahnya.',
+    'AI mengamati tiga foto wajahmu area demi area dan menandai lokasi setiap temuan. Angka pada foto terhubung dengan catatan di bawahnya.',
+  legendArea: 'Area yang dinilai',
+  legendSpot: 'Titik temuan (jerawat, flek)',
+  legendPatch: 'Area temuan (kemerahan, kering, kilap)',
+  located: '{count} lokasi ditandai di foto',
+  locatedNone: 'Lokasi tidak cukup jelas untuk ditandai',
+  simulationTitle: 'Mode simulasi',
+  simulationBody:
+    'Analisis foto AI belum aktif, jadi temuan dan penandanya di bawah ini adalah contoh simulasi, bukan hasil pengamatan wajahmu.',
   overlayToggle: 'Tampilkan anotasi',
   noFindingsAngle: 'Tidak ada area yang menonjol dari sudut ini. Kulit tampak cukup tenang.',
   aiNoteLabel: 'Catatan AI',

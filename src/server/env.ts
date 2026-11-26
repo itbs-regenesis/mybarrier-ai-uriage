@@ -25,7 +25,7 @@ const EnvSchema = z.object({
   AI_PROVIDER: z.enum(['mock', 'gemini']).default('mock'),
   GEMINI_API_KEY: z.string().optional(),
   GEMINI_MODEL: z.string().default('gemini-3.5-flash-lite'),
-  GEMINI_MEDIA_RESOLUTION: z.enum(['LOW', 'MEDIUM', 'HIGH']).default('LOW'),
+  GEMINI_MEDIA_RESOLUTION: z.enum(['LOW', 'MEDIUM', 'HIGH']).default('MEDIUM'),
   GEMINI_THINKING_LEVEL: z.enum(['', 'MINIMAL', 'LOW', 'MEDIUM', 'HIGH']).default('LOW'),
   GEMINI_TEMPERATURE: z
     .string()

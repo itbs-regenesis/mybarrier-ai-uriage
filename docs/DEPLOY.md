@@ -136,7 +136,7 @@ Cron example (03:00 on the first day of each month):
 ## 8. Enabling real photo analysis (Gemini), only when you decide
 
 1. Create or choose a Google Cloud project **with billing enabled** (paid tier; the free tier allows Google to use the data, which is not acceptable here). Create an API key restricted to the Generative Language API.
-2. In `.env`: `GEMINI_API_KEY=<key>`, `GEMINI_PAID_TIER_CONFIRMED=true`, `AI_PROVIDER=gemini`. Check `GEMINI_MODEL` (default `gemini-3.5-flash-lite`) and the prices `AI_PRICE_INPUT_PER_MTOK_USD` and `AI_PRICE_OUTPUT_PER_MTOK_USD` against the official pricing page. Set `AI_DAILY_CALL_CAP` and `AI_MONTHLY_BUDGET_USD`.
+2. In `.env`: `GEMINI_API_KEY=<key>`, `GEMINI_PAID_TIER_CONFIRMED=true`, `AI_PROVIDER=gemini`. Keep `GEMINI_MEDIA_RESOLUTION=MEDIUM` (the finding locations need it, D085). Check `GEMINI_MODEL` (default `gemini-3.5-flash-lite`) and the prices `AI_PRICE_INPUT_PER_MTOK_USD` and `AI_PRICE_OUTPUT_PER_MTOK_USD` against the official pricing page. Set `AI_DAILY_CALL_CAP` and `AI_MONTHLY_BUDGET_USD`.
 3. Apply: `docker compose --env-file .env up -d app` (a restart does not re-read `.env`).
 4. Check the key and the model with one real call (paid) on a photo of a consenting colleague (JPEG, at most 1024 px), copied into `./eval/smoke.jpg`:
 
@@ -206,6 +206,7 @@ Migrations only move forward. If the failed update included a new migration that
 | Everyone shares one rate limit | `TRUSTED_PROXY` must match the front door (caddy or cloudflare) |
 | Result says photo analysis is unavailable | Admin > Penggunaan AI: kill switch off, daily cap, or monthly budget reached |
 | "Koneksi internet terputus" or "Sebentar, ada kendala" | The tablet lost internet, or the app is not reachable (`/api/health`); fix and tap "Coba Lagi" |
+| Analyses always look the same, with "Mode simulasi" on the result | `AI_PROVIDER` is still `mock`; enable Gemini (section 8) |
 | Animations look static | The device has reduced motion on (Windows: Settings > Accessibility > Visual effects > Animation effects; Android: Remove animations). The app then runs a gentle mode (D082) |
 | Email not arriving | `EMAIL_PROVIDER` still `mock`, sender domain not verified, or the mail is in spam; run `scripts/email-test.ts` and check `docker compose logs app` for `email.failed` |
 | Admin page says it is not enabled | `ADMIN_PASSWORD` is empty in `.env` |

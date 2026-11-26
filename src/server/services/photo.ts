@@ -152,5 +152,5 @@ export async function analyzePhoto(req: AnalyzeRequest) {
     clientQualityPassed: req.clientQualityPassed,
     sanitizeReport: out.report,
   });
-  return { analysisId, angle: req.angle, observation: out.observation, usable };
+  return { analysisId, angle: req.angle, observation: out.observation, usable, simulated: p.name === 'mock' };
 }

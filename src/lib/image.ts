@@ -69,13 +69,22 @@ export function pixelsOf(c: HTMLCanvasElement): { rgba: Uint8ClampedArray; width
 }
 
 /** Live check: a small unmirrored crop, the same framing as the preview. */
+let liveCanvas: HTMLCanvasElement | null = null;
+
+/**
+ * Live check: a small unmirrored crop, the same framing as the preview. One canvas is reused for every
+ * tick (no allocation and garbage per frame).
+ */
 export function liveFrame(video: HTMLVideoElement, detector: Detector, angle: Angle) {
   const crop = coverCrop(video.videoWidth, video.videoHeight);
-  const c = drawCrop(video, crop, 360, 480);
+  liveCanvas ??= document.createElement('canvas');
+  const c = liveCanvas;
+  if (c.width !== 360) c.width = 360;
+  if (c.height !== 480) c.height = 480;
+  const ctx = c.getContext('2d', { willReadFrequently: true })!;
+  ctx.drawImage(video, crop.x, crop.y, crop.w, crop.h, 0, 0, 360, 480);
   const faces = detector.detect(c, performance.now());
-  const report = evaluateQuality({ angle, faces, ...pixelsOf(c) });
-  c.width = c.height = 0;
-  return report;
+  return evaluateQuality({ angle, faces, ...pixelsOf(c) });
 }
 
 /**

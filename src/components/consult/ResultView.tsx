@@ -12,6 +12,7 @@ import { PRODUCT_STEP, type RoutineStep } from '@/domain/routine';
 import { buildSummary } from '@/domain/summary';
 import type { Capture } from '@/lib/image';
 import { useCountUp, useReveal, useTilt } from '@/lib/effects';
+import { simulatedMarkerCount } from '@/lib/overlay';
 import { Illustration } from '../Illustration';
 import { PhotoOverlay } from '../PhotoOverlay';
 
@@ -21,7 +22,7 @@ type Props = {
   result: ResultPayload;
   answers: readonly number[];
   captures: Partial<Record<Angle, Capture>>;
-  analyses: Partial<Record<Angle, { observation: Observation; usable: boolean }>>;
+  analyses: Partial<Record<Angle, { observation: Observation; usable: boolean; simulated?: boolean }>>;
   products: Record<string, ProductInfo>;
   photoNotice: 'fallback' | 'partial' | null;
   docRef: RefObject<HTMLDivElement | null>;
@@ -45,6 +46,7 @@ const Icon = ({ d }: { d: string }) => (
 );
 const ICONS = {
   face: 'M12 3a7 8 0 1 0 0 16 7 8 0 0 0 0-16zM9 10h.01M15 10h.01M9.5 14.5q2.5 2 5 0',
+  pin: 'M12 21s-6-5.5-6-10a6 6 0 0 1 12 0c0 4.5-6 10-6 10zM12 13a2 2 0 1 0 0-4 2 2 0 0 0 0 4z',
   chart: 'M4 20V10M10 20V4M16 20v-7M22 20H2',
   spark: 'M12 3l2 5 5 2-5 2-2 5-2-5-5-2 5-2z',
   steps: 'M5 12h14M13 6l6 6-6 6',
@@ -159,6 +161,11 @@ export function ResultView({ docRef, ...p }: Props) {
     findingExplanation,
   });
 
+  const simulated = Object.values(p.analyses).some((x) => x?.simulated);
+  /** Markers drawn for a finding on one photo: real boxes, or the illustrative count in simulation. */
+  const locatedCount = (f: Finding, a: Angle) =>
+    (f.boxes[a]?.length ?? 0) || (p.analyses[a]?.simulated ? simulatedMarkerCount(f.severity) : 0);
+
   const stepRow = (s: RoutineStep, i: number) => {
     const prod = s.product ? p.products[s.product] : null;
     return (
@@ -220,6 +227,25 @@ export function ResultView({ docRef, ...p }: Props) {
               </label>
             </div>
             <p className="panel-intro">{copy.result.faceIntro}</p>
+            {simulated && (
+              <p className="notice sim-notice" role="note" data-testid="simulation-notice">
+                <b>{copy.result.simulationTitle}.</b> {copy.result.simulationBody}
+              </p>
+            )}
+            <ul className="mark-legend" aria-label="Keterangan anotasi">
+              <li>
+                <span className="lg lg-area" aria-hidden="true" />
+                {copy.result.legendArea}
+              </li>
+              <li>
+                <span className="lg lg-spot" aria-hidden="true" />
+                {copy.result.legendSpot}
+              </li>
+              <li>
+                <span className="lg lg-patch" aria-hidden="true" />
+                {copy.result.legendPatch}
+              </li>
+            </ul>
             <div className="face-grid">
               {photoAngles.map((a) => {
                 const c = p.captures[a]!;
@@ -238,6 +264,7 @@ export function ResultView({ docRef, ...p }: Props) {
                       show={showOverlay}
                       alt={`Foto ${copy.photo.angles[a]}`}
                       labelFor={labelFor}
+                      simulated={an?.simulated ?? false}
                     />
                     <div className="face-body">
                       <h3>{copy.photo.angles[a]}</h3>
@@ -264,6 +291,12 @@ export function ResultView({ docRef, ...p }: Props) {
                                   </div>
                                   <SeverityBar value={f.severity} />
                                   <p className="finding-note">“{note}”</p>
+                                  <p className="finding-located" data-testid="finding-located">
+                                    <Icon d={ICONS.pin} />
+                                    {locatedCount(f, a) > 0
+                                      ? fill(copy.result.located, { count: locatedCount(f, a) })
+                                      : copy.result.locatedNone}
+                                  </p>
                                   <p className="finding-insight">{copy.typeInsights[f.type]}</p>
                                   <span className="finding-conf">
                                     {fill(copy.result.confidence, { pct: Math.round(f.confidence * 100) })}

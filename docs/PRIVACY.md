@@ -14,7 +14,7 @@ Context: Indonesian Personal Data Protection Law (UU PDP No. 27 of 2022). Facial
 |---|---|---|---|
 | Age range | `consultations.age_range` | 24 months (configurable) | Ranges only; under 18 is never stored |
 | Questionnaire answers and safety answer (if enabled) | `answers` | 24 months | Option indexes and scores |
-| Structured photo observations | `photo_analyses.observation` | 24 months | Region, type, severity, confidence, short descriptive Indonesian notes. No image, no landmarks |
+| Structured photo observations | `photo_analyses.observation` | 24 months | Region, type, severity, confidence, location boxes of skin findings (D085), short descriptive Indonesian notes. No image, no landmarks |
 | Result (scores, profile, basis, recommended SKUs) | `results` | 24 months | With `scoring_version` |
 | Outcome (Guardian store, DA name, purchase, SKU count, basket, reward, notes) | `outcomes` | 24 months | Store and DA chosen from fixed lists; notes are DA free text and the form asks for no personal data |
 | Consent evidence | `consent_records` | data retention plus 12 months (`CONSENT_EVIDENCE_EXTRA_MONTHS`) **[LEGAL]** | Consent version, A and B, timestamps, keyed hash of the user agent; kept in minimal form after erasure |

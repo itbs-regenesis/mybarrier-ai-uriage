@@ -1,6 +1,7 @@
-import type { Angle } from '@/domain/taxonomy';
+import type { Angle, ObservationType } from '@/domain/taxonomy';
 import type { Finding } from '@/domain/findings';
 import { centroid, REGIONS_BY_ANGLE, regionPolygon, type Pt } from '@/domain/regions';
+import { boxToDisplay } from '@/domain/spots';
 
 /**
  * Deterministic overlay renderer (prompt 8.5, bolder after owner feedback, D073). Draws region
@@ -23,7 +24,89 @@ export type OverlayInput = {
   findings: readonly Finding[];
   /** Short label drawn next to each badge, for example "Kemerahan · Tinggi". */
   labelFor?: (f: Finding) => string;
+  /** The displayed photo is mirrored (selfie view); boxes come from the unmirrored photo. */
+  mirrored?: boolean;
+  /**
+   * Mock provider (no real locations): place clearly illustrative markers inside the region so the
+   * annotation style can be reviewed. The result page labels the whole analysis as a simulation.
+   */
+  simulated?: boolean;
 };
+
+/** How each finding type is marked on the photo (D085). Spots get a ring, patches a soft area. */
+export const TYPE_MARK: Record<ObservationType, { color: string; kind: 'spot' | 'patch' }> = {
+  blemish: { color: '#D81B60', kind: 'spot' },
+  dark_spot: { color: '#8D5524', kind: 'spot' },
+  redness: { color: '#E53935', kind: 'patch' },
+  flaking: { color: '#F29F05', kind: 'patch' },
+  dryness_texture: { color: '#E0A03A', kind: 'patch' },
+  shine_oiliness: { color: '#1FA2D6', kind: 'patch' },
+  dullness: { color: '#7E8A97', kind: 'patch' },
+  none: { color: '#7E8A97', kind: 'patch' },
+  unclear: { color: '#7E8A97', kind: 'patch' },
+};
+
+export type Marker = { cx: number; cy: number; rx: number; ry: number };
+
+function inside(pt: Pt, poly: readonly Pt[]): boolean {
+  let hit = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const a = poly[i]!;
+    const b = poly[j]!;
+    if (a.y > pt.y !== b.y > pt.y && pt.x < ((b.x - a.x) * (pt.y - a.y)) / (b.y - a.y) + a.x) hit = !hit;
+  }
+  return hit;
+}
+
+function grow(poly: readonly Pt[], k: number): Pt[] {
+  const c = centroid(poly);
+  return poly.map((p) => ({ x: c.x + (p.x - c.x) * k, y: c.y + (p.y - c.y) * k }));
+}
+
+/** Illustrative marker count for a simulated finding (shown only in simulation mode). */
+export function simulatedMarkerCount(severity: number): number {
+  return 1 + Math.max(1, Math.min(3, severity));
+}
+
+/**
+ * Markers of one finding on one angle, in display pixels. Real boxes are kept only when their centre
+ * lies in the finding's region (grown by 25 percent for landmark tolerance): a box elsewhere is not
+ * evidence for this region and is dropped. Pure, unit tested.
+ */
+export function findingMarkers(input: OverlayInput, f: Finding): Marker[] {
+  const { width, height } = input;
+  const poly = regionPolygon(input.landmarks, f.region, width, height);
+  if (!poly) return [];
+  const minR = Math.max(6, width * 0.018);
+  const area = grow(poly, 1.25);
+  const boxes = f.boxes?.[input.angle] ?? [];
+  const real = boxes
+    .map((b) => boxToDisplay(b, width, height, input.mirrored ?? true))
+    .filter((m) => inside({ x: m.cx, y: m.cy }, area))
+    .map((m) => ({ ...m, rx: Math.max(minR, m.rx), ry: Math.max(minR, m.ry) }));
+  if (real.length || !input.simulated) return real;
+  // Simulation: deterministic points inside the region (seeded by finding number and angle).
+  let seed = (f.n * 7919 + input.angle.length * 104729) >>> 0;
+  const next = () => {
+    seed = (Math.imul(seed ^ (seed >>> 15), 2246822507) + 0x9e3779b9) >>> 0;
+    return seed / 4294967296;
+  };
+  const xs = poly.map((p) => p.x);
+  const ys = poly.map((p) => p.y);
+  const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+  const kind = TYPE_MARK[f.type].kind;
+  const core = grow(poly, 0.8);
+  const out: Marker[] = [];
+  const want = simulatedMarkerCount(f.severity);
+  for (let i = 0; i < 80 && out.length < want; i++) {
+    const p = { x: x0 + next() * (x1 - x0), y: y0 + next() * (y1 - y0) };
+    if (!inside(p, core)) continue;
+    if (out.some((m) => Math.hypot(m.cx - p.x, m.cy - p.y) < minR * 3)) continue;
+    const r = kind === 'spot' ? minR * (0.9 + next() * 0.4) : minR * (1.6 + next() * 1.2);
+    out.push({ cx: p.x, cy: p.y, rx: r, ry: kind === 'spot' ? r : r * (0.7 + next() * 0.3) });
+  }
+  return out;
+}
 
 export type Callout = { n: number; badge: Pt; anchor: Pt; side: 'left' | 'right' };
 
@@ -42,7 +125,14 @@ export function layoutCallouts(input: OverlayInput): Callout[] {
     .map((f) => {
       const poly = regionPolygon(input.landmarks, f.region, width, height);
       if (!poly) return null;
-      const anchor = centroid(poly);
+      // The leader line points at the evidence when there is any, otherwise at the region.
+      const marks = findingMarkers(input, f);
+      const anchor = marks.length
+        ? {
+            x: marks.reduce((t, m) => t + m.cx, 0) / marks.length,
+            y: marks.reduce((t, m) => t + m.cy, 0) / marks.length,
+          }
+        : centroid(poly);
       const side: 'left' | 'right' = anchor.x < faceMid ? 'left' : 'right';
       return { n: f.n, anchor, side };
     })
@@ -91,7 +181,9 @@ export function drawOverlay(ctx: CanvasRenderingContext2D, input: OverlayInput):
     const prev = strongest.get(f.region);
     if (!prev || f.severity > prev.severity) strongest.set(f.region, f);
   }
-  // Region polygons: findings filled and outlined with a white halo; examined regions dashed.
+  const markers = new Map(mine.map((f) => [f.n, findingMarkers(input, f)]));
+  // Region polygons: the assessed area. With located evidence the tint is light (the markers carry the
+  // message); without it the region is tinted by severity. Examined regions without findings are dashed.
   for (const region of REGIONS_BY_ANGLE[input.angle]) {
     const poly = regionPolygon(input.landmarks, region, width, height);
     if (!poly) continue;
@@ -99,7 +191,8 @@ export function drawOverlay(ctx: CanvasRenderingContext2D, input: OverlayInput):
     path(ctx, poly);
     if (f) {
       const st = SEVERITY_STYLE[f.severity] ?? SEVERITY_STYLE[1]!;
-      ctx.fillStyle = st.fill;
+      const located = mine.some((m) => m.region === region && (markers.get(m.n)?.length ?? 0) > 0);
+      ctx.fillStyle = located ? 'rgba(255,255,255,0.12)' : st.fill;
       ctx.fill();
       ctx.setLineDash([]);
       ctx.lineJoin = 'round';
@@ -117,6 +210,12 @@ export function drawOverlay(ctx: CanvasRenderingContext2D, input: OverlayInput):
     }
   }
   ctx.setLineDash([]);
+
+  // Evidence markers: where each finding is visible.
+  for (const f of mine) {
+    const mark = TYPE_MARK[f.type];
+    for (const m of markers.get(f.n) ?? []) drawMarker(ctx, m, mark, lw);
+  }
 
   const r = badgeRadius(width);
   const fontSize = Math.max(12, Math.round(r * 0.78));
@@ -206,4 +305,60 @@ export function drawOverlay(ctx: CanvasRenderingContext2D, input: OverlayInput):
     ctx.textBaseline = 'middle';
     ctx.fillText(String(c.n), c.badge.x, c.badge.y + 1);
   }
+}
+
+function drawMarker(
+  ctx: CanvasRenderingContext2D,
+  m: Marker,
+  mark: { color: string; kind: 'spot' | 'patch' },
+  lw: number,
+): void {
+  ctx.save();
+  if (mark.kind === 'patch') {
+    // Soft area with a dashed outline: redness, dryness, flaking, shine, dullness.
+    ctx.beginPath();
+    ctx.ellipse(m.cx, m.cy, m.rx, m.ry, 0, 0, Math.PI * 2);
+    const g = ctx.createRadialGradient(m.cx, m.cy, 0, m.cx, m.cy, Math.max(m.rx, m.ry));
+    g.addColorStop(0, `${mark.color}55`);
+    g.addColorStop(1, `${mark.color}14`);
+    ctx.fillStyle = g;
+    ctx.fill();
+    ctx.lineWidth = lw * 2.2;
+    ctx.strokeStyle = 'rgba(255,255,255,0.9)';
+    ctx.stroke();
+    ctx.setLineDash([lw * 2.2, lw * 1.6]);
+    ctx.lineWidth = lw * 1.2;
+    ctx.strokeStyle = mark.color;
+    ctx.stroke();
+  } else {
+    // Ring with four aim ticks around a spot (blemish, dark spot), leaving the spot itself visible.
+    const r = Math.max(m.rx, m.ry) * 1.25;
+    ctx.beginPath();
+    ctx.arc(m.cx, m.cy, r, 0, Math.PI * 2);
+    ctx.lineWidth = lw * 2.4;
+    ctx.strokeStyle = 'rgba(255,255,255,0.95)';
+    ctx.stroke();
+    ctx.lineWidth = lw * 1.3;
+    ctx.strokeStyle = mark.color;
+    ctx.stroke();
+    ctx.lineCap = 'round';
+    const ticks: [number, number][] = [
+      [1, 0],
+      [-1, 0],
+      [0, 1],
+      [0, -1],
+    ];
+    for (const [dx, dy] of ticks) {
+      ctx.beginPath();
+      ctx.moveTo(m.cx + dx * r * 1.15, m.cy + dy * r * 1.15);
+      ctx.lineTo(m.cx + dx * r * 1.6, m.cy + dy * r * 1.6);
+      ctx.lineWidth = lw * 2.2;
+      ctx.strokeStyle = 'rgba(255,255,255,0.95)';
+      ctx.stroke();
+      ctx.lineWidth = lw * 1.1;
+      ctx.strokeStyle = mark.color;
+      ctx.stroke();
+    }
+  }
+  ctx.restore();
 }

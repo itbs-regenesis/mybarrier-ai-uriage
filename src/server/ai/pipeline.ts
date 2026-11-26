@@ -1,5 +1,6 @@
 import { sanitizeObservation, type SanitizeReport } from '@/domain/blocklist';
 import { ObservationSchema, REGIONS, type Angle, type Observation } from '@/domain/observation';
+import { cleanBoxes } from '@/domain/spots';
 import {
   TransientProviderError,
   type AnalyzeInput,
@@ -34,9 +35,10 @@ export function validateModelOutput(raw: string): ValidationOutcome {
   }
   // Severity 0 means "nothing visible": keep only none or unclear at 0, drop contradictory entries.
   for (const r of regions) {
-    r.observations = r.observations.filter(
-      (ob) => ob.severity > 0 || ob.type === 'none' || ob.type === 'unclear',
-    );
+    r.observations = r.observations
+      .filter((ob) => ob.severity > 0 || ob.type === 'none' || ob.type === 'unclear')
+      // Locations: plausible boxes only (D085).
+      .map((ob) => ({ ...ob, boxes: cleanBoxes(ob.boxes, ob.type) }));
     if (!r.visible) r.observations = [];
   }
   const { observation, report } = sanitizeObservation({ ...o, regions });

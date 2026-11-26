@@ -12,7 +12,8 @@ type Mode = 'loading' | 'live' | 'processing' | 'review' | 'denied' | 'nocamera'
 
 /** Consecutive passing frames required before the shutter is enabled ("Tahan sebentar"). */
 const STABLE_FRAMES = 4;
-const TICK_MS = 140;
+/** Live check rate: about 5 per second keeps the guidance responsive and the main thread free. */
+const TICK_MS = 190;
 
 /**
  * Guided capture of front, left, and right (prompt 8.1; owner feedback 2026-11-26, D072):

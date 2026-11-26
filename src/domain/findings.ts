@@ -1,6 +1,6 @@
 import { SCORING_CONFIG } from './config';
 import { REGIONS, type Angle, type ObservationType, type RegionKey } from './taxonomy';
-import type { Observation } from './observation';
+import type { Box, Observation } from './observation';
 import { REGIONS_BY_ANGLE } from './regions';
 
 /**
@@ -22,6 +22,8 @@ export type Finding = {
   severity: number;
   confidence: number;
   note: string;
+  /** Where the finding is visible, per angle (0..1000 boxes on the analysed photo, D085). */
+  boxes: Partial<Record<Angle, Box[]>>;
 };
 
 export const MAX_KEY_FINDINGS = 5;
@@ -43,6 +45,7 @@ export function buildKeyFindings(
           continue;
         const key = `${r.region}:${ob.type}`;
         const prev = best.get(key);
+        const boxes = { ...(prev?.boxes ?? {}), [a.angle]: (ob.boxes ?? []) as Box[] };
         if (!prev || ob.severity > prev.severity) {
           best.set(key, {
             angle: a.angle,
@@ -52,8 +55,12 @@ export function buildKeyFindings(
             severity: ob.severity,
             confidence: ob.confidence,
             note: r.note_id,
+            boxes,
           });
-        } else if (!prev.angles.includes(a.angle)) prev.angles.push(a.angle);
+        } else {
+          if (!prev.angles.includes(a.angle)) prev.angles.push(a.angle);
+          prev.boxes = boxes;
+        }
       }
     }
   }

@@ -157,3 +157,12 @@ Open for the owner: O26 to O29 in OPEN_ITEMS.md (Legal review of consent v0.2, e
 | Question illustrations should animate | All six already had loops; they were silenced by the setting above. Covered by a new e2e test with reduced motion |
 | Images without baked-in backgrounds | Logo now black on transparent; Dépiderm and Hyséac 3-Regul+ cut out to PNG; the seed keeps image paths in step (D084) |
 | Remove the offline mode | Online only (D081): outbox, offline sync endpoint, service worker cache, and client-side result removed; failures stop on a retry screen that repeats the failed step; old workers, caches, and the outbox are cleaned up on the next visit |
+
+## 11. Revision 3 (owner feedback, 2026-11-26 night)
+
+| Owner report or request | Cause and change |
+|---|---|
+| "Console Error: INFO: Created TensorFlow Lite XNNPACK delegate for CPU." | An info line from MediaPipe's WebAssembly runtime, printed through `console.error`; such info and warning lines are now filtered (D087) |
+| Site slow and not smooth | Measured with Chrome traces: continuous animations of non-composited properties and large blur filters caused about 8 repaints per frame. All continuous motion now uses transform and opacity; blur and backdrop blur removed where they repainted; the camera check is lighter (D086). Idle paints 960 to 76 per 2 s; slow frames 13 to 18 percent down to 2 percent in reduced-motion mode. The development server (`npm run dev`) is slower than the production build by design; judge smoothness with `npm run build` then `npm start` |
+| Every analysis gives the same result | All analyses ran on the mock provider (the AI usage ledger shows only `mock`). The mock now varies per photo and the result says "Mode simulasi"; real results need `AI_PROVIDER=gemini` with the key (DEPLOY.md section 8) |
+| Annotations must justify the findings and cover more of the face | Prompt v2 and schema add a location box per spot or patch; the overlay marks each one (ring for spots, soft area for patches), with a legend and a location count per finding; wider forehead and cheek regions (D085) |

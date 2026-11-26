@@ -9,7 +9,7 @@ import type { Angle, RegionKey } from './observation';
  */
 export const REGION_POLYGONS: Record<RegionKey, readonly number[]> = {
   // Wider forehead and cheeks since D085 (owner: annotations must cover the whole forehead and cheeks).
-  forehead: [54, 68, 298, 284, 332, 297, 338, 10, 109, 67, 103],
+  forehead: [21, 105, 107, 336, 334, 251, 284, 332, 297, 338, 10, 109, 67, 103, 54],
   right_cheek: [177, 58, 214, 206, 36, 119, 117, 116],
   left_cheek: [266, 426, 434, 288, 401, 345, 346, 348],
   nose: [102, 64, 98, 97, 326, 327, 294, 331, 355, 465, 6, 245, 126],
@@ -40,6 +40,17 @@ export const REGIONS_BY_ANGLE: Record<Angle, readonly RegionKey[]> = {
 
 export type Pt = { x: number; y: number };
 
+/**
+ * The MediaPipe mesh ends below the hairline, so the top of the forehead polygon is lifted along the
+ * face's own vertical axis (glabella 9 to forehead top 10), which follows head tilt (D090). Only the
+ * listed top vertices move, by `k` times that axis.
+ */
+export const REGION_LIFT: Partial<
+  Record<RegionKey, { points: readonly number[]; from: number; to: number; k: number }>
+> = {
+  forehead: { points: [21, 54, 103, 67, 109, 10, 338, 297, 332, 284, 251], from: 9, to: 10, k: 0.22 },
+};
+
 /** Pixel polygon of a region from normalised landmarks (x by width, y by height). */
 export function regionPolygon(
   landmarks: readonly Pt[],
@@ -47,11 +58,22 @@ export function regionPolygon(
   width: number,
   height: number,
 ): Pt[] | null {
+  const lift = REGION_LIFT[region];
+  let dx = 0;
+  let dy = 0;
+  if (lift) {
+    const a = landmarks[lift.from];
+    const b = landmarks[lift.to];
+    if (!a || !b) return null;
+    dx = (b.x - a.x) * lift.k;
+    dy = (b.y - a.y) * lift.k;
+  }
   const out: Pt[] = [];
   for (const i of REGION_POLYGONS[region]) {
     const p = landmarks[i];
     if (!p) return null;
-    out.push({ x: p.x * width, y: p.y * height });
+    const up = lift?.points.includes(i);
+    out.push({ x: (p.x + (up ? dx : 0)) * width, y: (p.y + (up ? dy : 0)) * height });
   }
   return out;
 }

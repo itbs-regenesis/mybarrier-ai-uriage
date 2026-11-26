@@ -1,5 +1,11 @@
 import { sanitizeObservation, type SanitizeReport } from '@/domain/blocklist';
-import { ObservationSchema, REGIONS, type Angle, type Observation } from '@/domain/observation';
+import {
+  ObservationSchema,
+  REGIONS,
+  repairModelJson,
+  type Angle,
+  type Observation,
+} from '@/domain/observation';
 import { cleanBoxes } from '@/domain/spots';
 import {
   TransientProviderError,
@@ -25,7 +31,7 @@ export function validateModelOutput(raw: string): ValidationOutcome {
   } catch {
     return { ok: false, reason: 'invalid_json' };
   }
-  const parsed = ObservationSchema.safeParse(json);
+  const parsed = ObservationSchema.safeParse(repairModelJson(json));
   if (!parsed.success) return { ok: false, reason: 'schema' };
   const o = parsed.data;
   const seen = new Set<string>();

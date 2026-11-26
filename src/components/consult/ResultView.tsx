@@ -12,7 +12,7 @@ import { PRODUCT_STEP, type RoutineStep } from '@/domain/routine';
 import { buildSummary } from '@/domain/summary';
 import type { Capture } from '@/lib/image';
 import { useCountUp, useReveal, useTilt } from '@/lib/effects';
-import { simulatedMarkerCount } from '@/lib/overlay';
+import { REGION_COLOR, simulatedMarkerCount } from '@/lib/overlay';
 import { Illustration } from '../Illustration';
 import { PhotoOverlay } from '../PhotoOverlay';
 
@@ -233,10 +233,26 @@ export function ResultView({ docRef, ...p }: Props) {
               </p>
             )}
             <ul className="mark-legend" aria-label="Keterangan anotasi">
-              <li>
-                <span className="lg lg-area" aria-hidden="true" />
-                {copy.result.legendArea}
-              </li>
+              {(
+                [
+                  ['forehead', copy.result.legendGroups.forehead],
+                  ['left_cheek', copy.result.legendGroups.cheeks],
+                  ['under_eye_left', copy.result.legendGroups.underEye],
+                  ['nose', copy.result.legendGroups.nose],
+                  ['perioral', copy.result.legendGroups.perioral],
+                  ['chin', copy.result.legendGroups.chin],
+                ] as const
+              ).map(([key, label]) => (
+                <li key={key}>
+                  <span
+                    className="lg lg-region"
+                    style={{ ['--c' as string]: REGION_COLOR[key] }}
+                    aria-hidden="true"
+                  />
+                  {label}
+                </li>
+              ))}
+              <li className="lg-sep" aria-hidden="true" />
               <li>
                 <span className="lg lg-spot" aria-hidden="true" />
                 {copy.result.legendSpot}
@@ -285,6 +301,11 @@ export function ResultView({ docRef, ...p }: Props) {
                                 <div>
                                   <div className="finding-title">
                                     <strong>
+                                      <span
+                                        className="region-dot"
+                                        style={{ ['--c' as string]: REGION_COLOR[f.region] }}
+                                        aria-hidden="true"
+                                      />
                                       {copy.regions[f.region]} · {copy.observationTypes[f.type]}
                                     </strong>
                                     <span className={`lvl l${f.severity}`}>{levelName(f.severity)}</span>
@@ -341,7 +362,14 @@ export function ResultView({ docRef, ...p }: Props) {
                 <tbody>
                   {areaRows.map((row) => (
                     <tr key={row.region}>
-                      <th scope="row">{copy.regions[row.region]}</th>
+                      <th scope="row">
+                        <span
+                          className="region-dot"
+                          style={{ ['--c' as string]: REGION_COLOR[row.region] }}
+                          aria-hidden="true"
+                        />
+                        {copy.regions[row.region]}
+                      </th>
                       <td>{row.type ? copy.observationTypes[row.type] : copy.result.areaNotSeen}</td>
                       <td>
                         {typeof row.severity === 'number' ? (

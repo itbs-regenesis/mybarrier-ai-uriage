@@ -54,9 +54,27 @@ export function baseRecommendation(profile: Profile, concern: Concern): Omit<Rec
   return { keys: ['thermal', 'bariederm', 'serum'], variant: 'barrier_fragile' };
 }
 
+/** At most three products in a routine (the prototype shows three product cards). */
+export const MAX_PRODUCTS = 3;
+
 /**
- * recommend(profile, concern, context): the prototype mapping, then the prototype photo override
- * (DECISIONS.md D027, D028). The override replaces the list with a single priority product.
+ * Puts the photo's priority product first and keeps the base routine (D089). When that makes four
+ * products, the optional mist (Eau Thermale) goes first, otherwise the last base product.
+ */
+export function prioritise(priority: ProductKey, base: readonly ProductKey[]): ProductKey[] {
+  const keys = [priority, ...base.filter((k) => k !== priority)];
+  while (keys.length > MAX_PRODUCTS) {
+    const mist = keys.indexOf('thermal');
+    keys.splice(mist > 0 ? mist : keys.length - 1, 1);
+  }
+  return keys;
+}
+
+/**
+ * recommend(profile, concern, context): the prototype mapping, then the prototype photo trigger
+ * (DECISIONS.md D027, D028) with the same priority product. Since D089 the photo no longer replaces
+ * the routine with that single product (which made most results identical: Gel-Cream only, even for a
+ * Fragile profile); it moves the priority product to the front of the base routine.
  */
 export function recommend(profile: Profile, concern: Concern, ctx: RecommendationContext): Recommendation {
   const base = baseRecommendation(profile, concern);
@@ -65,8 +83,8 @@ export function recommend(profile: Profile, concern: Concern, ctx: Recommendatio
   if (finding === 'flakes' || finding === 'redness') {
     const discomfort = ctx.q2Score >= 2 || ctx.q3Score >= 2;
     if (discomfort || concern === 'barrier' || concern === 'dry') {
-      const keys: ProductKey[] = concern === 'dry' && finding === 'flakes' ? ['xemose'] : ['gel'];
-      return { keys, variant: 'photo_override', baseVariant };
+      const priority: ProductKey = concern === 'dry' && finding === 'flakes' ? 'xemose' : 'gel';
+      return { keys: prioritise(priority, base.keys), variant: 'photo_override', baseVariant };
     }
   }
   return { keys: base.keys, variant: base.variant, baseVariant };

@@ -8,6 +8,7 @@ import { findingMarkers, simulatedMarkerCount } from '@/lib/overlay';
 import { validateModelOutput } from '@/server/ai/pipeline';
 import { mockVariedObservation } from '@/server/ai/mock';
 import { PROMPT_VERSION } from '@/server/ai/provider';
+import { recommend } from '@/domain/recommendation';
 import { syntheticLandmarks } from '../support/canonical';
 
 const W = 960;
@@ -157,5 +158,62 @@ describe('mock simulation varies by photo (D085)', () => {
 
   it('is stable for the same photo', () => {
     expect(mockVariedObservation('left', 42)).toEqual(mockVariedObservation('left', 42));
+  });
+});
+
+describe('live Gemini findings (D088, D089)', () => {
+  it('sends a schema without numeric or length bounds (Gemini refused it as "too many states")', () => {
+    const js = JSON.stringify(observationJsonSchema());
+    for (const k of ['minimum', 'maximum', 'minItems', 'maxItems', 'minLength', 'maxLength'])
+      expect(js, k).not.toContain(`"${k}"`);
+    expect(js).toContain('"boxes"');
+    expect(js).toContain('"under_eye_left"');
+  });
+
+  it('repairs lengths but still rejects out-of-range severities', () => {
+    const ok = {
+      photo_quality: { usable: true, issues: [], confidence: 0.9 },
+      regions: [
+        {
+          region: 'forehead',
+          visible: true,
+          observations: [
+            {
+              type: 'blemish',
+              severity: 1,
+              confidence: 0.9,
+              boxes: [
+                [1, 2, 3],
+                [100, 100, 140, 1300],
+              ],
+            },
+          ],
+          note_id: 'x'.repeat(400),
+        },
+      ],
+      overall: { summary_id: 'Tampak beberapa titik kecil.', confidence: 0.9 },
+    };
+    const v = validateModelOutput(JSON.stringify(ok));
+    expect(v.ok).toBe(true);
+    if (v.ok) {
+      const f = v.observation.regions.find((r) => r.region === 'forehead')!;
+      expect(f.observations[0]!.boxes).toEqual([[100, 100, 140, 1000]]);
+    }
+    const bad = structuredClone(ok);
+    bad.regions[0]!.observations[0]!.severity = 7;
+    expect(validateModelOutput(JSON.stringify(bad))).toEqual({ ok: false, reason: 'schema' });
+  });
+
+  it('a photo finding sets the priority product but keeps the routine (no more single-product results)', () => {
+    const lists = new Set<string>();
+    for (const p of ['stable', 'stressed', 'fragile'] as const)
+      for (const c of ['barrier', 'blemish', 'darkspot', 'dry'] as const)
+        for (const f of [null, 'redness', 'flakes'] as const)
+          for (const q2 of [0, 3]) {
+            const r = recommend(p, c, { q2Score: q2, q3Score: 0, photoFinding: f });
+            expect(r.keys.length, `${p} ${c} ${f}`).toBe(3);
+            lists.add(r.keys.join(','));
+          }
+    expect(lists.size).toBeGreaterThanOrEqual(15);
   });
 });

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { profileFromScore, scoreMeterPercent, scoreQuestionnaire } from '@/domain/scoring';
-import { recommend } from '@/domain/recommendation';
+import { recommend, prioritise, type ProductKey } from '@/domain/recommendation';
 import { prototypeCalculate, prototypeRecoKeys } from './prototype-port';
 
 function* allAnswerSets(): Generator<number[]> {
@@ -74,7 +74,7 @@ describe('scoreQuestionnaire', () => {
   });
 });
 
-describe('recommend equals the prototype renderReco mapping', () => {
+describe('recommend follows the prototype renderReco mapping (photo prioritises since D089)', () => {
   it('for every answer combination and every photo finding', () => {
     const findingsList = [null, 'none', 'unclear', 'flakes', 'redness'] as const;
     let compared = 0;
@@ -87,11 +87,16 @@ describe('recommend equals the prototype renderReco mapping', () => {
           q3Score: a[2]!,
           photoFinding: f,
         });
-        const expected = prototypeRecoKeys(
-          { result: proto.level, concern: proto.concern, answers: a },
-          f ?? '',
-        );
+        const state = { result: proto.level, concern: proto.concern, answers: a };
+        const protoKeys = prototypeRecoKeys(state, f ?? '');
+        const protoBase = prototypeRecoKeys(state, '');
+        // The prototype override returns one priority product; D089 keeps the base routine behind it.
+        const expected =
+          protoKeys.length === 1 && protoBase.length > 1
+            ? prioritise(protoKeys[0] as ProductKey, protoBase as ProductKey[])
+            : protoKeys;
         expect(r.keys).toEqual(expected);
+        expect(r.keys[0]).toBe(protoKeys[0]);
         compared++;
       }
     }
@@ -100,7 +105,14 @@ describe('recommend equals the prototype renderReco mapping', () => {
 
   it('labels the photo override variant and keeps the base variant for audit', () => {
     const r = recommend('stressed', 'dry', { q2Score: 0, q3Score: 0, photoFinding: 'flakes' });
-    expect(r).toEqual({ keys: ['xemose'], variant: 'photo_override', baseVariant: 'dry' });
+    expect(r).toEqual({ keys: ['xemose', 'thermal', 'gel'], variant: 'photo_override', baseVariant: 'dry' });
+    // A Fragile profile keeps its intensive care when the photo puts Gel-Cream first.
+    expect(recommend('fragile', 'barrier', { q2Score: 0, q3Score: 0, photoFinding: 'redness' }).keys).toEqual(
+      ['gel', 'bariederm', 'serum'],
+    );
+    expect(
+      recommend('fragile', 'darkspot', { q2Score: 3, q3Score: 0, photoFinding: 'redness' }).keys,
+    ).toEqual(['gel', 'depiderm', 'bariederm']);
     const n = recommend('stressed', 'blemish', { q2Score: 0, q3Score: 1, photoFinding: 'redness' });
     expect(n.variant).toBe('blemish');
   });

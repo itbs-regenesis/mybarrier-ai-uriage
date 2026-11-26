@@ -166,3 +166,12 @@ Open for the owner: O26 to O29 in OPEN_ITEMS.md (Legal review of consent v0.2, e
 | Site slow and not smooth | Measured with Chrome traces: continuous animations of non-composited properties and large blur filters caused about 8 repaints per frame. All continuous motion now uses transform and opacity; blur and backdrop blur removed where they repainted; the camera check is lighter (D086). Idle paints 960 to 76 per 2 s; slow frames 13 to 18 percent down to 2 percent in reduced-motion mode. The development server (`npm run dev`) is slower than the production build by design; judge smoothness with `npm run build` then `npm start` |
 | Every analysis gives the same result | All analyses ran on the mock provider (the AI usage ledger shows only `mock`). The mock now varies per photo and the result says "Mode simulasi"; real results need `AI_PROVIDER=gemini` with the key (DEPLOY.md section 8) |
 | Annotations must justify the findings and cover more of the face | Prompt v2 and schema add a location box per spot or patch; the overlay marks each one (ring for spots, soft area for patches), with a legend and a location count per finding; wider forehead and cheek regions (D085) |
+
+## 12. Revision 4 (owner feedback, 2026-11-26 night)
+
+| Owner request | Result |
+|---|---|
+| Activate AI analysis | Owner confirmed billing (paid tier). `.env` set to `AI_PROVIDER=gemini`, `GEMINI_PAID_TIER_CONFIRMED=true`, `GEMINI_MEDIA_RESOLUTION=MEDIUM` (values written by script, nothing printed). The first live call exposed a schema the API refuses ("too many states"); fixed (D088). Live result on a synthetic illustrated face: every drawn finding found and boxed precisely; USD 0.003 per photo, about USD 0.009 per consultation |
+| Same products and routine every time | Cause: the prototype photo override replaced the routine with Gel-Cream alone whenever the photo showed redness (18 of 24 combinations). Now the photo sets the priority product and the routine stays (D089); every combination gives three products |
+| Wider forehead annotation | Temple to temple, down to the brows, and lifted above the mesh edge (D090) |
+| Colour per face area | Hatched areas in their own colours with a legend (D090) |

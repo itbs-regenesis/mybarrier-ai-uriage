@@ -74,7 +74,13 @@ async function main() {
     );
     for (const r of o.regions) {
       const obs =
-        r.observations.map((x) => `${x.type}:${x.severity}@${x.confidence.toFixed(2)}`).join(' ') || '-';
+        r.observations
+          .map(
+            (x) =>
+              `${x.type}:${x.severity}@${x.confidence.toFixed(2)}` +
+              (x.boxes?.length ? ` boxes=${JSON.stringify(x.boxes)}` : ''),
+          )
+          .join(' ') || '-';
       console.log(`  ${r.region.padEnd(16)} visible=${String(r.visible).padEnd(5)} ${obs}  "${r.note_id}"`);
     }
     console.log(`summary: ${o.overall.summary_id} (confidence ${o.overall.confidence})`);

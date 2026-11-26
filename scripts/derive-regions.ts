@@ -29,7 +29,7 @@ type Box = {
 const SELECTORS: Record<string, Box> = {
   // Wider forehead (brows to hairline, temple to temple) and cheeks (face edge to nose side, cheekbone
   // to jaw), owner request 2026-11-26 (D085).
-  forehead: { x: [-6.6, 6.6], y: [5.25, 8.4] },
+  forehead: { x: [-7.3, 7.3], y: [4.95, 8.4] },
   right_cheek: {
     x: [-7.0, -2.7],
     y: [-5.0, 0.95],

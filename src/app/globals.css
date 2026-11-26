@@ -3357,6 +3357,30 @@ footer.site {
   border: 2px solid #e67e22;
   background: rgba(230, 126, 34, 0.08);
 }
+.lg-region {
+  border-radius: 6px;
+  border: 2px solid var(--c);
+  background: repeating-linear-gradient(
+    -45deg,
+    color-mix(in srgb, var(--c) 55%, transparent) 0 2px,
+    color-mix(in srgb, var(--c) 14%, transparent) 2px 6px
+  );
+}
+.region-dot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  margin-right: 7px;
+  vertical-align: 0;
+  background: var(--c);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--c) 25%, transparent);
+}
+.lg-sep {
+  width: 1px;
+  align-self: stretch;
+  background: var(--line);
+}
 .lg-spot {
   border-radius: 50%;
   border: 2.5px solid #d81b60;

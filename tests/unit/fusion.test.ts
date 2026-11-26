@@ -225,7 +225,11 @@ describe('computeResult', () => {
     expect(r.questionnaireProfile).toBe('stable');
     expect(r.finalProfile).toBe('stressed');
     expect(r.photo.finding).toBe('flakes');
-    expect(r.recommendation).toEqual({ keys: ['xemose'], variant: 'photo_override', baseVariant: 'dry' });
+    expect(r.recommendation).toEqual({
+      keys: ['xemose', 'thermal', 'gel'],
+      variant: 'photo_override',
+      baseVariant: 'dry',
+    });
   });
 
   it('drops inactive products and never substitutes', () => {

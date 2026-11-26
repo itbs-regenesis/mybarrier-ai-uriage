@@ -427,6 +427,15 @@ export const result = {
   faceIntro:
     'AI mengamati tiga foto wajahmu area demi area dan menandai lokasi setiap temuan. Angka pada foto terhubung dengan catatan di bawahnya.',
   legendArea: 'Area yang dinilai',
+  legendAreasTitle: 'Warna area',
+  legendGroups: {
+    forehead: 'Dahi',
+    cheeks: 'Pipi',
+    underEye: 'Bawah mata',
+    nose: 'Hidung',
+    perioral: 'Sekitar mulut',
+    chin: 'Dagu',
+  },
   legendSpot: 'Titik temuan (jerawat, flek)',
   legendPatch: 'Area temuan (kemerahan, kering, kilap)',
   located: '{count} lokasi ditandai di foto',

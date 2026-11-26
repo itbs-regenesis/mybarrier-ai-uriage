@@ -1,4 +1,4 @@
-import type { Angle, ObservationType } from '@/domain/taxonomy';
+import type { Angle, ObservationType, RegionKey } from '@/domain/taxonomy';
 import type { Finding } from '@/domain/findings';
 import { centroid, REGIONS_BY_ANGLE, regionPolygon, type Pt } from '@/domain/regions';
 import { boxToDisplay } from '@/domain/spots';
@@ -47,6 +47,49 @@ export const TYPE_MARK: Record<ObservationType, { color: string; kind: 'spot' | 
 };
 
 export type Marker = { cx: number; cy: number; rx: number; ry: number };
+
+/**
+ * Each face area has its own colour, drawn as a light hatching with a coloured outline, so the areas
+ * are easy to tell apart (owner request 2026-11-26, D090). Severity stays on the numbered badges and
+ * the finding type on the markers.
+ */
+export const REGION_COLOR: Record<RegionKey, string> = {
+  forehead: '#F2B705',
+  left_cheek: '#E85D8E',
+  right_cheek: '#E85D8E',
+  under_eye_left: '#8E5CC7',
+  under_eye_right: '#8E5CC7',
+  nose: '#17A5A0',
+  perioral: '#F07B1F',
+  chin: '#2F7DE1',
+};
+
+function hatch(
+  ctx: CanvasRenderingContext2D,
+  poly: readonly Pt[],
+  color: string,
+  lw: number,
+  strong: boolean,
+) {
+  const xs = poly.map((p) => p.x);
+  const ys = poly.map((p) => p.y);
+  const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+  const step = Math.max(7, lw * 4.2);
+  ctx.save();
+  path(ctx, poly);
+  ctx.clip();
+  ctx.fillStyle = `${color}${strong ? '2E' : '1A'}`;
+  ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
+  ctx.beginPath();
+  for (let d = x0 - (y1 - y0); d < x1; d += step) {
+    ctx.moveTo(d, y1);
+    ctx.lineTo(d + (y1 - y0), y0);
+  }
+  ctx.lineWidth = Math.max(1, lw * 0.55);
+  ctx.strokeStyle = `${color}${strong ? '8C' : '59'}`;
+  ctx.stroke();
+  ctx.restore();
+}
 
 function inside(pt: Pt, poly: readonly Pt[]): boolean {
   let hit = false;
@@ -182,30 +225,32 @@ export function drawOverlay(ctx: CanvasRenderingContext2D, input: OverlayInput):
     if (!prev || f.severity > prev.severity) strongest.set(f.region, f);
   }
   const markers = new Map(mine.map((f) => [f.n, findingMarkers(input, f)]));
-  // Region polygons: the assessed area. With located evidence the tint is light (the markers carry the
-  // message); without it the region is tinted by severity. Examined regions without findings are dashed.
+  // Region polygons: every assessed area is hatched in its own colour (D090). Areas with a finding get
+  // a stronger hatch and a solid outline with a white halo; areas without one a lighter hatch and a
+  // dashed outline. Severity is carried by the numbered badges, the finding type by the markers.
   for (const region of REGIONS_BY_ANGLE[input.angle]) {
     const poly = regionPolygon(input.landmarks, region, width, height);
     if (!poly) continue;
+    const color = REGION_COLOR[region];
     const f = strongest.get(region);
+    hatch(ctx, poly, color, lw, Boolean(f));
     path(ctx, poly);
+    ctx.lineJoin = 'round';
     if (f) {
-      const st = SEVERITY_STYLE[f.severity] ?? SEVERITY_STYLE[1]!;
-      const located = mine.some((m) => m.region === region && (markers.get(m.n)?.length ?? 0) > 0);
-      ctx.fillStyle = located ? 'rgba(255,255,255,0.12)' : st.fill;
-      ctx.fill();
       ctx.setLineDash([]);
-      ctx.lineJoin = 'round';
       ctx.lineWidth = lw * 2.4;
       ctx.strokeStyle = 'rgba(255,255,255,0.85)';
       ctx.stroke();
-      ctx.lineWidth = lw * 1.3;
-      ctx.strokeStyle = st.stroke;
+      ctx.lineWidth = lw * 1.4;
+      ctx.strokeStyle = color;
       ctx.stroke();
     } else {
-      ctx.lineWidth = lw * 0.9;
-      ctx.strokeStyle = 'rgba(255,255,255,0.8)';
+      ctx.lineWidth = lw * 1.8;
+      ctx.strokeStyle = 'rgba(255,255,255,0.6)';
       ctx.setLineDash([lw * 3, lw * 2.5]);
+      ctx.stroke();
+      ctx.lineWidth = lw * 0.9;
+      ctx.strokeStyle = color;
       ctx.stroke();
     }
   }

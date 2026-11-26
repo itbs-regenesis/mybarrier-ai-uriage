@@ -30,3 +30,6 @@ test-results/
 next-env.d.ts
 .DS_Store
 Thumbs.db
+
+# Copied from node_modules at dev and build time (scripts/vendor-mediapipe.mjs)
+public/vendor/mediapipe/wasm/

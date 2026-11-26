@@ -1,0 +1,6 @@
+node_modules
+.next
+public/vendor
+db/migrations/meta
+docs/SPEC.md
+package-lock.json

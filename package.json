@@ -1,0 +1,62 @@
+{
+  "name": "skin-barrier-check",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24.0.0"
+  },
+  "scripts": {
+    "dev": "node scripts/vendor-mediapipe.mjs && next dev -p 3100",
+    "build": "node scripts/vendor-mediapipe.mjs && next build",
+    "start": "node scripts/start-standalone.mjs",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run --project unit",
+    "test:unit": "vitest run --project unit",
+    "test:integration": "vitest run --project integration",
+    "test:e2e": "playwright test",
+    "audit:deps": "npm audit --omit=dev --audit-level=high",
+    "check": "npm run lint && npm run typecheck && npm run test:unit && npm run audit:deps",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "tsx --env-file-if-exists=.env scripts/db-migrate.ts",
+    "db:seed": "tsx --env-file-if-exists=.env scripts/db-seed.ts",
+    "db:dev:up": "docker compose -f docker-compose.dev.yml up -d",
+    "db:dev:down": "docker compose -f docker-compose.dev.yml down",
+    "admin:create": "tsx --env-file-if-exists=.env scripts/create-admin.ts",
+    "stores:import": "tsx --env-file-if-exists=.env scripts/import-stores.ts",
+    "purge": "tsx --env-file-if-exists=.env scripts/purge.ts",
+    "regions:derive": "tsx scripts/derive-regions.ts",
+    "eval": "tsx --env-file-if-exists=.env eval/run.ts"
+  },
+  "dependencies": {
+    "@google/genai": "3.6.1",
+    "@mediapipe/tasks-vision": "1.2.3",
+    "@node-rs/argon2": "2.2.2",
+    "drizzle-orm": "0.45.4",
+    "html-to-image": "1.11.13",
+    "next": "16.4.6",
+    "pino": "10.4.0",
+    "postgres": "3.4.9",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
+    "@playwright/test": "1.65.1",
+    "@types/node": "24.19.4",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "drizzle-kit": "0.31.11",
+    "eslint": "9.39.5",
+    "eslint-config-next": "16.4.6",
+    "fast-check": "4.11.0",
+    "prettier": "3.10.1",
+    "tsx": "4.23.15",
+    "typescript": "6.0.3",
+    "vitest": "5.1.2"
+  }
+}

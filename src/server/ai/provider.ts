@@ -1,0 +1,43 @@
+import type { Angle } from '@/domain/observation';
+
+/** Input for one analysis call. The image is a downscaled JPEG held in memory only. */
+export type AnalyzeInput = {
+  image: Buffer;
+  mimeType: 'image/jpeg';
+  angle: Angle;
+  signal: AbortSignal;
+  /** Test-only scenario selector, honoured by the mock provider only. */
+  mockScenario?: MockScenario;
+};
+
+export type TokenUsage = { inputTokens: number; outputTokens: number; thinkingTokens: number };
+
+/** What a provider returns: raw model text (validated by the caller) and token usage. */
+export type ProviderResult = { rawText: string; usage: TokenUsage };
+
+export interface SkinVisionProvider {
+  readonly name: 'mock' | 'gemini';
+  readonly model: string;
+  readonly promptVersion: string;
+  analyze(input: AnalyzeInput): Promise<ProviderResult>;
+}
+
+export const MOCK_SCENARIOS = [
+  'auto',
+  'clear',
+  'mild',
+  'severe',
+  'unusable',
+  'low_confidence',
+  'invalid_json',
+  'timeout',
+  'error',
+] as const;
+export type MockScenario = (typeof MOCK_SCENARIOS)[number];
+
+/** A transient failure that deserves one retry (network, 5xx, rate limit at the provider). */
+export class TransientProviderError extends Error {
+  override readonly name = 'TransientProviderError';
+}
+
+export const PROMPT_VERSION = 'skin_observation.v1';

@@ -1,67 +1,117 @@
 'use client';
 
-import type { Angle } from '@/domain/observation';
+import type { Angle } from '@/domain/taxonomy';
 import { downscaleSize, evaluateQuality, type Point3, type QualityReport } from '@/domain/quality';
 import type { Detector } from './landmarks';
 
-/** A photo held in browser memory only. `url` is an object URL that must be revoked on wipe. */
+/**
+ * Capture pipeline (owner feedback 2026-11-26, DECISIONS.md D072):
+ * - The preview shows a 3:4 centre crop of the camera (object-fit: cover). The captured photo uses
+ *   exactly that crop, so the result shows the same framing the customer saw.
+ * - The preview and the result are mirrored like a mirror; the photo sent to the AI is unmirrored, so
+ *   "left cheek" always means the person's own left. Landmarks are kept unmirrored and mirrored for display.
+ * Photos live in browser memory only; object URLs are revoked on wipe.
+ */
+
+export const CAPTURE_ASPECT = 3 / 4;
+
+export type Rect = { x: number; y: number; w: number; h: number };
+
 export type Capture = {
   angle: Angle;
+  /** Unmirrored JPEG (at most 1024 px, EXIF dropped by re-encoding) sent to the AI. */
   blob: Blob;
+  /** Mirrored JPEG object URL for display on the result and in the PDF. */
   url: string;
   width: number;
   height: number;
+  /** Unmirrored normalised landmarks of the captured crop. */
   landmarks: Point3[];
   report: QualityReport;
 };
 
-const METRIC_WIDTH = 480;
+/** Centre crop of a source with the given aspect (width / height), as object-fit: cover shows it. */
+export function coverCrop(srcW: number, srcH: number, aspect = CAPTURE_ASPECT): Rect {
+  if (srcW / srcH > aspect) {
+    const w = Math.round(srcH * aspect);
+    return { x: Math.round((srcW - w) / 2), y: 0, w, h: srcH };
+  }
+  const h = Math.round(srcW / aspect);
+  return { x: 0, y: Math.round((srcH - h) / 2), w: srcW, h };
+}
 
-/** Pixels of a source scaled to METRIC_WIDTH, for the quality metrics. */
-export function metricPixels(
+/** Draws the crop of a source into a new canvas of the given size, optionally mirrored. */
+export function drawCrop(
   src: CanvasImageSource,
+  crop: Rect,
   w: number,
   h: number,
-): { rgba: Uint8ClampedArray; width: number; height: number } {
-  const mw = Math.min(METRIC_WIDTH, w);
-  const mh = Math.round((h / w) * mw);
+  mirror = false,
+): HTMLCanvasElement {
   const c = document.createElement('canvas');
-  c.width = mw;
-  c.height = mh;
+  c.width = w;
+  c.height = h;
   const ctx = c.getContext('2d', { willReadFrequently: true })!;
-  ctx.drawImage(src, 0, 0, mw, mh);
-  const data = ctx.getImageData(0, 0, mw, mh).data;
+  if (mirror) {
+    ctx.translate(w, 0);
+    ctx.scale(-1, 1);
+  }
+  ctx.drawImage(src, crop.x, crop.y, crop.w, crop.h, 0, 0, w, h);
+  return c;
+}
+
+export function pixelsOf(c: HTMLCanvasElement): { rgba: Uint8ClampedArray; width: number; height: number } {
+  return {
+    rgba: c.getContext('2d', { willReadFrequently: true })!.getImageData(0, 0, c.width, c.height).data,
+    width: c.width,
+    height: c.height,
+  };
+}
+
+/** Live check: a small unmirrored crop, the same framing as the preview. */
+export function liveFrame(video: HTMLVideoElement, detector: Detector, angle: Angle) {
+  const crop = coverCrop(video.videoWidth, video.videoHeight);
+  const c = drawCrop(video, crop, 360, 480);
+  const faces = detector.detect(c, performance.now());
+  const report = evaluateQuality({ angle, faces, ...pixelsOf(c) });
   c.width = c.height = 0;
-  return { rgba: data, width: mw, height: mh };
+  return report;
 }
 
 /**
- * Draws the source to a canvas (unmirrored), downscales to at most 1024 px on the long edge, re-encodes
- * as JPEG quality 0.85 (this drops EXIF and location metadata), and runs the quality gate on the result.
+ * Shutter: grabs the current frame as an unmirrored still of the preview crop (at most 1024 px).
+ * The caller shows it mirrored at once (the freeze) and then processes this very still, so the photo
+ * used is exactly the frozen one.
  */
-export async function captureFrom(
-  src: CanvasImageSource,
-  w: number,
-  h: number,
+export function grabStill(video: HTMLVideoElement): HTMLCanvasElement {
+  const crop = coverCrop(video.videoWidth, video.videoHeight);
+  const size = downscaleSize(crop.w, crop.h, 1024);
+  return drawCrop(video, crop, size.w, size.h, false);
+}
+
+function toBlob(c: HTMLCanvasElement): Promise<Blob> {
+  return new Promise((resolve, reject) =>
+    c.toBlob((b) => (b ? resolve(b) : reject(new Error('encode'))), 'image/jpeg', 0.88),
+  );
+}
+
+/** Processes a still: landmarks, quality gate, unmirrored JPEG for the AI, mirrored JPEG for display. */
+export async function captureFromStill(
+  plain: HTMLCanvasElement,
   angle: Angle,
   detector: Detector,
 ): Promise<Capture> {
-  const size = downscaleSize(w, h, 1024);
-  const canvas = document.createElement('canvas');
-  canvas.width = size.w;
-  canvas.height = size.h;
-  canvas.getContext('2d')!.drawImage(src, 0, 0, size.w, size.h);
-  const faces = detector.detect(canvas, performance.now());
-  const px = metricPixels(canvas, size.w, size.h);
-  const report = evaluateQuality({ angle, faces, ...px });
-  const blob = await new Promise<Blob>((resolve, reject) =>
-    canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('encode'))), 'image/jpeg', 0.85),
-  );
-  canvas.width = canvas.height = 0;
+  const size = { w: plain.width, h: plain.height };
+  const mirrored = drawCrop(plain, { x: 0, y: 0, w: size.w, h: size.h }, size.w, size.h, true);
+  const faces = detector.detect(plain, performance.now());
+  const metric = drawCrop(plain, { x: 0, y: 0, w: size.w, h: size.h }, 360, 480);
+  const report = evaluateQuality({ angle, faces, ...pixelsOf(metric) });
+  const [blob, shown] = await Promise.all([toBlob(plain), toBlob(mirrored)]);
+  for (const c of [plain, mirrored, metric]) c.width = c.height = 0;
   return {
     angle,
     blob,
-    url: URL.createObjectURL(blob),
+    url: URL.createObjectURL(shown),
     width: size.w,
     height: size.h,
     landmarks: faces[0] ?? [],
@@ -69,16 +119,7 @@ export async function captureFrom(
   };
 }
 
-export const UPLOAD_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
-export const UPLOAD_MAX_BYTES = 10 * 1024 * 1024;
-
-/** Upload fallback: the same pipeline and checks as the camera. EXIF orientation is applied, then dropped. */
-export async function captureFromFile(file: File, angle: Angle, detector: Detector): Promise<Capture> {
-  if (!UPLOAD_TYPES.includes(file.type) || file.size > UPLOAD_MAX_BYTES) throw new Error('type');
-  const bmp = await createImageBitmap(file, { imageOrientation: 'from-image' });
-  try {
-    return await captureFrom(bmp, bmp.width, bmp.height, angle, detector);
-  } finally {
-    bmp.close();
-  }
+/** Mirrors normalised landmarks horizontally (for drawing on the mirrored display photo). */
+export function mirrorLandmarks(lm: readonly Point3[]): Point3[] {
+  return lm.map((p) => ({ x: 1 - p.x, y: p.y, z: p.z }));
 }

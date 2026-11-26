@@ -24,5 +24,7 @@ export const Errors = {
   photoLimit: () => new ApiError(429, 'PHOTO_LIMIT'),
   tooLarge: () => new ApiError(413, 'PAYLOAD_TOO_LARGE'),
   unsupportedMedia: () => new ApiError(415, 'UNSUPPORTED_MEDIA'),
-  storeRequired: () => new ApiError(409, 'STORE_REQUIRED'),
+  emailUnavailable: () => new ApiError(503, 'EMAIL_UNAVAILABLE'),
+  emailFailed: () => new ApiError(502, 'EMAIL_FAILED'),
+  emailLimit: () => new ApiError(429, 'EMAIL_LIMIT'),
 };

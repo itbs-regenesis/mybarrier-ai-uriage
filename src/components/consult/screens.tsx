@@ -4,79 +4,66 @@ import { useEffect, useRef, useState } from 'react';
 import * as copy from '@/copy/id';
 import { fill } from '@/copy/id';
 import { AGE_RANGES, type AgeRange } from '@/domain/questionnaire';
-import {
-  primaryButtonEnabled,
-  resolveConsentChoice,
-  type ConsentChoice,
-  type ConsentState,
-} from '@/domain/consent';
+import { canStartConsultation, resolveConsentChoice, type ConsentState } from '@/domain/consent';
+import { prefersReducedMotion, useParallax, useTilt } from '@/lib/effects';
 import { Illustration } from '../Illustration';
 
 /** Moves focus to the screen heading when a screen opens (screen reader and keyboard users). */
 export function useFocusHeading<T extends HTMLElement>() {
   const ref = useRef<T>(null);
   useEffect(() => {
-    ref.current?.focus();
+    ref.current?.focus({ preventScroll: true });
   }, []);
   return ref;
 }
 
-export function Welcome({
-  onStart,
-  tone,
-  setTone,
-}: {
-  onStart: () => void;
-  tone: number;
-  setTone: (n: number) => void;
-}) {
+export function Welcome({ onStart }: { onStart: () => void }) {
   const h = useFocusHeading<HTMLHeadingElement>();
+  const hero = useParallax<HTMLElement>();
   return (
-    <section className="hero fade-in" aria-labelledby="welcome-title">
+    <section className="hero page-enter" ref={hero} aria-labelledby="welcome-title">
+      <div className="hero-shine" aria-hidden="true" />
+      <div className="hero-drops" aria-hidden="true">
+        {Array.from({ length: 9 }, (_, i) => (
+          <i key={i} style={{ ['--i' as string]: i }} />
+        ))}
+      </div>
       <div className="hero-copy">
         <div className="eyebrow">{copy.welcome.eyebrow}</div>
         <h1 id="welcome-title" ref={h} tabIndex={-1}>
-          Skin Barrier
-          <br />
-          Check
+          <span className="hero-line">
+            {copy.welcome.titleTop} <span className="hero-gradient">{copy.welcome.titleBottom}</span>
+          </span>
         </h1>
-        <p>{copy.welcome.lead}</p>
-        <p className="small" style={{ fontSize: 15 }}>
-          {copy.welcome.duration}
-        </p>
+        <p className="hero-lead">{copy.welcome.lead}</p>
         <div>
-          <button className="btn btn-light" onClick={onStart} data-testid="start">
+          <button className="btn btn-light btn-xl btn-shine" onClick={onStart} data-testid="start">
             {copy.welcome.start}
+            <span aria-hidden="true" className="btn-arrow">
+              →
+            </span>
           </button>
         </div>
-        <div className="row" aria-label="Pilihan warna kulit ilustrasi" role="group">
-          {[1, 2, 3].map((n) => (
-            <button
-              key={n}
-              type="button"
-              aria-pressed={tone === n}
-              aria-label={`Warna kulit ilustrasi ${n}`}
-              onClick={() => setTone(n)}
-              style={{
-                width: 48,
-                height: 48,
-                borderRadius: '50%',
-                border: tone === n ? '3px solid #fff' : '2px solid rgba(255,255,255,.4)',
-                background: `var(--skin-${n})`,
-              }}
-            />
-          ))}
-        </div>
-        <p className="note">{copy.welcome.note}</p>
+        <p className="hero-note">{copy.welcome.note}</p>
       </div>
       <div className="hero-products" aria-hidden="true">
-        <img src="/assets/product-serum.png" alt="" />
-        <img src="/assets/product-gel.png" alt="" />
-        <img src="/assets/product-thermal.png" alt="" />
+        <div className="hero-glow" />
+        <img className="hp hp-1" src="/assets/product-serum.png" alt="" />
+        <img className="hp hp-2" src="/assets/product-gel.png" alt="" />
+        <img className="hp hp-3" src="/assets/product-thermal.png" alt="" />
       </div>
     </section>
   );
 }
+
+const CONSENT_ICONS: Record<string, string> = {
+  purpose: 'M9 12l2 2 4-4M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z',
+  data: 'M4 6h16M4 12h16M4 18h10',
+  photo: 'M4 8h3l2-3h6l2 3h3v11H4zM12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8z',
+  retention: 'M12 7v5l3 3M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z',
+  controller: 'M3 21h18M5 21V8l7-5 7 5v13M9 21v-6h6v6',
+  rights: 'M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z',
+};
 
 export function Consent({
   contact,
@@ -90,107 +77,139 @@ export function Consent({
   const [ticked, setTicked] = useState<ConsentState>({ a: false, b: false });
   const h = useFocusHeading<HTMLHeadingElement>();
   const c = copy.consent;
-  const choose = (choice: ConsentChoice) => onDone(resolveConsentChoice(choice, ticked));
+  const ready = canStartConsultation(ticked);
   return (
-    <section className="card fade-in" aria-labelledby="consent-title">
-      <div className="eyebrow">Langkah 1 · Privasi</div>
-      <h1 id="consent-title" className="title-lg" ref={h} tabIndex={-1}>
-        {c.title}
-      </h1>
-      <p className="lead">{c.intro}</p>
-      <div className="consent-grid">
-        <div className="card-soft">
-          <h3>{c.purposeTitle}</h3>
-          <p>{c.purpose}</p>
+    <section className="consent fit page-enter" aria-labelledby="consent-title">
+      <header className="consent-head">
+        <div className="consent-shield" aria-hidden="true">
+          <svg viewBox="0 0 24 24">
+            <path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z" />
+            <path d="M9 12l2 2 4-4" />
+          </svg>
         </div>
-        <div className="card-soft">
-          <h3>{c.notCollectedTitle}</h3>
-          <p>{c.notCollected}</p>
+        <div>
+          <div className="eyebrow">{c.eyebrow}</div>
+          <h1 id="consent-title" ref={h} tabIndex={-1}>
+            {c.title}
+          </h1>
+          <p>{c.intro}</p>
         </div>
-        <div className="card-soft">
-          <h3>{c.controllerTitle}</h3>
-          <p>{fill(c.controller, { contact })}</p>
-        </div>
-        <div className="card-soft">
-          <h3>{c.retentionTitle}</h3>
-          <p>{fill(c.retention, { months: retentionMonths })}</p>
-        </div>
-        <div className="card-soft" style={{ gridColumn: '1 / -1' }}>
-          <h3>{c.rightsTitle}</h3>
-          <p>{c.rights}</p>
-        </div>
+      </header>
+      <ul className="consent-items">
+        {c.items.map((i) => (
+          <li key={i.key}>
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d={CONSENT_ICONS[i.key]} />
+            </svg>
+            <div>
+              <strong>{i.title}</strong>
+              <span>{fill(i.text, { contact, months: retentionMonths })}</span>
+            </div>
+          </li>
+        ))}
+      </ul>
+      <div className="consent-checks">
+        <label className={`check ${ticked.a ? 'on' : ''}`}>
+          <input
+            type="checkbox"
+            checked={ticked.a}
+            onChange={(e) => setTicked({ ...ticked, a: e.target.checked })}
+            data-testid="consent-a"
+          />
+          <span>
+            <strong>{c.aLabel}</strong>
+            {c.aText}
+          </span>
+        </label>
+        <label className={`check ${ticked.b ? 'on' : ''}`}>
+          <input
+            type="checkbox"
+            checked={ticked.b}
+            onChange={(e) => setTicked({ ...ticked, b: e.target.checked })}
+            data-testid="consent-b"
+          />
+          <span>
+            <strong>{c.bLabel}</strong>
+            {c.bText}
+          </span>
+        </label>
       </div>
-      <label className="check">
-        <input
-          type="checkbox"
-          checked={ticked.a}
-          onChange={(e) => setTicked({ ...ticked, a: e.target.checked })}
-          data-testid="consent-a"
-        />
-        <span>
-          <strong>{c.aLabel}</strong>
-          {c.aText}
-        </span>
-      </label>
-      <label className="check">
-        <input
-          type="checkbox"
-          checked={ticked.b}
-          onChange={(e) => setTicked({ ...ticked, b: e.target.checked })}
-          data-testid="consent-b"
-        />
-        <span>
-          <strong>{c.bLabel}</strong>
-          {c.bText}
-        </span>
-      </label>
-      <p className="small" style={{ marginTop: 12 }}>
-        <a href="/privasi" target="_blank" rel="noopener">
+      <footer className="consent-foot">
+        <a href="/privasi" target="_blank" rel="noopener" className="link">
           {c.privacyLink}
         </a>
-      </p>
-      {!ticked.a && (
-        <p className="small muted" id="need-a">
-          {c.needA}
-        </p>
-      )}
-      <div className="row" style={{ marginTop: 16 }}>
-        <button
-          className="btn btn-primary"
-          disabled={!primaryButtonEnabled(ticked)}
-          aria-describedby={!ticked.a ? 'need-a' : undefined}
-          onClick={() => choose('agree')}
-          data-testid="consent-agree"
-        >
-          {c.agree}
-        </button>
-        <button
-          className="btn btn-secondary"
-          disabled={!ticked.a}
-          onClick={() => choose('agree_without_photo')}
-          data-testid="consent-no-photo"
-        >
-          {c.agreeWithoutPhoto}
-        </button>
-        <button className="btn btn-ghost" onClick={() => choose('decline')} data-testid="consent-decline">
-          {c.decline}
-        </button>
-      </div>
+        {!ready && (
+          <span className="consent-need" id="need-both">
+            {c.needBoth}
+          </span>
+        )}
+        <div className="row">
+          <button
+            className="btn btn-ghost"
+            onClick={() => onDone(resolveConsentChoice('decline', ticked))}
+            data-testid="consent-decline"
+          >
+            {c.decline}
+          </button>
+          <button
+            className="btn btn-primary btn-shine"
+            disabled={!ready}
+            aria-describedby={!ready ? 'need-both' : undefined}
+            onClick={() => onDone(resolveConsentChoice('agree', ticked))}
+            data-testid="consent-agree"
+          >
+            {c.agree}
+          </button>
+        </div>
+      </footer>
     </section>
   );
 }
 
-export function EndScreen({ title, body, onBack }: { title: string; body: string; onBack: () => void }) {
+export function EndScreen({
+  title,
+  body,
+  onBack,
+  label,
+  icon = 'check',
+  secondary,
+}: {
+  title: string;
+  body: string;
+  onBack: () => void;
+  label?: string;
+  icon?: 'check' | 'info';
+  secondary?: { label: string; onClick: () => void };
+}) {
   const h = useFocusHeading<HTMLHeadingElement>();
   return (
-    <section className="card fade-in" aria-labelledby="end-title" style={{ textAlign: 'center' }}>
+    <section className="card end-card page-enter" aria-labelledby="end-title">
+      <div className={`end-icon end-icon-${icon}`} aria-hidden="true">
+        <svg viewBox="0 0 24 24">
+          {icon === 'check' ? (
+            <path d="M20 6L9 17l-5-5" />
+          ) : (
+            <>
+              <circle cx="12" cy="12" r="9" />
+              <path d="M12 8v5M12 16.5v.5" />
+            </>
+          )}
+        </svg>
+      </div>
       <h1 id="end-title" className="title-lg" ref={h} tabIndex={-1}>
         {title}
       </h1>
-      <p className="lead">{body}</p>
-      <button className="btn btn-primary" onClick={onBack} data-testid="back-to-start">
-        {copy.consent.backToStart}
-      </button>
+      {body && <p className="lead">{body}</p>}
+      <div className="end-actions">
+        {secondary && (
+          <button className="btn btn-ghost" onClick={secondary.onClick} data-testid="end-secondary">
+            {secondary.label}
+          </button>
+        )}
+        <button className="btn btn-primary btn-shine" onClick={onBack} data-testid="back-to-start">
+          {label ?? copy.consent.backToStart}
+        </button>
+      </div>
     </section>
   );
 }
@@ -206,33 +225,42 @@ export function AgeStep({
 }) {
   const h = useFocusHeading<HTMLHeadingElement>();
   return (
-    <section className="card fade-in" aria-labelledby="age-title">
-      <div className="eyebrow">Langkah 2 · Usia</div>
+    <section className="card page-enter" aria-labelledby="age-title">
+      <div className="eyebrow">{copy.age.eyebrow}</div>
       <h1 id="age-title" className="title-lg" ref={h} tabIndex={-1}>
         {copy.age.title}
       </h1>
       <p className="muted">{copy.age.subtitle}</p>
       <div className="choices" role="group" aria-labelledby="age-title">
-        <button className="answer" onClick={onMinor} data-testid="age-under18">
-          {copy.age.under18}
-        </button>
-        {AGE_RANGES.map((a) => (
-          <button key={a} className="answer" onClick={() => onPick(a)} data-testid={`age-${a}`}>
+        {AGE_RANGES.map((a, i) => (
+          <button
+            key={a}
+            className="answer"
+            style={{ ['--d' as string]: i }}
+            onClick={() => onPick(a)}
+            data-testid={`age-${a}`}
+          >
+            <span className="radio" aria-hidden="true" />
             {copy.age.ranges[a]}
           </button>
         ))}
+        <button
+          className="answer answer-muted"
+          style={{ ['--d' as string]: AGE_RANGES.length }}
+          onClick={onMinor}
+          data-testid="age-under18"
+        >
+          <span className="radio" aria-hidden="true" />
+          {copy.age.under18}
+        </button>
       </div>
       <div className="row" style={{ marginTop: 18 }}>
         <button className="btn btn-ghost" onClick={onBack}>
-          {copy.quiz.previous}
+          ← {copy.quiz.previous}
         </button>
       </div>
     </section>
   );
-}
-
-function prefersReducedMotion(): boolean {
-  return typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
 
 export function Quiz({
@@ -250,20 +278,21 @@ export function Quiz({
   const [picked, setPicked] = useState<number | undefined>(answers[index]);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const h = useRef<HTMLHeadingElement>(null);
+  const tilt = useTilt<HTMLDivElement>(10);
   useEffect(() => {
-    h.current?.focus();
+    h.current?.focus({ preventScroll: true });
     return () => {
       if (timer.current) clearTimeout(timer.current);
     };
-  }, [index, answers]);
+  }, [index]);
   const pick = (i: number) => {
     setPicked(i);
     if (timer.current) clearTimeout(timer.current);
-    timer.current = setTimeout(() => onAnswer(index, i), prefersReducedMotion() ? 250 : 450);
+    timer.current = setTimeout(() => onAnswer(index, i), prefersReducedMotion() ? 250 : 480);
   };
   const total = copy.questions.length;
   return (
-    <section className="fade-in" key={index} aria-labelledby="q-title">
+    <section className="quiz page-enter" aria-labelledby="q-title">
       <div
         className="progress"
         role="progressbar"
@@ -276,17 +305,14 @@ export function Quiz({
           <span key={i} className={i < index ? 'done' : i === index ? 'current' : ''} />
         ))}
       </div>
-      <div className="card">
+      <div className="card quiz-card">
         <div className="question">
-          <Illustration name={q.illustration} label={q.alt} className="illus float" />
+          <div className="illus-wrap tilt" ref={tilt}>
+            <Illustration name={q.illustration} label={q.alt} className="illus" />
+          </div>
           <div>
-            <div className="eyebrow">{fill(copy.quiz.counter, { n: index + 1, total })}</div>
-            <h1
-              id="q-title"
-              ref={h}
-              tabIndex={-1}
-              style={{ fontSize: 'clamp(22px, 3vw, 32px)', marginTop: 6 }}
-            >
+            <div className="counter">{fill(copy.quiz.counter, { n: index + 1, total })}</div>
+            <h1 id="q-title" ref={h} tabIndex={-1} className="q-text">
               {q.text}
             </h1>
           </div>
@@ -296,6 +322,7 @@ export function Quiz({
             <button
               key={i}
               className="answer"
+              style={{ ['--d' as string]: i }}
               aria-pressed={picked === i}
               onClick={() => pick(i)}
               data-testid={`opt-${i}`}
@@ -305,9 +332,9 @@ export function Quiz({
             </button>
           ))}
         </div>
-        <div className="row" style={{ marginTop: 22 }}>
+        <div className="navrow">
           <button className="btn btn-secondary" onClick={onBack} data-testid="quiz-back">
-            {copy.quiz.previous}
+            ← {copy.quiz.previous}
           </button>
         </div>
       </div>
@@ -324,110 +351,53 @@ export function SafetyStep({
 }) {
   const h = useFocusHeading<HTMLHeadingElement>();
   return (
-    <section className="card fade-in" aria-labelledby="safety-title">
+    <section className="card page-enter" aria-labelledby="safety-title">
       <h1 id="safety-title" className="title-md" ref={h} tabIndex={-1}>
         {copy.safety.text}
       </h1>
       <div className="answers">
         <button className="answer" onClick={() => onAnswer(false)}>
+          <span className="radio" aria-hidden="true" />
           {copy.safety.no}
         </button>
         <button className="answer" onClick={() => onAnswer(true)}>
+          <span className="radio" aria-hidden="true" />
           {copy.safety.yes}
         </button>
       </div>
       <button className="btn btn-secondary" style={{ marginTop: 18 }} onClick={onBack}>
-        {copy.quiz.previous}
+        ← {copy.quiz.previous}
       </button>
     </section>
   );
 }
 
-export function PhotoChoice({
-  available,
-  reason,
-  onPhoto,
-  onSkip,
-}: {
-  available: boolean;
-  reason: 'offline' | 'ai' | null;
-  onPhoto: () => void;
-  onSkip: () => void;
-}) {
-  const h = useFocusHeading<HTMLHeadingElement>();
-  return (
-    <section className="card fade-in" aria-labelledby="pc-title">
-      <div className="eyebrow">Foto opsional</div>
-      <h1 id="pc-title" className="title-lg" ref={h} tabIndex={-1}>
-        {copy.photo.choiceTitle}
-      </h1>
-      <p className="lead">{copy.photo.choiceBody}</p>
-      {!available && (
-        <p className="notice info" role="status">
-          {reason === 'offline' ? copy.photo.unavailableOffline : copy.photo.unavailableAi}
-        </p>
-      )}
-      <div className="row" style={{ marginTop: 18 }}>
-        {available && (
-          <button className="btn btn-primary" onClick={onPhoto} data-testid="photo-add">
-            {copy.photo.addPhoto}
-          </button>
-        )}
-        <button
-          className={available ? 'btn btn-secondary' : 'btn btn-primary'}
-          onClick={onSkip}
-          data-testid="photo-skip"
-        >
-          {copy.photo.skipPhoto}
-        </button>
-      </div>
-    </section>
-  );
-}
-
-export function PhotoConsent({ onAgree, onSkip }: { onAgree: () => void; onSkip: () => void }) {
-  const [ok, setOk] = useState(false);
-  const h = useFocusHeading<HTMLHeadingElement>();
-  return (
-    <section className="card fade-in" aria-labelledby="pb-title">
-      <h1 id="pb-title" className="title-md" ref={h} tabIndex={-1}>
-        {copy.photo.consentBTitle}
-      </h1>
-      <label className="check">
-        <input
-          type="checkbox"
-          checked={ok}
-          onChange={(e) => setOk(e.target.checked)}
-          data-testid="photo-consent-b"
-        />
-        <span>
-          <strong>{copy.consent.bLabel}</strong>
-          {copy.consent.bText}
-        </span>
-      </label>
-      <div className="row" style={{ marginTop: 16 }}>
-        <button
-          className="btn btn-primary"
-          disabled={!ok}
-          onClick={onAgree}
-          data-testid="photo-consent-agree"
-        >
-          {copy.photo.consentBConfirm}
-        </button>
-        <button className="btn btn-secondary" onClick={onSkip}>
-          {copy.photo.skipPhoto}
-        </button>
-      </div>
-    </section>
-  );
-}
-
 export function Analyzing() {
+  const [i, setI] = useState(0);
+  useEffect(() => {
+    const t = setInterval(() => setI((x) => (x + 1) % copy.analyzing.messages.length), 1800);
+    return () => clearInterval(t);
+  }, []);
   return (
-    <section className="card fade-in" aria-live="polite" aria-busy="true" style={{ textAlign: 'center' }}>
-      <div className="pulse" aria-hidden="true" />
+    <section className="card analyzing page-enter" aria-live="polite" aria-busy="true">
+      <div className="scanner" aria-hidden="true">
+        <svg viewBox="0 0 120 150">
+          <ellipse cx="60" cy="72" rx="42" ry="54" />
+          <path d="M40 66q6-4 12 0M68 66q6-4 12 0M60 74q-3 9 2 11M48 98q12 8 24 0" />
+        </svg>
+        <i className="scan-line" />
+        <span className="scan-ring r1" />
+        <span className="scan-ring r2" />
+      </div>
       <h1 className="title-md">{copy.analyzing.title}</h1>
-      <p className="muted">{copy.analyzing.body}</p>
+      <p className="muted analyzing-msg" key={i}>
+        {copy.analyzing.messages[i]}
+      </p>
+      <div className="dots" aria-hidden="true">
+        <i />
+        <i />
+        <i />
+      </div>
     </section>
   );
 }

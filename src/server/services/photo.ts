@@ -6,12 +6,11 @@ import { aiUsage, consultations, photoAnalyses } from '../db/schema';
 import { env } from '../env';
 import { Errors } from '../http/errors';
 import { logger } from '../logger';
-import type { SessionUser } from '../auth/sessions';
 import { provider } from '../ai';
 import { estimateCostUsd, runAnalysis } from '../ai/pipeline';
 import type { MockScenario } from '../ai/provider';
 import { getSettings } from './settings';
-import { hasPhotoConsent, loadOwned } from './consultations';
+import { hasPhotoConsent, loadConsultation } from './consultations';
 
 export const MAX_IMAGE_BYTES = 3 * 1024 * 1024;
 
@@ -66,8 +65,8 @@ export type AnalyzeRequest = {
  * Analyses one photo. The image lives only in this function's memory: it is never written to disk,
  * logs, or the database, and is released when the call returns. Only the validated observation is stored.
  */
-export async function analyzePhoto(user: SessionUser, req: AnalyzeRequest) {
-  const c = await loadOwned(req.consultationId, user);
+export async function analyzePhoto(req: AnalyzeRequest) {
+  const c = await loadConsultation(req.consultationId);
   if (!(await hasPhotoConsent(c.id))) throw Errors.photoConsentRequired();
   if (req.mimeType !== 'image/jpeg' || !isJpeg(req.image)) throw Errors.unsupportedMedia();
   if (req.image.length > MAX_IMAGE_BYTES) throw Errors.tooLarge();

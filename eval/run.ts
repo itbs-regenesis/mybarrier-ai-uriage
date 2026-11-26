@@ -3,7 +3,7 @@ import path from 'node:path';
 import { GeminiProvider } from '../src/server/ai/gemini';
 import { estimateCostUsd, runAnalysis } from '../src/server/ai/pipeline';
 import { PROMPT_VERSION } from '../src/server/ai/provider';
-import { parseCsv } from '../scripts/import-stores';
+import { parseCsv } from '../scripts/lib/csv';
 import { evaluateModel, toMarkdown, type Label, type PhotoMeta, type Run } from './metrics';
 
 /**

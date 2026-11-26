@@ -1,41 +1,41 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import type { Finding } from '@/domain/findings';
-import type { Angle } from '@/domain/observation';
+import type { Angle } from '@/domain/taxonomy';
 import type { Point3 } from '@/domain/quality';
 import { drawOverlay } from '@/lib/overlay';
+import { mirrorLandmarks } from '@/lib/image';
 
 type Props = {
   url: string;
   width: number;
   height: number;
   angle: Angle;
+  /** Unmirrored landmarks; the display photo is mirrored, so they are mirrored here too. */
   landmarks: Point3[];
   findings: Finding[];
   show: boolean;
-  caption: { title: string; text: string };
+  alt: string;
+  labelFor: (f: Finding) => string;
 };
 
-/** The unmodified photo with a separate canvas layer for annotations (toggle hides the layer). */
-export function PhotoOverlay({ url, width, height, angle, landmarks, findings, show, caption }: Props) {
+/** The unmodified (mirrored) photo with a separate canvas layer for annotations. */
+export function PhotoOverlay({ url, width, height, angle, landmarks, findings, show, alt, labelFor }: Props) {
   const ref = useRef<HTMLCanvasElement>(null);
+  const shown = useMemo(() => mirrorLandmarks(landmarks), [landmarks]);
   useEffect(() => {
     const c = ref.current;
-    if (!c) return;
-    const ctx = c.getContext('2d');
-    if (!ctx) return;
-    if (show && landmarks.length > 0) drawOverlay(ctx, { width, height, angle, landmarks, findings });
+    const ctx = c?.getContext('2d');
+    if (!c || !ctx) return;
+    if (show && shown.length > 0)
+      drawOverlay(ctx, { width, height, angle, landmarks: shown, findings, labelFor });
     else ctx.clearRect(0, 0, width, height);
-  }, [show, width, height, angle, landmarks, findings]);
+  }, [show, width, height, angle, shown, findings, labelFor]);
   return (
-    <figure className="photo-tile" style={{ margin: 0 }}>
-      <img src={url} alt={`Foto ${caption.title}`} width={width} height={height} />
+    <div className="photo-frame" style={{ aspectRatio: `${width} / ${height}` }}>
+      <img src={url} alt={alt} width={width} height={height} />
       <canvas ref={ref} width={width} height={height} aria-hidden="true" />
-      <figcaption className="caption">
-        <strong>{caption.title}</strong>
-        {caption.text}
-      </figcaption>
-    </figure>
+    </div>
   );
 }

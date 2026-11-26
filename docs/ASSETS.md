@@ -31,6 +31,7 @@ Question illustrations (`q1-tight`, `q2-redness`, `q3-sting`, `q4-flaking`, `q5-
 |---|---|---|---|---|
 | `public/vendor/mediapipe/face_landmarker.task` (committed, 3,758,596 B) | https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task | float16, version 1 | Apache-2.0 (MediaPipe model card) | SHA-256 `64184e229b263107bc2b804c6625db1341ff2bb731874b0bcc2fe6544e0bc9ff`, checked by `scripts/vendor-mediapipe.mjs` at every build |
 | `public/vendor/mediapipe/wasm/vision_wasm_internal.{js,wasm}` (copied at build time, not committed) | npm `@mediapipe/tasks-vision` | 1.2.3 | Apache-2.0 | from `package-lock.json` |
+| Jost variable font (`woff2`, bundled by Next from `node_modules`, served from our origin) | npm `@fontsource-variable/jost` (Jost by indestructible type*) | 5.3.0 | SIL Open Font License 1.1 | from `package-lock.json` |
 
 ## Test fixtures
 

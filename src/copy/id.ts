@@ -1,11 +1,12 @@
 /**
  * ALL customer-facing and DA-facing Indonesian text, and the consent text. Single source of truth.
- * Register: formal Indonesian ("Anda"), skincare terms kept in English where natural.
- * Pending CMP, Brand, Regulatory, and Legal review (docs/OPEN_ITEMS.md O04, O06, O07, O08, O10).
+ * Register (owner request 2026-11-26): warm and close ("kamu") in the experience; professional
+ * ("Anda") in the consent and the privacy notice. Skincare terms stay in English where natural.
+ * Pending CMP, Brand, Regulatory, and Legal review (docs/OPEN_ITEMS.md).
  * Placeholders in braces, for example {months}, are filled by `fill()`.
  */
 import type { Concern, Profile } from '@/domain/questionnaire';
-import type { ObservationType, RegionKey, Angle } from '@/domain/observation';
+import type { ObservationType, RegionKey, Angle } from '@/domain/taxonomy';
 import type { ProductKey, RecommendationVariant } from '@/domain/recommendation';
 import type { StepType } from '@/domain/routine';
 import type { QualityIssueKey } from '@/domain/quality';
@@ -16,85 +17,80 @@ export function fill(template: string, values: Record<string, string | number>):
 }
 
 export const app = {
-  name: 'Skin Barrier Check',
+  name: 'AI-Based Skin Barrier Analysis',
   brand: 'URIAGE Eau Thermale',
-  topMeta: 'Guardian · Skin Barrier Check',
-  footer: 'URIAGE Eau Thermale · Skin Barrier Check · Konsultasi edukatif di Guardian',
-  draftBanner:
-    'DRAFT, belum disetujui Legal. Teks persetujuan masih menunggu persetujuan Legal; pilot belum boleh dimulai.',
+  footer: 'URIAGE Eau Thermale · AI-Based Skin Barrier Analysis',
   skipToContent: 'Lewati ke konten utama',
-  loading: 'Memuat…',
-  offline:
-    'Anda sedang offline. Konsultasi tanpa foto tetap dapat dilakukan; data akan dikirim saat koneksi kembali.',
-  backOnline: 'Koneksi kembali. Data yang tertunda sedang dikirim.',
-  pendingSync: '{count} data menunggu dikirim',
-};
-
-export const auth = {
-  title: 'Masuk Dermo Advisor',
-  subtitle: 'Masuk sekali untuk perangkat ini, lalu pilih toko.',
-  username: 'Nama pengguna',
-  password: 'Kata sandi',
-  submit: 'Masuk',
-  logout: 'Keluar',
-  invalid: 'Nama pengguna atau kata sandi salah.',
-  locked: 'Terlalu banyak percobaan. Silakan coba lagi dalam beberapa menit.',
-  storeTitle: 'Pilih toko',
-  storeSubtitle: 'Toko yang dipilih akan diingat di perangkat ini.',
-  storeConfirm: 'Gunakan toko ini',
-  noStores: 'Akun Anda belum ditautkan ke toko mana pun. Hubungi admin.',
-  startConsultation: 'Mulai Konsultasi',
-  changeStore: 'Ganti toko',
-  adminArea: 'Halaman Admin',
-  signedInAs: 'Masuk sebagai {name}',
-  storeLabel: 'Toko: {store}',
+  draftBanner:
+    'DRAFT: teks persetujuan belum disetujui Legal. Pilot dengan pelanggan sungguhan belum boleh dimulai.',
+  offline: 'Koneksi internet sedang terputus. Data akan dikirim otomatis begitu koneksi kembali.',
 };
 
 export const welcome = {
-  eyebrow: 'URIAGE · Guardian In-Store Experience',
-  title: 'Skin Barrier Check',
-  lead: 'Kenali kondisi kenyamanan skin barrier Anda hari ini dan dapatkan rekomendasi routine URIAGE yang sederhana.',
-  duration: 'Sekitar 3 sampai 5 menit · Foto bersifat opsional',
-  start: 'Mulai',
-  note: 'Konsultasi skincare edukatif. Alat ini tidak mendiagnosis kondisi medis.',
+  eyebrow: 'URIAGE · AI Skin Analysis',
+  titleTop: 'Skin Barrier',
+  titleBottom: 'Analysis',
+  lead: 'Jawab beberapa pertanyaan singkat dan ambil tiga foto wajah. AI kami akan membaca kondisi skin barrier kamu dan menyiapkan routine URIAGE yang paling pas untukmu.',
+  start: 'Mulai Analisis',
+  note: 'Analisis visual dan edukatif, bukan diagnosis medis.',
 };
 
 /**
- * DRAFT consent text v0.1 for Legal review (prompt 10.1). The full text, joined, is stored in
- * `consent_versions` with its SHA-256. Changing any word here requires a new version.
+ * DRAFT consent text v0.2 for Legal review (prompt 10.1, updated for the mandatory photo step, D067).
+ * The full text, joined, is stored in `consent_versions` with its SHA-256. Changing any word here
+ * requires a new version.
  */
 export const consent = {
-  version: '0.1-draft',
-  title: 'Persetujuan Anda',
+  version: '0.2-draft',
+  eyebrow: 'Privasi dan Persetujuan',
+  title: 'Persetujuan Pemrosesan Data Pribadi',
   intro:
-    'Sebelum memulai, mohon baca ringkasan berikut. Anda dapat menyetujui konsultasi tanpa foto saja, atau sekaligus menyetujui analisis foto.',
-  purposeTitle: 'Tujuan',
-  purpose:
-    'Memberikan penilaian visual dan edukatif tentang kenyamanan skin barrier serta rekomendasi routine URIAGE, dan menyusun analisis layanan secara agregat (tanpa identitas).',
-  notCollectedTitle: 'Yang tidak kami kumpulkan',
-  notCollected: 'Kami tidak meminta nama, nomor telepon, email, alamat, atau identitas lain Anda.',
-  controllerTitle: 'Pengendali data',
-  controller: 'PT Regenesis Indonesia, bekerja sama dengan URIAGE. Kontak: {contact}.',
-  retentionTitle: 'Lama penyimpanan',
-  retention:
-    'Jawaban, profil kulit, dan hasil analisis terstruktur disimpan paling lama {months} bulan, kemudian dihapus. Foto wajah tidak pernah disimpan.',
-  rightsTitle: 'Hak Anda',
-  rights:
-    'Anda dapat menarik persetujuan dan meminta penghapusan data kapan saja melalui Dermo Advisor atau kontak di atas, menggunakan kode penghapusan yang tertera pada hasil.',
-  aLabel: 'Persetujuan A (wajib untuk melanjutkan)',
+    'Sebelum analisis dimulai, mohon tinjau ringkasan pemrosesan data berikut. Analisis hanya dapat dilanjutkan setelah kedua persetujuan diberikan.',
+  items: [
+    {
+      key: 'purpose',
+      title: 'Tujuan',
+      text: 'Penilaian visual dan edukatif atas kondisi skin barrier, rekomendasi routine URIAGE, serta analisis layanan secara agregat dan anonim.',
+    },
+    {
+      key: 'data',
+      title: 'Data yang diproses',
+      text: 'Rentang usia, jawaban kuesioner, tiga foto wajah, dan hasil analisis. Kami tidak meminta nama, nomor telepon, atau alamat.',
+    },
+    {
+      key: 'photo',
+      title: 'Foto wajah',
+      text: 'Foto dianalisis oleh layanan AI pihak ketiga (Google Gemini) dan dapat diproses di luar Indonesia. Foto tidak disimpan oleh kami.',
+    },
+    {
+      key: 'retention',
+      title: 'Penyimpanan',
+      text: 'Hanya hasil analisis terstruktur yang disimpan, paling lama {months} bulan, lalu dihapus secara otomatis.',
+    },
+    {
+      key: 'controller',
+      title: 'Pengendali data',
+      text: 'PT Regenesis Indonesia, bekerja sama dengan URIAGE. Kontak: {contact}.',
+    },
+    {
+      key: 'rights',
+      title: 'Hak Anda',
+      text: 'Anda dapat menarik persetujuan dan meminta penghapusan data kapan saja melalui kontak di atas.',
+    },
+  ],
+  aLabel: 'Persetujuan pemrosesan data analisis',
   aText:
-    'Saya menyetujui pemrosesan jawaban kuesioner dan profil kulit yang dihasilkan untuk konsultasi ini, serta untuk analisis layanan secara agregat oleh PT Regenesis Indonesia dan URIAGE.',
-  bLabel: 'Persetujuan B (hanya untuk analisis foto, dapat diberikan nanti)',
+    'Saya menyetujui pemrosesan rentang usia, jawaban kuesioner, dan profil kulit yang dihasilkan untuk analisis ini, serta penggunaannya dalam analisis layanan secara agregat dan anonim.',
+  bLabel: 'Persetujuan foto wajah dan analisis AI',
   bText:
-    'Saya menyetujui pengambilan foto wajah saya dan pengiriman foto tersebut ke layanan AI cloud pihak ketiga (Google) untuk dianalisis, yang mungkin diproses di luar Indonesia. Foto tidak disimpan oleh kami; hanya hasil analisis terstruktur yang disimpan. Foto wajah termasuk data biometrik.',
-  privacyLink: 'Baca pemberitahuan privasi lengkap',
-  agree: 'Saya Setuju dan Lanjutkan',
-  agreeWithoutPhoto: 'Lanjut Tanpa Foto',
+    'Saya menyetujui pengambilan tiga foto wajah saya dan pengirimannya ke layanan AI pihak ketiga (Google Gemini) untuk dianalisis, yang dapat diproses di luar Indonesia. Saya memahami bahwa foto wajah termasuk data biometrik, foto tidak disimpan, dan hanya hasil analisis terstruktur yang disimpan.',
+  privacyLink: 'Baca kebijakan privasi lengkap',
+  agree: 'Setuju dan Lanjutkan',
   decline: 'Tidak Setuju',
-  needA: 'Centang Persetujuan A untuk melanjutkan.',
-  declinedTitle: 'Terima kasih',
+  needBoth: 'Kedua persetujuan diperlukan untuk melanjutkan analisis.',
+  declinedTitle: 'Terima kasih sudah mampir',
   declinedBody:
-    'Tidak ada data yang disimpan. Dermo Advisor tetap dapat membantu Anda memilih produk secara langsung tanpa menggunakan alat ini.',
+    'Tidak apa-apa, tidak ada data yang kami simpan. Dermo Advisor kami tetap siap membantu kamu memilih produk yang cocok secara langsung.',
   backToStart: 'Kembali ke awal',
 };
 
@@ -103,19 +99,16 @@ export function consentFullText(): string {
   return [
     `${c.title} (versi ${c.version})`,
     c.intro,
-    `${c.purposeTitle}: ${c.purpose}`,
-    `${c.notCollectedTitle}: ${c.notCollected}`,
-    `${c.controllerTitle}: ${c.controller}`,
-    `${c.retentionTitle}: ${c.retention}`,
-    `${c.rightsTitle}: ${c.rights}`,
+    ...c.items.map((i) => `${i.title}: ${i.text}`),
     `${c.aLabel}: ${c.aText}`,
     `${c.bLabel}: ${c.bText}`,
   ].join('\n\n');
 }
 
 export const age = {
-  title: 'Berapa rentang usia Anda?',
-  subtitle: 'Kami hanya mencatat rentang usia, bukan tanggal lahir.',
+  eyebrow: 'Sebelum mulai',
+  title: 'Berapa usiamu saat ini?',
+  subtitle: 'Cukup pilih rentangnya saja, ya.',
   under18: 'Di bawah 18 tahun',
   ranges: {
     '18-24': '18 sampai 24 tahun',
@@ -124,9 +117,9 @@ export const age = {
     '45-54': '45 sampai 54 tahun',
     '55+': '55 tahun ke atas',
   },
-  minorTitle: 'Terima kasih atas minat Anda',
+  minorTitle: 'Terima kasih sudah tertarik!',
   minorBody:
-    'Skin Barrier Check ditujukan untuk pelanggan berusia 18 tahun ke atas. Tidak ada foto yang diambil dan tidak ada data yang disimpan. Untuk pertanyaan seputar kulit, silakan berkonsultasi dengan dokter atau bertanya bersama orang tua atau wali Anda.',
+    'Analisis ini khusus untuk usia 18 tahun ke atas, jadi kita berhenti di sini dulu ya. Tidak ada data yang disimpan. Kalau ada pertanyaan seputar kulit, ajak orang tua atau walimu untuk berkonsultasi dengan dokter.',
 };
 
 export type QuestionCopy = {
@@ -136,44 +129,44 @@ export type QuestionCopy = {
   alt: string;
 };
 
-/** Formal Indonesian translation of the six prototype questions; option order and meaning unchanged. */
+/** The six prototype questions in a warm register; option order and meaning unchanged. */
 export const questions: QuestionCopy[] = [
   {
-    text: 'Setelah mencuci muka, seberapa sering kulit Anda terasa tertarik (tight) atau tidak nyaman?',
-    options: ['Tidak pernah atau jarang', 'Kadang-kadang', 'Sering', 'Hampir setiap kali'],
+    text: 'Setelah cuci muka, seberapa sering kulitmu terasa tertarik (tight) atau kurang nyaman?',
+    options: ['Hampir tidak pernah', 'Kadang-kadang', 'Cukup sering', 'Hampir setiap kali'],
     illustration: 'q1-tight',
-    alt: 'Ilustrasi wajah dengan garis ketegangan di pipi, menggambarkan kulit terasa tertarik setelah mencuci muka',
+    alt: 'Ilustrasi wajah dengan garis ketegangan di pipi, menggambarkan kulit terasa tertarik setelah cuci muka',
   },
   {
-    text: 'Seberapa mudah kulit Anda menjadi kemerahan (redness), terasa panas, gatal, atau iritasi?',
-    options: ['Jarang', 'Sesekali', 'Sering', 'Sangat mudah'],
+    text: 'Seberapa mudah kulitmu jadi kemerahan, terasa panas, gatal, atau iritasi?',
+    options: ['Jarang sekali', 'Sesekali', 'Cukup sering', 'Sangat mudah'],
     illustration: 'q2-redness',
-    alt: 'Ilustrasi wajah dengan pipi berwarna kemerahan dan tanda rasa panas',
+    alt: 'Ilustrasi wajah dengan pipi kemerahan dan gelombang panas',
   },
   {
-    text: 'Apakah produk skincare pernah terasa perih (stinging) atau tidak nyaman saat dioleskan?',
-    options: ['Tidak', 'Kadang-kadang', 'Sering', 'Sangat sering'],
+    text: 'Pernahkah skincare terasa perih (stinging) atau kurang nyaman saat kamu pakai?',
+    options: ['Tidak pernah', 'Kadang-kadang', 'Cukup sering', 'Sangat sering'],
     illustration: 'q3-sting',
-    alt: 'Ilustrasi tetesan produk skincare di pipi dengan tanda rasa perih',
+    alt: 'Ilustrasi tetesan skincare di pipi dengan tanda rasa perih',
   },
   {
-    text: 'Seberapa sering Anda melihat area kulit yang kering, kasar, atau mengelupas (flaking)?',
-    options: ['Jarang', 'Kadang-kadang', 'Sering', 'Sangat sering'],
+    text: 'Seberapa sering kamu menemukan area kulit yang kering, kasar, atau mengelupas (flaking)?',
+    options: ['Jarang sekali', 'Kadang-kadang', 'Cukup sering', 'Sangat sering'],
     illustration: 'q4-flaking',
     alt: 'Ilustrasi wajah dengan serpihan kecil kulit kering di pipi dan dagu',
   },
   {
-    text: 'Apakah belakangan ini kulit Anda mengalami stres karena cuaca, AC, prosedur perawatan, atau mencoba skincare baru?',
-    options: ['Tidak juga', 'Sedikit', 'Ya', 'Sangat'],
+    text: 'Belakangan ini, apakah kulitmu sempat "stres" karena cuaca, AC, perawatan wajah, atau mencoba skincare baru?',
+    options: ['Tidak juga', 'Sedikit', 'Ya', 'Sangat terasa'],
     illustration: 'q5-stress',
     alt: 'Ilustrasi wajah dikelilingi matahari, hembusan AC, dan botol skincare baru',
   },
   {
-    text: 'Apa keluhan utama kulit Anda hari ini?',
+    text: 'Apa yang paling ingin kamu perbaiki dari kulitmu saat ini?',
     options: [
-      'Skin barrier atau kulit sensitif',
-      'Blemish atau kulit rentan berjerawat',
-      'Dark spot atau warna kulit tidak merata',
+      'Skin barrier dan kulit sensitif',
+      'Blemish dan kulit rentan berjerawat',
+      'Dark spot dan warna kulit tidak merata',
       'Kulit kering atau sangat kering',
     ],
     illustration: 'q6-concern',
@@ -182,11 +175,11 @@ export const questions: QuestionCopy[] = [
 ];
 
 export const safety = {
-  text: 'Apakah saat ini Anda mengalami nyeri, perdarahan, bengkak, atau ruam yang menyebar dengan cepat pada kulit wajah?',
+  text: 'Saat ini, apakah kulit wajahmu terasa nyeri, berdarah, bengkak, atau ada ruam yang menyebar dengan cepat?',
   yes: 'Ya',
   no: 'Tidak',
   notice:
-    'Karena Anda menyebutkan keluhan seperti nyeri, perdarahan, bengkak, atau ruam yang menyebar, kami menyarankan Anda berkonsultasi dengan dokter.',
+    'Karena kamu menyebutkan keluhan seperti nyeri, perdarahan, bengkak, atau ruam yang menyebar, sebaiknya periksakan ke dokter, ya.',
 };
 
 export const quiz = {
@@ -196,81 +189,82 @@ export const quiz = {
 };
 
 export const photo = {
-  choiceTitle: 'Tambahkan analisis foto?',
-  choiceBody:
-    'Tiga foto (depan, kiri, kanan) dapat membantu memperjelas hasil. Foto bersifat opsional; hasil tetap tersedia dari jawaban Anda.',
-  addPhoto: 'Tambahkan analisis foto',
-  skipPhoto: 'Lanjut tanpa foto',
-  consentBTitle: 'Persetujuan analisis foto',
-  consentBConfirm: 'Saya Setuju, Ambil Foto',
-  unavailableOffline: 'Analisis foto memerlukan koneksi internet. Silakan lanjut tanpa foto.',
-  unavailableAi: 'Analisis foto sementara tidak tersedia. Silakan lanjut tanpa foto.',
-  angles: { front: 'Depan', left: 'Sisi kiri', right: 'Sisi kanan' } satisfies Record<Angle, string>,
+  stepLabel: 'Foto {n} dari 3',
+  angles: { front: 'Wajah depan', left: 'Sisi kiri', right: 'Sisi kanan' } satisfies Record<Angle, string>,
   angleInstruction: {
-    front: 'Hadapkan wajah lurus ke kamera.',
-    left: 'Putar kepala perlahan ke kanan Anda sehingga pipi kiri terlihat.',
-    right: 'Putar kepala perlahan ke kiri Anda sehingga pipi kanan terlihat.',
+    front: 'Tatap kamera dan posisikan wajahmu di dalam bingkai.',
+    left: 'Putar kepala perlahan ke kanan sampai pipi kirimu terlihat jelas.',
+    right: 'Putar kepala perlahan ke kiri sampai pipi kananmu terlihat jelas.',
   } satisfies Record<Angle, string>,
-  tips: 'Gunakan cahaya merata, lepaskan kacamata, singkirkan rambut dari wajah, dan hindari filter.',
-  capture: 'Ambil foto',
+  tips: ['Cahaya merata', 'Tanpa kacamata', 'Rambut tidak menutupi wajah', 'Tanpa filter'],
+  capture: 'Ambil Foto',
   retake: 'Ulangi',
-  useThis: 'Gunakan foto ini',
-  next: 'Lanjut',
-  finish: 'Selesai, analisis foto',
-  skipAngle: 'Lewati sudut ini',
-  holdStill: 'Tahan posisi',
-  ready: 'Posisi sudah baik',
-  starting: 'Menyiapkan kamera…',
-  loadingModel: 'Menyiapkan pendeteksi wajah…',
-  cameraDenied: 'Kamera tidak dapat diakses. Anda dapat mengunggah foto atau lanjut tanpa foto.',
-  upload: 'Unggah foto',
-  uploadHint: 'JPEG, PNG, atau WebP, maksimal 10 MB.',
-  uploadRejected: 'Foto belum memenuhi syarat: {reason}',
+  useNext: 'Gunakan Foto Ini & Lanjutkan',
+  useFinish: 'Gunakan Foto Ini & Analisis',
+  captured: 'Foto berhasil diambil. Cek dulu, sudah oke?',
+  holdStill: 'Tahan sebentar...',
+  ready: 'Pas! Tekan Ambil Foto',
+  starting: 'Menyalakan kamera...',
+  loadingModel: 'Menyiapkan pendeteksi wajah...',
+  cameraDenied: 'Kami butuh akses kamera untuk mengambil foto. Izinkan kamera di browser, lalu coba lagi.',
+  cameraUnavailable: 'Kamera tidak ditemukan di perangkat ini.',
+  retryCamera: 'Coba Lagi',
+  fallbackSkip: 'Lanjutkan tanpa foto',
+  fallbackNote: 'Hasil akan disusun dari jawaban kuesionermu saja.',
+  seeResult: 'Lihat Hasil',
+  offlineNote: 'Analisis foto butuh koneksi internet. Hasil akan disusun dari jawaban kuesionermu.',
+  aiUnavailable: 'Analisis foto sedang tidak tersedia. Hasil akan disusun dari jawaban kuesionermu.',
+  serverError:
+    'Server sedang tidak merespons, jadi sesi foto belum bisa dimulai. Coba lagi sebentar, atau lihat hasil dari jawaban kuesionermu.',
+  serverErrorTitle: 'Sebentar, ada kendala',
   hints: {
-    no_face: 'Wajah belum terdeteksi',
+    no_face: 'Wajah belum terlihat, yuk masuk ke bingkai',
     multiple_faces: 'Pastikan hanya satu wajah di kamera',
-    too_far: 'Dekatkan wajah ke kamera',
-    too_close: 'Jauhkan sedikit wajah dari kamera',
-    off_center: 'Wajah lebih ke tengah',
-    too_dark: 'Cari tempat lebih terang',
-    too_bright: 'Cahaya terlalu terang, hindari sinar langsung',
+    too_far: 'Mendekat sedikit ke kamera',
+    too_close: 'Mundur sedikit dari kamera',
+    off_center: 'Geser wajah ke tengah bingkai',
+    too_dark: 'Cari tempat yang sedikit lebih terang, ya',
+    too_bright: 'Terlalu silau, hindari cahaya langsung',
     blurry: 'Tahan posisi, gambar masih buram',
     turn_more: 'Putar kepala sedikit lagi',
-    turn_less: 'Putar kepala sedikit kembali',
+    turn_less: 'Kembalikan kepala sedikit',
     look_straight: 'Hadapkan wajah lurus ke kamera',
     tilted: 'Luruskan posisi kepala',
     color_cast: 'Warna cahaya kurang netral, cari cahaya putih',
     heavy_filter: 'Matikan filter atau mode kecantikan kamera',
   } satisfies Record<QualityIssueKey, string>,
-  glasses: 'Lepaskan kacamata',
 };
 
 export const analyzing = {
-  title: 'Menganalisis foto…',
-  body: 'Mohon tunggu sebentar. Kami hanya mengamati tampilan kulit secara visual.',
-  fallback: 'Analisis foto belum berhasil. Hasil disusun berdasarkan jawaban kuesioner Anda.',
-  partial:
-    'Sebagian foto tidak dapat dianalisis. Hasil menggunakan foto yang memenuhi syarat dan jawaban Anda.',
+  title: 'AI sedang menganalisis kulitmu',
+  messages: [
+    'Memetakan area wajah...',
+    'Membaca tekstur dan warna kulit...',
+    'Mencocokkan dengan jawabanmu...',
+    'Menyiapkan routine yang pas untukmu...',
+  ],
+  fallback: 'Analisis foto belum berhasil kali ini, jadi hasil disusun dari jawaban kuesionermu.',
+  partial: 'Sebagian foto belum bisa dianalisis. Hasil memakai foto yang memenuhi syarat dan jawabanmu.',
 };
 
 export const profiles: Record<Profile, { badge: string; headline: string; explanation: string }> = {
   stable: {
     badge: 'A. Stable',
-    headline: 'Kulit terasa nyaman',
+    headline: 'Skin barrier kamu terasa nyaman',
     explanation:
-      'Jawaban Anda menunjukkan kulit Anda secara umum terasa nyaman hari ini. Fokuskan perawatan pada menjaga hidrasi dan dukungan skin barrier setiap hari.',
+      'Kabar baik! Kulitmu secara umum terasa nyaman hari ini. Tugasmu sekarang adalah menjaganya: hidrasi yang cukup dan dukungan skin barrier setiap hari.',
   },
   stressed: {
     badge: 'B. Stressed',
-    headline: 'Sesekali terasa tidak nyaman',
+    headline: 'Skin barrier kamu sedang sedikit stres',
     explanation:
-      'Jawaban Anda menunjukkan beberapa indikasi skin barrier yang sedang mengalami stres sementara. Pertahankan routine yang sederhana, menenangkan, dan konsisten.',
+      'Ada beberapa indikasi skin barrier kamu sedang kurang nyaman untuk sementara. Tenang, dengan routine yang sederhana, menenangkan, dan konsisten, kulitmu bisa kembali seimbang.',
   },
   fragile: {
     badge: 'C. Fragile',
-    headline: 'Sering terasa tidak nyaman',
+    headline: 'Skin barrier kamu butuh perhatian ekstra',
     explanation:
-      'Jawaban Anda menunjukkan indikasi rasa tidak nyaman atau sensitif yang sering muncul. Utamakan perawatan yang lembut dan pertimbangkan saran tenaga kesehatan bila iritasi menetap.',
+      'Kulitmu cukup sering terasa tidak nyaman atau sensitif. Saatnya memberi perawatan yang lembut dan fokus memperbaiki skin barrier. Kalau iritasi tidak kunjung reda, jangan ragu berkonsultasi dengan tenaga kesehatan.',
   },
 };
 
@@ -286,15 +280,34 @@ export const regions: Record<RegionKey, string> = {
 };
 
 export const observationTypes: Record<ObservationType, string> = {
-  redness: 'Kemerahan (redness)',
-  flaking: 'Mengelupas (flaking)',
+  redness: 'Kemerahan',
+  flaking: 'Mengelupas',
   dryness_texture: 'Tekstur kering',
-  shine_oiliness: 'Kilap atau berminyak',
+  shine_oiliness: 'Kilap berlebih',
   blemish: 'Blemish',
   dark_spot: 'Dark spot',
   dullness: 'Tampak kusam',
-  none: 'Tidak tampak tanda khusus',
-  unclear: 'Tidak jelas',
+  none: 'Tampak sehat',
+  unclear: 'Kurang jelas',
+};
+
+/** Educational context per observation type (our own copy, never AI text; no diagnosis, no cause). */
+export const typeInsights: Record<ObservationType, string> = {
+  redness:
+    'Kemerahan biasanya menandakan kulit sedang lebih reaktif. Pilih perawatan yang menenangkan dan hindari menggosok wajah terlalu keras.',
+  flaking:
+    'Serpihan halus menandakan lapisan terluar kulit sedang kekurangan kelembapan. Pelembap yang konsisten membantu kulit terasa lebih halus.',
+  dryness_texture:
+    'Tekstur yang tampak kering menandakan kulit butuh dukungan hidrasi dan pelembap yang menjaga skin barrier.',
+  shine_oiliness:
+    'Kilap berlebih wajar muncul, terutama di area T-zone. Tekstur ringan tetap membantu menjaga kelembapan tanpa terasa berat.',
+  blemish:
+    'Tampak beberapa titik di area ini. Bersihkan wajah dengan lembut dan hindari memencet agar kulit tetap tenang.',
+  dark_spot:
+    'Ada area dengan warna lebih gelap. Perawatan yang konsisten dan perlindungan dari sinar matahari membantu warna kulit tampak lebih merata.',
+  dullness: 'Kulit tampak sedikit kusam. Hidrasi rutin membantu kulit terlihat lebih segar dan bercahaya.',
+  none: 'Area ini tampak tenang dan merata.',
+  unclear: 'Area ini kurang jelas di foto, jadi tidak kami nilai.',
 };
 
 export const levels = {
@@ -304,60 +317,70 @@ export const levels = {
   3: 'Tinggi',
   unclear: 'Tidak jelas',
 } as const;
+export const questionnaireLevels = ['Jarang', 'Kadang', 'Sering', 'Sangat sering'] as const;
 
-/** Prototype single-finding labels, rewritten in the formal register. */
+/** Prototype single-finding labels. */
 export const findings: Record<PhotoFinding, string> = {
-  flakes: 'Area bersisik tampak pada foto.',
+  flakes: 'Area mengelupas tampak pada foto.',
   redness: 'Ada area yang tampak kemerahan.',
-  none: 'Tidak ada tanda visual yang cukup jelas.',
+  none: 'Tidak ada tanda visual yang menonjol.',
   unclear: 'Foto kurang jelas untuk dinilai.',
 };
 
-/** Prototype updateSummary() explanations (formal register). */
+/** Prototype updateSummary() explanations, in the warm register. */
 export const findingExplanations = {
-  rednessAgrees: 'Pengamatan ini sejalan dengan keluhan kulit yang mudah terasa tidak nyaman.',
+  rednessAgrees: 'Temuan ini sejalan dengan jawabanmu bahwa kulit cukup mudah terasa tidak nyaman.',
   rednessDiffers:
-    'Anda jarang atau hanya sesekali merasakan iritasi. Pencahayaan dapat memengaruhi warna pada foto.',
-  flakesAgrees: 'Anda juga sering merasakan area kulit yang kering atau kasar.',
+    'Menariknya, kamu jarang merasakan iritasi. Pencahayaan memang bisa memengaruhi warna kulit di foto, jadi utamakan apa yang kamu rasakan.',
+  flakesAgrees: 'Temuan ini sejalan dengan jawabanmu bahwa kulit cukup sering terasa kering atau kasar.',
   flakesDiffers:
-    'Anda jarang atau hanya sesekali merasakan kulit kering. Utamakan kenyamanan yang Anda rasakan.',
+    'Kamu jarang merasakan kulit kering, tetapi foto menunjukkan sedikit serpihan. Pelembap yang tepat bisa membantu.',
 };
 
 export const concerns: Record<Concern, string> = {
-  barrier: 'Skin barrier atau kulit sensitif',
-  blemish: 'Blemish atau kulit rentan berjerawat',
-  darkspot: 'Dark spot atau warna kulit tidak merata',
-  dry: 'Kulit kering atau sangat kering',
+  barrier: 'skin barrier dan kulit sensitif',
+  blemish: 'blemish dan kulit rentan berjerawat',
+  darkspot: 'dark spot dan warna kulit tidak merata',
+  dry: 'kulit kering',
 };
 
-export const recommendations: Record<RecommendationVariant, { sub: string; tip: string }> = {
+/** Questionnaire signals, phrased for the summary ("Yang paling kamu rasakan: ..."). */
+export const questionSignals = [
+  'kulit terasa tertarik setelah cuci muka',
+  'kulit mudah kemerahan atau iritasi',
+  'skincare terasa perih saat dipakai',
+  'area kulit kering atau mengelupas',
+  'kulit sedang stres karena lingkungan atau produk baru',
+] as const;
+
+export const recommendations: Record<RecommendationVariant, { sub: string; focus: string }> = {
   blemish: {
-    sub: 'Perawatan untuk kulit rentan blemish dengan dukungan skin barrier.',
-    tip: 'Tips DA: peragakan routine cleanser dan treatment, lalu tambahkan dukungan skin barrier bila pelanggan merasa kulitnya sensitif.',
+    sub: 'Perawatan untuk kulit rentan blemish, tetap dengan dukungan skin barrier.',
+    focus: 'membersihkan dengan lembut, merawat blemish, dan tetap menjaga skin barrier agar tidak kering',
   },
   darkspot: {
-    sub: 'Perawatan yang berfokus pada warna kulit, dengan dukungan kenyamanan.',
-    tip: 'Tips DA: jaga routine tetap sederhana dan jelaskan pentingnya pemakaian yang konsisten. Jangan menyampaikan pemeriksaan edukatif ini sebagai diagnosis.',
+    sub: 'Perawatan untuk warna kulit yang lebih merata, dengan kenyamanan yang tetap terjaga.',
+    focus: 'meratakan warna kulit secara bertahap sambil menjaga kulit tetap nyaman dan terhidrasi',
   },
   dry: {
-    sub: 'Kenyamanan, hidrasi, dan dukungan skin barrier.',
-    tip: 'Tips DA: biarkan pelanggan merasakan teksturnya di punggung tangan dan tanyakan hasil akhir yang disukai.',
+    sub: 'Kenyamanan, hidrasi, dan dukungan skin barrier untuk kulit kering.',
+    focus: 'mengembalikan kelembapan dan memperkuat skin barrier agar kulit tidak mudah kering',
   },
   barrier_stable: {
-    sub: 'Menjaga kenyamanan harian dan dukungan skin barrier.',
-    tip: 'Tips DA: posisikan routine ini sebagai perawatan harian yang mudah, bukan sebagai "pengobatan".',
+    sub: 'Menjaga kenyamanan dan dukungan skin barrier setiap hari.',
+    focus: 'menjaga kondisi baik ini dengan hidrasi harian yang ringan dan konsisten',
   },
   barrier_stressed: {
     sub: 'Menenangkan, mendukung, dan menghidrasi.',
-    tip: 'Tips DA: gunakan demo di tangan, Eau Thermale terlebih dahulu, lalu Cica Daily Serum atau Gel-Cream.',
+    focus: 'menenangkan kulit dan mengembalikan keseimbangan skin barrier dengan routine yang sederhana',
   },
   barrier_fragile: {
-    sub: 'Perawatan lembut untuk indikasi rasa tidak nyaman yang sering muncul.',
-    tip: 'Tips DA: bila pelanggan mengalami kemerahan yang menetap, nyeri, ruam, atau memiliki penyakit kulit yang diketahui, sarankan untuk berkonsultasi dengan tenaga kesehatan.',
+    sub: 'Perawatan lembut untuk kulit yang butuh perhatian ekstra.',
+    focus: 'menenangkan dan memperbaiki skin barrier dengan routine yang singkat dan lembut',
   },
   photo_override: {
-    sub: 'Prioritas awal: {product}.',
-    tip: 'Pertimbangkan teksturnya bersama Dermo Advisor. Pilihan ini menggabungkan tampilan foto dengan tujuan dan kenyamanan yang Anda sampaikan.',
+    sub: 'Prioritas pertama untukmu: {product}.',
+    focus: 'menenangkan area yang terlihat pada foto sambil memberi kelembapan yang cukup',
   },
 };
 
@@ -401,127 +424,178 @@ export const steps: Record<StepType, string> = {
 };
 
 export const result = {
-  title: 'Skin Barrier Check',
-  dateStore: '{date} · {store}',
-  visualOnly: 'Penilaian visual dan edukatif, bukan diagnosis medis',
-  profileTitle: 'Profil skin barrier Anda',
-  questionnaireOnly: 'Hasil ini disusun hanya dari jawaban kuesioner (tanpa foto).',
-  photoNotUsed:
-    'Foto tidak digunakan karena kualitas atau tingkat keyakinan analisis belum cukup. Hasil disusun dari jawaban kuesioner.',
-  raisedByPhoto:
-    'Observasi visual pada foto menunjukkan indikasi tambahan, sehingga profil dinaikkan satu tingkat dari hasil kuesioner.',
-  photoAgrees:
-    'Observasi visual pada foto digunakan sebagai pelengkap dan tidak mengubah profil dari kuesioner.',
-  photosTitle: 'Foto beranotasi',
-  overlayToggle: 'Tampilkan anotasi',
-  overlayHint:
-    'Anotasi digambar di atas foto asli tanpa mengubah foto. Area dan nomor adalah indikasi visual, bukan pengukuran.',
-  keyFindingsTitle: 'Temuan Utama',
-  noFindings: 'Tidak ada indikasi visual yang menonjol pada foto.',
-  areaTitle: 'Analisis per Area',
-  areaCols: { region: 'Area', observation: 'Observasi', level: 'Tingkat', basis: 'Dasar' },
-  basisQuestionnaire: 'Kuesioner',
-  basisPhoto: 'Foto',
-  comparisonTitle: 'Perbandingan',
-  comparisonCols: {
-    aspect: 'Aspek',
-    questionnaire: 'Kuesioner',
-    photo: 'Observasi foto',
-    final: 'Hasil akhir',
-  },
-  comparisonRows: { profile: 'Profil', score: 'Skor', concern: 'Keluhan utama', basis: 'Dasar penilaian' },
+  profileTitle: 'Profil Skin Barrier Kamu',
+  scoreLabel: 'Skor kenyamanan kulit',
   scoreValue: '{score} dari 15',
-  notAvailable: 'Tidak tersedia',
-  basisLabels: { questionnaire: 'Kuesioner', questionnaire_and_photo: 'Kuesioner dan foto' },
-  impressionTitle: 'Kesan Keseluruhan',
-  routineTitle: 'Rekomendasi Produk URIAGE',
-  morning: 'Routine pagi',
-  evening: 'Routine malam',
-  genericCleanser: 'Bersihkan wajah dengan cleanser yang lembut',
-  keepShort: 'Untuk profil ini, jaga routine tetap singkat dan lembut.',
-  daTipTitle: 'Catatan untuk Dermo Advisor',
+  faceTitle: 'Analisis Wajah',
+  faceIntro:
+    'AI mengamati tiga foto wajahmu area demi area. Angka pada foto terhubung dengan catatan di bawahnya.',
+  overlayToggle: 'Tampilkan anotasi',
+  noFindingsAngle: 'Tidak ada area yang menonjol dari sudut ini. Kulit tampak cukup tenang.',
+  aiNoteLabel: 'Catatan AI',
+  confidence: 'Keyakinan {pct}%',
+  angleQualityLow: 'Foto dari sudut ini kurang jelas, jadi tidak dipakai dalam penilaian.',
+  areaTitle: 'Analisis Per Area',
+  areaIntro: 'Ringkasan setiap area wajah dari foto, ditambah keluhan yang kamu rasakan dari kuesioner.',
+  areaCols: {
+    region: 'Area',
+    observation: 'Observasi',
+    level: 'Tingkat',
+    confidence: 'Keyakinan',
+    note: 'Catatan',
+  },
+  areaFromAnswers: 'Dari jawaban kuesioner',
+  areaNotSeen: 'Tidak terlihat',
+  summaryTitle: 'Ringkasan Analisis',
   nextStepsTitle: 'Langkah Selanjutnya',
   nextSteps: [
-    'Mulai routine secara konsisten, pagi dan malam.',
-    'Coba tekstur produk di punggung tangan bersama Dermo Advisor.',
-    'Lakukan pemeriksaan ulang dalam {from} sampai {to} minggu.',
-    'Temui dokter bila iritasi menetap, perih, bengkak, atau memburuk.',
+    'Mulai routine yang kami rekomendasikan secara konsisten, pagi dan malam.',
+    'Coba tekstur produknya di punggung tangan bersama Dermo Advisor.',
+    'Beri kulitmu waktu 2 sampai 4 minggu, lalu cek ulang kondisinya.',
+    'Kalau kulit terasa perih, bengkak, atau makin tidak nyaman, segera konsultasikan ke dokter.',
   ],
-  doctorNotice: 'Kami menyarankan Anda berkonsultasi dengan dokter untuk keluhan kulit yang Anda alami.',
-  timelineTitle: 'Linimasa',
-  timeline: ['Hari ini', 'Minggu 1', 'Minggu {from} sampai {to}', 'Pemeriksaan ulang'],
+  routineTitle: 'Rekomendasi Produk & Routine',
+  morning: 'Routine pagi',
+  evening: 'Routine malam',
+  genericCleanser: 'Cleanser yang lembut',
+  genericCleanserNote: 'Bersihkan wajah dengan lembut tanpa digosok',
+  keepShort: 'Untuk profil ini, routine singkat dan lembut justru paling baik untuk kulitmu.',
+  questionnaireOnly: 'Hasil ini disusun dari jawaban kuesionermu.',
+  doctorNotice:
+    'Dari hasil analisis, sebaiknya kamu juga berkonsultasi dengan dokter untuk keluhan kulitmu, ya.',
   disclaimer:
     'Hasil ini merupakan penilaian visual dan edukatif, bukan diagnosis medis. Untuk keluhan kulit yang menetap, perih, bengkak, atau memburuk, silakan berkonsultasi dengan dokter.',
-  deletionCode: 'Kode penghapusan data: {code}',
-  deletionHint: 'Simpan kode ini bila Anda ingin meminta penghapusan data konsultasi ini.',
-  download: 'Unduh PNG',
-  print: 'Cetak',
   recordOutcome: 'Catat Hasil Konsultasi',
-  newConsultation: 'Konsultasi Baru',
-  pendingOffline: 'Hasil ini disimpan di perangkat dan akan dikirim saat koneksi kembali.',
-  downloadFailed: 'Gambar belum berhasil dibuat. Silakan gunakan tombol Cetak.',
-  fromPhoto: 'dari foto',
+  sendEmail: 'Kirim Analisis ke Email',
+  pendingOffline: 'Hasil tersimpan di perangkat dan akan dikirim otomatis begitu koneksi kembali.',
+};
+
+/** Summary sentence templates (src/domain/summary.ts). */
+export const summary = {
+  profile:
+    'Dari jawabanmu, skor kenyamanan kulitmu {score} dari 15, sehingga skin barrier kamu masuk profil {badge}.',
+  topSignals: 'Yang paling kamu rasakan: {signals}.',
+  noSignals: 'Dari jawabanmu, tidak ada keluhan yang menonjol; kulitmu cenderung nyaman sehari-hari.',
+  photoFindings:
+    'Dari tiga foto, AI mengamati {count} area yang perlu diperhatikan. Yang paling menonjol adalah {top}.',
+  photoClear: 'Secara visual, kulitmu tampak cukup merata dan tidak ada area yang menonjol di foto.',
+  photoRaised:
+    'Karena indikasi visual ini cukup jelas, profilmu kami sesuaikan satu tingkat dari hasil kuesioner menjadi {badge}.',
+  photoNotUsed:
+    'Foto belum bisa dinilai dengan cukup yakin (misalnya karena pencahayaan), jadi kesimpulan ini disusun dari jawaban kuesionermu.',
+  focus:
+    'Fokus perawatanmu sekarang: {focus}. Untuk keluhan utamamu, yaitu {concern}, routine di bawah sudah kami sesuaikan.',
+  and: 'dan',
 };
 
 export const outcome = {
+  eyebrow: 'Khusus Dermo Advisor',
   title: 'Catat Hasil Konsultasi',
   store: 'Toko Guardian',
-  da: 'Dermo Advisor',
+  storePlaceholder: 'Pilih toko',
+  da: 'Nama Dermo Advisor',
+  daPlaceholder: 'Pilih nama',
   purchase: 'Pembelian',
-  yes: 'Ya',
-  no: 'Tidak',
+  yes: 'Ya, membeli',
+  no: 'Tidak membeli',
   skuCount: 'Jumlah SKU URIAGE',
+  decrease: 'Kurangi jumlah SKU',
+  increase: 'Tambah jumlah SKU',
   basket: 'Nilai keranjang (Rp)',
-  reward: 'Sample atau hadiah yang diberikan',
+  reward: 'Sample atau hadiah',
   rewards: { NONE: 'Tidak ada', SAMPLE: 'Sample', GWP: 'GWP', PWP: 'PWP' } as Record<string, string>,
   notes: 'Catatan (opsional)',
   notesPlaceholder: 'Masukan atau keberatan pelanggan, tanpa data pribadi',
-  save: 'Simpan',
-  saving: 'Menyimpan…',
-  saved: 'Hasil konsultasi tersimpan.',
-  queued: 'Tersimpan di perangkat. Akan dikirim otomatis saat koneksi kembali.',
+  save: 'Simpan Hasil',
+  saving: 'Menyimpan...',
+  saved: 'Hasil konsultasi tersimpan. Terima kasih!',
+  queued: 'Tersimpan di perangkat dan akan dikirim otomatis begitu koneksi kembali.',
   back: 'Kembali ke hasil',
-  done: 'Selesai, konsultasi baru',
+  newConsultation: 'Mulai Konsultasi Baru',
   noPurchaseRule: 'Tanpa pembelian, jumlah SKU dan nilai keranjang otomatis 0.',
+  required: 'Pilih toko dan nama Dermo Advisor terlebih dahulu.',
+};
+
+export const emailPage = {
+  eyebrow: 'Simpan hasilmu',
+  title: 'Kirim Hasil Analisis ke Email',
+  subtitle:
+    'Kami kirimkan hasil analisis lengkapmu dalam bentuk PDF, jadi kamu bisa membukanya lagi kapan saja.',
+  label: 'Alamat email',
+  placeholder: 'nama@email.com',
+  consent:
+    'Saya setuju laporan hasil analisis (termasuk foto wajah) dikirim ke alamat email ini melalui layanan email pihak ketiga. Alamat email tidak disimpan.',
+  send: 'Kirim Sekarang',
+  preparing: 'Menyiapkan PDF...',
+  sending: 'Mengirim...',
+  sentTitle: 'Terkirim!',
+  sentBody: 'Cek kotak masuk emailmu (atau folder spam) dalam beberapa menit, ya.',
+  back: 'Kembali ke Hasil',
+  invalid: 'Format email belum benar, coba cek lagi ya.',
+  failed: 'Email belum berhasil terkirim. Coba lagi sebentar lagi, ya.',
+  limit: 'Batas pengiriman email untuk analisis ini sudah tercapai.',
+  offline: 'Butuh koneksi internet untuk mengirim email.',
+};
+
+/** Email sent with the PDF (server side). */
+export const emailMessage = {
+  subject: 'Hasil AI Skin Barrier Analysis kamu dari URIAGE',
+  heading: 'Hasil analisis skin barrier kamu sudah siap',
+  body: [
+    'Hai, terima kasih sudah mencoba AI-Based Skin Barrier Analysis bersama URIAGE.',
+    'Profil skin barrier kamu: {profile}.',
+    'Hasil lengkap, termasuk analisis wajah dan rekomendasi routine, ada di file PDF terlampir.',
+    'Simpan baik-baik ya, supaya kamu bisa membandingkannya saat cek ulang dalam 2 sampai 4 minggu.',
+    'Salam hangat, Tim URIAGE',
+  ],
+  disclaimer:
+    'Hasil ini merupakan penilaian visual dan edukatif, bukan diagnosis medis. Untuk keluhan kulit yang menetap, perih, bengkak, atau memburuk, silakan berkonsultasi dengan dokter.',
+  filename: 'Hasil-Analisis-Skin-Barrier-URIAGE.pdf',
 };
 
 export const inactivity = {
-  warning: 'Layar akan kembali ke awal dalam {seconds} detik untuk menjaga privasi.',
-  stay: 'Tetap di sini',
+  warning: 'Layar akan kembali ke awal dalam {seconds} detik untuk menjaga privasimu.',
+  stay: 'Saya masih di sini',
 };
 
 export const errors: Record<string, string> = {
-  UNAUTHENTICATED: 'Sesi Anda berakhir. Silakan masuk kembali.',
-  FORBIDDEN: 'Anda tidak memiliki akses untuk tindakan ini.',
+  UNAUTHENTICATED: 'Silakan masuk kembali.',
+  FORBIDDEN: 'Akses ditolak.',
   CSRF: 'Permintaan ditolak demi keamanan. Muat ulang halaman.',
-  VALIDATION: 'Data yang dikirim tidak valid.',
+  VALIDATION: 'Data yang dikirim belum valid.',
   NOT_FOUND: 'Data tidak ditemukan.',
   CONFLICT: 'Data sudah tercatat sebelumnya.',
-  RATE_LIMITED: 'Terlalu banyak permintaan. Silakan coba lagi sebentar lagi.',
+  RATE_LIMITED: 'Terlalu banyak permintaan. Coba lagi sebentar lagi, ya.',
   CONSENT_REQUIRED: 'Persetujuan diperlukan sebelum melanjutkan.',
-  PHOTO_CONSENT_REQUIRED: 'Persetujuan analisis foto diperlukan.',
-  AI_UNAVAILABLE: 'Analisis foto sementara tidak tersedia.',
+  PHOTO_CONSENT_REQUIRED: 'Persetujuan foto diperlukan.',
+  AI_UNAVAILABLE: 'Analisis foto sedang tidak tersedia.',
   AI_FAILED: 'Analisis foto belum berhasil.',
-  PHOTO_LIMIT: 'Batas pengambilan foto untuk konsultasi ini sudah tercapai.',
-  PAYLOAD_TOO_LARGE: 'Ukuran foto terlalu besar.',
-  UNSUPPORTED_MEDIA: 'Format foto tidak didukung.',
-  STORE_REQUIRED: 'Pilih toko terlebih dahulu.',
-  NETWORK: 'Koneksi bermasalah. Silakan coba lagi.',
-  INTERNAL: 'Terjadi kesalahan. Silakan coba lagi.',
+  PHOTO_LIMIT: 'Batas pengambilan foto untuk analisis ini sudah tercapai.',
+  PAYLOAD_TOO_LARGE: 'Ukuran file terlalu besar.',
+  UNSUPPORTED_MEDIA: 'Format file tidak didukung.',
+  EMAIL_UNAVAILABLE: 'Pengiriman email sedang tidak tersedia.',
+  EMAIL_FAILED: 'Email belum berhasil terkirim.',
+  EMAIL_LIMIT: 'Batas pengiriman email sudah tercapai.',
+  NETWORK: 'Koneksi bermasalah. Coba lagi, ya.',
+  INTERNAL: 'Terjadi kesalahan. Coba lagi, ya.',
 };
 
 export const admin = {
   title: 'Admin',
+  loginTitle: 'Masuk Admin',
+  loginSubtitle: 'Halaman ini khusus pengelola: ringkasan data, ekspor CSV, dan pengaturan AI.',
+  password: 'Password admin',
+  login: 'Masuk',
+  logout: 'Keluar',
+  loginInvalid: 'Password salah.',
+  disabled: 'Halaman admin belum diaktifkan. Isi ADMIN_PASSWORD di file .env server.',
   nav: {
     dashboard: 'Ringkasan',
-    users: 'Pengguna',
-    stores: 'Toko',
     products: 'Produk',
     ai: 'Penggunaan AI',
-    settings: 'Pengaturan',
     deletion: 'Penghapusan Data',
     audit: 'Audit Log',
-    back: 'Kembali ke konsultasi',
+    back: 'Ke halaman analisis',
   },
   filters: {
     from: 'Dari tanggal',
@@ -533,18 +607,19 @@ export const admin = {
     apply: 'Terapkan',
   },
   summary: {
-    consultations: 'Konsultasi',
-    withOutcome: 'Dengan hasil tercatat',
+    consultations: 'Analisis',
+    withOutcome: 'Hasil tercatat',
     conversion: 'Tingkat pembelian',
     avgBasket: 'Rata-rata keranjang',
     avgSku: 'Rata-rata SKU',
     perProfile: 'Per profil',
     perStore: 'Per toko',
     perDa: 'Per Dermo Advisor',
-    photoShare: 'Dengan foto',
+    photoShare: 'Dengan analisis foto',
   },
   exportCsv: 'Unduh CSV',
   table: {
+    id: 'ID',
     time: 'Waktu',
     store: 'Toko',
     da: 'DA',
@@ -565,36 +640,38 @@ export const admin = {
   page: 'Halaman {page} dari {pages}',
   save: 'Simpan',
   saved: 'Tersimpan.',
-  create: 'Tambah',
   active: 'Aktif',
   inactive: 'Nonaktif',
   aiEnabled: 'Analisis foto AI aktif (kill switch)',
-  deleteByCode: 'Kode penghapusan atau ID konsultasi',
-  deleteFind: 'Cari',
-  deleteConfirm: 'Hapus data konsultasi ini',
-  deleted: 'Data konsultasi telah dihapus dan persetujuan ditandai ditarik.',
+  deleteById: 'ID analisis (lihat kolom ID di Ringkasan)',
+  deleteConfirm: 'Hapus data analisis ini',
+  deleted: 'Data analisis telah dihapus dan persetujuan ditandai ditarik.',
 };
 
 /** Full privacy notice at /privasi. DRAFT for Legal review (docs/PRIVACY.md); placeholders {contact} and {months}. */
 export const privacyNotice = {
-  title: 'Pemberitahuan Privasi Skin Barrier Check',
+  title: 'Kebijakan Privasi AI-Based Skin Barrier Analysis',
   status: 'Versi draft untuk ditinjau Legal. Belum berlaku sampai disetujui.',
   sections: [
     {
-      h: 'Siapa kami',
-      p: 'Skin Barrier Check dioperasikan oleh PT Regenesis Indonesia sebagai pengendali data, bekerja sama dengan URIAGE, untuk konsultasi skincare edukatif di toko Guardian. Kontak: {contact}.',
+      h: 'Pengendali data',
+      p: 'AI-Based Skin Barrier Analysis dioperasikan oleh PT Regenesis Indonesia sebagai pengendali data, bekerja sama dengan URIAGE, dalam kegiatan konsultasi skincare edukatif. Kontak: {contact}.',
     },
     {
       h: 'Data yang kami proses',
-      p: 'Rentang usia, jawaban kuesioner, skor dan profil kulit, rekomendasi produk, hasil analisis foto dalam bentuk terstruktur (bila Anda menyetujui analisis foto), hasil konsultasi yang dicatat Dermo Advisor (pembelian, jumlah SKU, nilai keranjang, sample), serta data teknis (waktu, toko, Dermo Advisor, hash perangkat). Kami tidak meminta nama, nomor telepon, email, atau alamat.',
+      p: 'Rentang usia, jawaban kuesioner, skor dan profil kulit, rekomendasi produk, hasil analisis foto dalam bentuk terstruktur, serta hasil konsultasi yang dicatat Dermo Advisor (toko, nama Dermo Advisor, pembelian, jumlah SKU, nilai keranjang, sample). Kami tidak meminta nama, nomor telepon, atau alamat Anda, dan tidak menyimpan alamat IP.',
     },
     {
       h: 'Foto wajah',
-      p: 'Foto wajah adalah data biometrik. Foto hanya diambil bila Anda memberikan Persetujuan B. Foto diperkecil di perangkat, metadata (termasuk lokasi) dihapus, lalu dikirim ke layanan AI cloud pihak ketiga (Google Gemini, layanan berbayar) untuk dianalisis dan mungkin diproses di luar Indonesia. Foto tidak disimpan oleh kami: foto hanya berada di memori selama analisis lalu dibuang. Penyedia layanan dapat menyimpan data sementara untuk mendeteksi penyalahgunaan sesuai ketentuannya. Yang kami simpan hanya hasil analisis terstruktur (misalnya area dan tingkat kemerahan).',
+      p: 'Foto wajah termasuk data biometrik dan hanya diambil dengan persetujuan Anda. Foto diperkecil di perangkat, metadata (termasuk lokasi) dihapus, lalu dikirim ke layanan AI pihak ketiga (Google Gemini, layanan berbayar) untuk dianalisis dan dapat diproses di luar Indonesia. Kami tidak menyimpan foto: foto hanya berada di memori selama analisis lalu dibuang. Yang kami simpan hanya hasil analisis terstruktur, misalnya area dan tingkat kemerahan.',
+    },
+    {
+      h: 'Pengiriman hasil ke email',
+      p: 'Bila Anda memilih menerima hasil melalui email, laporan PDF (termasuk foto wajah) dibuat di perangkat dan dikirim ke alamat yang Anda masukkan melalui penyedia layanan email. Kami tidak menyimpan alamat email maupun laporan tersebut.',
     },
     {
       h: 'Tujuan dan dasar pemrosesan',
-      p: 'Memberikan penilaian visual dan edukatif serta rekomendasi routine, dan menyusun analisis layanan secara agregat. Dasar pemrosesan adalah persetujuan eksplisit Anda (Persetujuan A, dan Persetujuan B untuk foto) sesuai UU No. 27 Tahun 2022 tentang Pelindungan Data Pribadi.',
+      p: 'Memberikan penilaian visual dan edukatif serta rekomendasi routine, dan menyusun analisis layanan secara agregat. Dasar pemrosesan adalah persetujuan eksplisit Anda sesuai Undang-Undang Nomor 27 Tahun 2022 tentang Pelindungan Data Pribadi.',
     },
     {
       h: 'Bukan diagnosis',
@@ -602,15 +679,11 @@ export const privacyNotice = {
     },
     {
       h: 'Lama penyimpanan',
-      p: 'Data konsultasi disimpan paling lama {months} bulan lalu dihapus otomatis. Bukti persetujuan disimpan dalam bentuk minimal untuk akuntabilitas hukum.',
+      p: 'Data analisis disimpan paling lama {months} bulan, lalu dihapus secara otomatis. Bukti persetujuan disimpan dalam bentuk minimal untuk akuntabilitas hukum.',
     },
     {
       h: 'Hak Anda',
-      p: 'Anda berhak mendapatkan informasi, menarik persetujuan, dan meminta penghapusan data. Tunjukkan kode penghapusan yang tertera pada hasil kepada Dermo Advisor atau hubungi kontak di atas. Setelah dihapus, jawaban, hasil, dan catatan konsultasi dihapus, dan persetujuan ditandai sebagai ditarik.',
-    },
-    {
-      h: 'Keamanan',
-      p: 'Akses hanya untuk Dermo Advisor dan admin yang berwenang, dengan kata sandi terenkripsi, koneksi HTTPS, dan pencatatan audit. Data disimpan di server PT Regenesis Indonesia.',
+      p: 'Anda berhak memperoleh informasi, menarik persetujuan, dan meminta penghapusan data melalui kontak di atas.',
     },
     {
       h: 'Usia',

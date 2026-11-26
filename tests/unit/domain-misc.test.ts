@@ -6,24 +6,15 @@ import {
   sanitizeObservation,
 } from '@/domain/blocklist';
 import { BOM, csvField, EXPORT_COLUMNS, toCsv } from '@/domain/csv';
-import {
-  CODE_ALPHABET,
-  formatDeletionCode,
-  generateDeletionCode,
-  normalizeDeletionCode,
-} from '@/domain/deletionCode';
-import {
-  canCreateConsultation,
-  canUsePhoto,
-  primaryButtonEnabled,
-  resolveConsentChoice,
-} from '@/domain/consent';
+import { canStartConsultation, canUsePhoto, resolveConsentChoice } from '@/domain/consent';
 import {
   AnswersSchema,
   CreateConsultationSchema,
+  EmailFieldsSchema,
   OfflineConsultationSchema,
   OutcomeSchema,
 } from '@/domain/api';
+import { DA_NAMES, GUARDIAN_STORES } from '@/domain/event';
 import { ObservationSchema, observationJsonSchema } from '@/domain/observation';
 import { buildRoutine } from '@/domain/routine';
 import { uuidv7, UUID_RE } from '@/domain/uuid';
@@ -116,44 +107,30 @@ describe('CSV export', () => {
   });
 });
 
-describe('deletion code', () => {
-  it('has 8 characters from the unambiguous alphabet', () => {
-    const code = generateDeletionCode((n) => crypto.getRandomValues(new Uint8Array(n)));
-    expect(code).toMatch(/^[0-9A-HJKMNP-TV-Z]{8}$/);
-    expect(CODE_ALPHABET).not.toMatch(/[ILOU]/);
-  });
-
-  it('normalises what people type', () => {
-    expect(normalizeDeletionCode('abcd efgh')).toBe('ABCDEFGH');
-    expect(normalizeDeletionCode('0O1I-L234')).toBe('00111234');
-    expect(normalizeDeletionCode('ABC')).toBeNull();
-    expect(normalizeDeletionCode('ABCDEFGU')).toBeNull();
-    expect(formatDeletionCode('ABCDEFGH')).toBe('ABCD EFGH');
-  });
-});
-
-describe('consent gating', () => {
-  it('needs consent A for anything and A plus B for photos', () => {
-    expect(canCreateConsultation({ a: false, b: true })).toBe(false);
-    expect(canCreateConsultation({ a: true, b: false })).toBe(true);
+describe('consent gating (photo step mandatory, D067)', () => {
+  it('needs both consents to start and to use the camera', () => {
+    expect(canStartConsultation({ a: false, b: true })).toBe(false);
+    expect(canStartConsultation({ a: true, b: false })).toBe(false);
+    expect(canStartConsultation({ a: true, b: true })).toBe(true);
     expect(canUsePhoto({ a: true, b: false })).toBe(false);
-    expect(canUsePhoto({ a: false, b: true })).toBe(false);
     expect(canUsePhoto({ a: true, b: true })).toBe(true);
-    expect(primaryButtonEnabled({ a: false, b: true })).toBe(false);
   });
 
-  it('resolves the three consent buttons', () => {
+  it('resolves the two consent buttons', () => {
     expect(resolveConsentChoice('decline', { a: true, b: true })).toBeNull();
+    expect(resolveConsentChoice('agree', { a: true, b: false })).toBeNull();
     expect(resolveConsentChoice('agree', { a: false, b: true })).toBeNull();
     expect(resolveConsentChoice('agree', { a: true, b: true })).toEqual({ a: true, b: true });
-    expect(resolveConsentChoice('agree_without_photo', { a: true, b: true })).toEqual({ a: true, b: false });
   });
 
-  it('the API schema refuses a consultation without consent A or for a minor', () => {
-    const base = { ageRange: '25-34', consent: { consentVersionId: uuidv7(), a: true, b: false } };
+  it('the API schema refuses a consultation without both consents, for a minor, or with extra fields', () => {
+    const base = { ageRange: '25-34', consent: { consentVersionId: uuidv7(), a: true, b: true } };
     expect(CreateConsultationSchema.safeParse(base).success).toBe(true);
     expect(
       CreateConsultationSchema.safeParse({ ...base, consent: { ...base.consent, a: false } }).success,
+    ).toBe(false);
+    expect(
+      CreateConsultationSchema.safeParse({ ...base, consent: { ...base.consent, b: false } }).success,
     ).toBe(false);
     expect(CreateConsultationSchema.safeParse({ ...base, ageRange: 'under18' }).success).toBe(false);
     expect(CreateConsultationSchema.safeParse({ ...base, name: 'x' }).success).toBe(false);
@@ -167,32 +144,60 @@ describe('schemas', () => {
     expect(AnswersSchema.safeParse({ answers: [0, 1, 2, 3, 0, 4] }).success).toBe(false);
   });
 
-  it('outcome without purchase must have zero SKU and basket', () => {
+  it('outcome needs a listed Guardian store and DA; without purchase SKU and basket are zero', () => {
+    const base = { storeName: GUARDIAN_STORES[0], daName: DA_NAMES[0], reward: 'NONE', notes: '' };
+    expect(OutcomeSchema.safeParse({ ...base, purchase: false, skuCount: 0, basketIdr: 0 }).success).toBe(
+      true,
+    );
+    expect(OutcomeSchema.safeParse({ ...base, purchase: false, skuCount: 2, basketIdr: 0 }).success).toBe(
+      false,
+    );
+    expect(OutcomeSchema.safeParse({ ...base, purchase: true, skuCount: 51, basketIdr: 0 }).success).toBe(
+      false,
+    );
     expect(
-      OutcomeSchema.safeParse({ purchase: false, skuCount: 0, basketIdr: 0, reward: 'NONE', notes: '' })
-        .success,
-    ).toBe(true);
-    expect(
-      OutcomeSchema.safeParse({ purchase: false, skuCount: 2, basketIdr: 0, reward: 'NONE' }).success,
+      OutcomeSchema.safeParse({
+        ...base,
+        storeName: 'GUARDIAN UNKNOWN',
+        purchase: false,
+        skuCount: 0,
+        basketIdr: 0,
+      }).success,
     ).toBe(false);
     expect(
-      OutcomeSchema.safeParse({ purchase: true, skuCount: 51, basketIdr: 0, reward: 'NONE' }).success,
+      OutcomeSchema.safeParse({ ...base, daName: 'BUDI', purchase: false, skuCount: 0, basketIdr: 0 })
+        .success,
     ).toBe(false);
   });
 
-  it('offline bundle requires a valid deletion code', () => {
+  it('event lists match the owner list (34 stores, 5 DAs, no duplicates)', () => {
+    expect(GUARDIAN_STORES).toHaveLength(34);
+    expect(new Set(GUARDIAN_STORES).size).toBe(34);
+    expect(DA_NAMES).toEqual(['NINO', 'BOBI', 'SYAFIKA', 'DESI', 'SEKTI']);
+  });
+
+  it('offline bundle needs both consents and no identity fields', () => {
     const now = new Date().toISOString();
     const ok = {
       id: uuidv7(),
       startedAt: now,
       finishedAt: now,
       ageRange: '18-24',
-      consent: { consentVersionId: uuidv7(), a: true, b: false },
+      consent: { consentVersionId: uuidv7(), a: true, b: true },
       answers: [0, 0, 0, 0, 0, 0],
-      deletionCode: 'ABCDEFGH',
     };
     expect(OfflineConsultationSchema.safeParse(ok).success).toBe(true);
-    expect(OfflineConsultationSchema.safeParse({ ...ok, deletionCode: 'abcdefgh' }).success).toBe(false);
+    expect(OfflineConsultationSchema.safeParse({ ...ok, email: 'a@b.co' }).success).toBe(false);
+  });
+
+  it('email form needs a valid address and the explicit consent', () => {
+    expect(EmailFieldsSchema.safeParse({ email: 'pelanggan@contoh.co.id', consent: 'true' }).success).toBe(
+      true,
+    );
+    expect(EmailFieldsSchema.safeParse({ email: 'bukan-email', consent: 'true' }).success).toBe(false);
+    expect(EmailFieldsSchema.safeParse({ email: 'pelanggan@contoh.co.id', consent: 'false' }).success).toBe(
+      false,
+    );
   });
 
   it('observation schema validates and exports a JSON schema for structured output', () => {

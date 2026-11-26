@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { z, ZodError, type ZodType } from 'zod';
 import { env } from '../env';
 import { logger } from '../logger';
-import { readSession, sessionCookieName, type Role, type SessionUser } from '../auth/sessions';
+import { ADMIN_COOKIE, verifyAdminToken } from '../auth/admin';
 import { clientAddressKey } from './clientAddress';
 import { ApiError, Errors } from './errors';
 import { hit, LIMITS, type Limit } from './rateLimit';
@@ -11,11 +11,11 @@ export const CSRF_HEADER = 'x-requested-with';
 export const CSRF_VALUE = 'skinbarrier';
 const MAX_JSON_BYTES = 64 * 1024;
 
-type Access = 'public' | 'session' | Role[];
+/** `public`: the consultation flow (no login, DECISIONS.md D067). `admin`: needs the admin cookie (D068). */
+type Access = 'public' | 'admin';
 
 export type HandlerContext<B, Q> = {
   req: NextRequest;
-  user: SessionUser;
   body: B;
   query: Q;
   params: Record<string, string>;
@@ -26,10 +26,8 @@ type Options<B, Q> = {
   access: Access;
   body?: ZodType<B>;
   query?: ZodType<Q>;
-  /** Extra limit per session (writes get perSessionWrite automatically). */
+  /** Extra limit per client address. */
   limit?: Limit;
-  /** The route needs a store chosen in the session. */
-  needsStore?: boolean;
 };
 
 type RouteFn = (req: NextRequest, ctx: { params: Promise<Record<string, string>> }) => Promise<Response>;
@@ -50,9 +48,9 @@ export function checkCsrf(req: NextRequest): boolean {
 }
 
 /**
- * Wraps every API route: rate limit per address, CSRF on writes, session and role check,
- * store requirement, body and query validation (unknown fields refused by strict schemas),
- * and error mapping to stable codes. No business logic lives in route files.
+ * Wraps every API route: rate limit per address, CSRF on writes, admin check, body and query
+ * validation (unknown fields refused by strict schemas), and error mapping to stable codes.
+ * No business logic lives in route files.
  */
 export function route<B = undefined, Q = undefined>(
   opts: Options<B, Q>,
@@ -65,16 +63,11 @@ export function route<B = undefined, Q = undefined>(
       if (!hit(LIMITS.perAddress, addressKey)) throw Errors.rateLimited();
       const isWrite = !['GET', 'HEAD'].includes(req.method);
       if (isWrite && !checkCsrf(req)) throw Errors.csrf();
-
-      let user: SessionUser | null = null;
-      if (opts.access !== 'public') {
-        user = await readSession(req.cookies.get(sessionCookieName())?.value);
-        if (!user) throw Errors.unauthenticated();
-        if (Array.isArray(opts.access) && !opts.access.includes(user.role)) throw Errors.forbidden();
-        if (isWrite && !hit(LIMITS.perSessionWrite, user.tokenHash)) throw Errors.rateLimited();
-        if (opts.limit && !hit(opts.limit, user.tokenHash)) throw Errors.rateLimited();
-        if (opts.needsStore && !user.storeId) throw Errors.storeRequired();
+      if (isWrite && !hit(LIMITS.writesPerAddress, addressKey)) throw Errors.rateLimited();
+      if (opts.access === 'admin' && !verifyAdminToken(req.cookies.get(ADMIN_COOKIE)?.value)) {
+        throw Errors.unauthenticated();
       }
+      if (opts.limit && !hit(opts.limit, addressKey)) throw Errors.rateLimited();
 
       let body = undefined as B;
       if (opts.body) {
@@ -95,7 +88,7 @@ export function route<B = undefined, Q = undefined>(
       const params = routeCtx?.params ? await routeCtx.params : {};
       if (params.id !== undefined && !z.uuid().safeParse(params.id).success) throw Errors.notFound();
 
-      const out = await fn({ req, user: user as SessionUser, body, query, params, addressKey });
+      const out = await fn({ req, body, query, params, addressKey });
       if (out instanceof Response) return out;
       return NextResponse.json(out ?? { ok: true }, { headers: { 'cache-control': 'no-store' } });
     } catch (err) {

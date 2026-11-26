@@ -73,6 +73,10 @@ export type AreaRow = {
   /** Observation type, or 'unclear' when the region was seen but not judged, or null when not seen. */
   type: ObservationType | null;
   severity: number | 'unclear' | null;
+  /** Confidence of the chosen observation (0 to 1), null when not judged. */
+  confidence: number | null;
+  /** The model's descriptive note for the region (already sanitised), empty when not seen. */
+  note: string;
 };
 
 /** One row per region with the strongest confident observation across usable angles. */
@@ -81,19 +85,20 @@ export function buildAreaRows(
   minConfidence: number = SCORING_CONFIG.photo.minConfidence,
 ): AreaRow[] {
   return REGIONS.map((region) => {
-    let row: AreaRow = { region, type: null, severity: null };
+    let row: AreaRow = { region, type: null, severity: null, confidence: null, note: '' };
     for (const a of analyses) {
       if (!a.usable || !REGIONS_BY_ANGLE[a.angle].includes(region)) continue;
       const r = a.observation.regions.find((x) => x.region === region);
       if (!r || !r.visible) continue;
       for (const ob of r.observations) {
         if (ob.type === 'unclear' || ob.confidence < minConfidence) {
-          if (row.type === null) row = { region, type: 'unclear', severity: 'unclear' };
+          if (row.type === null)
+            row = { region, type: 'unclear', severity: 'unclear', confidence: null, note: r.note_id };
           continue;
         }
         const cur = typeof row.severity === 'number' ? row.severity : -1;
         if (ob.severity > cur || (row.type === 'unclear' && ob.type === 'none'))
-          row = { region, type: ob.type, severity: ob.severity };
+          row = { region, type: ob.type, severity: ob.severity, confidence: ob.confidence, note: r.note_id };
       }
     }
     return row;

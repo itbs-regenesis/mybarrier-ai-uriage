@@ -1,14 +1,14 @@
 import { seed } from '../src/server/seed';
-import { flag, scriptDb } from './lib/db';
+import { scriptDb } from './lib/db';
 
 /**
- * Seeds products, the consent draft, and default settings. Fixture stores only with --fixtures
- * (development and rehearsal; the real store list comes from scripts/import-stores.ts).
+ * Seeds products, the consent draft, and default settings (idempotent). The Guardian store list and
+ * the DA names are code constants in src/domain/event.ts, not database rows.
  */
 async function main() {
   const { sql, db } = scriptDb('migrator');
   try {
-    const report = await seed(db, { fixtureStores: flag('fixtures') });
+    const report = await seed(db);
     console.log(JSON.stringify({ event: 'db.seed', status: 'ok', ...report }));
   } finally {
     await sql.end();

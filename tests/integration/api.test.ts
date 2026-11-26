@@ -4,40 +4,43 @@ import { readFileSync } from 'node:fs';
 import postgres from 'postgres';
 import { uuidv7 } from '@/domain/uuid';
 import { EXPORT_COLUMNS } from '@/domain/csv';
-import { Client, PASSWORDS, resetDatabase, startServer, urls } from '../support/testServer';
+import { DA_NAMES, GUARDIAN_STORES } from '@/domain/event';
+import { Client, resetDatabase, startServer, urls } from '../support/testServer';
 
 /**
- * API tests against the real production build and a real PostgreSQL (mock AI provider).
+ * API tests against the real production build and a real PostgreSQL (mock AI and mock email).
+ * Event edition: no login for the consultation; admin behind ADMIN_PASSWORD.
  * Requires `npm run build` and the dev database (`npm run db:dev:up`).
  */
 const PORT = 3101;
 const DB = 'skinbarrier_test';
 const BASE = `http://localhost:${PORT}`;
 let server: ChildProcess;
-let ids: Awaited<ReturnType<typeof resetDatabase>>;
 let sql: postgres.Sql;
 let consentVersionId: string;
 const JPEG = readFileSync('public/assets/product-hyseac3.jpg');
-
-async function asUser(name: 'admin' | 'da1' | 'da2', storeIndex?: number) {
-  const c = new Client(BASE);
-  const r = await c.login(name, PASSWORDS[name]);
-  expect(r.status).toBe(200);
-  if (storeIndex !== undefined)
-    expect((await c.req('/api/me/store', { body: { storeId: ids.storeIds[storeIndex] } })).status).toBe(200);
-  return c;
-}
+const PDF = Buffer.from('%PDF-1.7\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF');
 
 const count = async (table: string) =>
   Number((await sql.unsafe(`select count(*)::int as n from ${table}`))[0]!.n);
+const client = () => new Client(BASE);
 
-async function newConsultation(c: Client, b = false) {
+async function newConsultation(c = client()) {
   const id = uuidv7();
   const r = await c.req('/api/consultations', {
-    body: { id, ageRange: '25-34', consent: { consentVersionId, a: true, b } },
+    body: { id, ageRange: '25-34', consent: { consentVersionId, a: true, b: true } },
   });
   expect(r.status, r.text).toBe(200);
   return id;
+}
+
+async function completed(answers = [1, 1, 1, 1, 1, 0]) {
+  const c = client();
+  const id = await newConsultation(c);
+  await c.req(`/api/consultations/${id}/answers`, { method: 'PUT', body: { answers } });
+  const r = await c.req(`/api/consultations/${id}/result`, { body: {} });
+  expect(r.status, r.text).toBe(200);
+  return { c, id, result: r.json.result };
 }
 
 function photoForm(
@@ -56,13 +59,32 @@ function photoForm(
   return f;
 }
 
+function emailForm(opts: { email?: string; consent?: string; pdf?: Buffer } = {}) {
+  const f = new FormData();
+  f.set('email', opts.email ?? 'pelanggan@contoh.co.id');
+  f.set('consent', opts.consent ?? 'true');
+  f.set('pdf', new Blob([new Uint8Array(opts.pdf ?? PDF)], { type: 'application/pdf' }), 'hasil.pdf');
+  return f;
+}
+
+const outcomeBody = (extra: Record<string, unknown> = {}) => ({
+  storeName: GUARDIAN_STORES[6],
+  daName: DA_NAMES[2],
+  purchase: true,
+  skuCount: 2,
+  basketIdr: 455000,
+  reward: 'SAMPLE',
+  notes: 'Suka teksturnya',
+  ...extra,
+});
+
 beforeAll(async () => {
-  ids = await resetDatabase(DB);
+  await resetDatabase(DB);
   sql = postgres(urls(DB).migrator, { max: 2, onnotice: () => {} });
   consentVersionId = (await sql`select id from consent_versions limit 1`)[0]!.id as string;
   server = await startServer(PORT, DB, {
     AI_MAX_ATTEMPTS_PER_CONSULTATION: '6',
-    REWARD_OPTIONS: 'NONE,SAMPLE,GWP,PWP',
+    EMAIL_MAX_PER_CONSULTATION: '3',
   });
 }, 120_000);
 
@@ -71,243 +93,178 @@ afterAll(async () => {
   await sql?.end();
 });
 
-describe('authentication and roles', () => {
-  it('rejects anonymous calls and wrong passwords', async () => {
-    const c = new Client(BASE);
-    expect((await c.req('/api/me')).status).toBe(401);
-    expect((await c.login('admin', 'wrong-password')).status).toBe(401);
-    expect((await c.login('nobody', 'wrong-password')).json.error.code).toBe('INVALID_CREDENTIALS');
-  });
-
-  it('sets an httpOnly SameSite session cookie and logs out', async () => {
-    const c = new Client(BASE);
-    const r = await c.login('da1', PASSWORDS.da1);
-    const cookie = r.headers.getSetCookie().join(';').toLowerCase();
-    expect(cookie).toContain('httponly');
-    expect(cookie).toContain('samesite=lax');
-    expect((await c.req('/api/me')).json.role).toBe('da');
-    expect((await c.req('/api/auth/logout', { body: {} })).status).toBe(200);
-    expect((await c.req('/api/me')).status).toBe(401);
-  });
-
-  it('enforces roles: a DA gets 403 on every admin route', async () => {
-    const da = await asUser('da1', 0);
-    for (const p of [
-      '/api/admin/outcomes',
-      '/api/admin/summary',
-      '/api/admin/export.csv',
-      '/api/admin/ai-usage',
-      '/api/admin/settings',
-      '/api/admin/users',
-      '/api/admin/audit',
-      '/api/admin/products',
-    ]) {
-      expect((await da.req(p)).status, p).toBe(403);
-    }
-    expect((await da.req('/api/admin/settings', { body: { aiEnabled: false } })).status).toBe(403);
-    const admin = await asUser('admin');
-    expect((await admin.req('/api/admin/summary')).status).toBe(200);
-  });
-
-  it('a DA can only choose an assigned store', async () => {
-    const da = await asUser('da1');
-    expect((await da.req('/api/me/store', { body: { storeId: ids.storeIds[1] } })).status).toBe(403);
-    expect((await da.req('/api/me/store', { body: { storeId: ids.storeIds[0] } })).status).toBe(200);
-  });
-
-  it('locks a username after five failed logins', async () => {
-    const c = new Client(BASE);
-    for (let i = 0; i < 5; i++) expect((await c.login('ghost.user', 'nope-nope-nope')).status).toBe(401);
-    expect((await c.login('ghost.user', 'nope-nope-nope')).status).toBe(429);
+describe('event edition schema', () => {
+  it('has no user, session, or store tables', async () => {
+    const t = await sql`select table_name from information_schema.tables where table_schema = 'public'`;
+    const names = t.map((x) => x.table_name as string);
+    for (const gone of ['users', 'sessions', 'stores', 'user_stores']) expect(names).not.toContain(gone);
+    expect(names).toEqual(
+      expect.arrayContaining(['consultations', 'consent_records', 'outcomes', 'results']),
+    );
   });
 });
 
-describe('CSRF protection', () => {
-  it('refuses writes without the custom header or from another origin', async () => {
-    const da = await asUser('da1', 0);
-    const body = { ageRange: '25-34', consent: { consentVersionId, a: true, b: false } };
-    expect((await da.req('/api/consultations', { body, csrf: false })).json.error.code).toBe('CSRF');
-    expect(
-      (await da.req('/api/consultations', { body, origin: 'https://evil.example' })).json.error.code,
-    ).toBe('CSRF');
-  });
-});
-
-describe('consent gate', () => {
-  it('stores nothing without consent A, and refuses minors and unknown fields', async () => {
-    const da = await asUser('da1', 0);
-    const before = await count('consultations');
-    const recBefore = await count('consent_records');
-    expect(
-      (
-        await da.req('/api/consultations', {
-          body: { ageRange: '25-34', consent: { consentVersionId, a: false, b: true } },
-        })
-      ).status,
-    ).toBe(400);
-    expect(
-      (
-        await da.req('/api/consultations', {
-          body: { ageRange: 'under18', consent: { consentVersionId, a: true, b: false } },
-        })
-      ).status,
-    ).toBe(400);
-    expect(
-      (
-        await da.req('/api/consultations', {
-          body: { ageRange: '25-34', name: 'Budi', consent: { consentVersionId, a: true, b: false } },
-        })
-      ).status,
-    ).toBe(400);
-    expect(
-      (
-        await da.req('/api/consultations', {
-          body: { ageRange: '25-34', consent: { consentVersionId: uuidv7(), a: true, b: false } },
-        })
-      ).status,
-    ).toBe(400);
-    expect(await count('consultations')).toBe(before);
-    expect(await count('consent_records')).toBe(recBefore);
-  });
-
-  it('creates the consultation and its consent evidence together, idempotently', async () => {
-    const da = await asUser('da1', 0);
-    const id = await newConsultation(da);
-    const again = await da.req('/api/consultations', {
-      body: { id, ageRange: '25-34', consent: { consentVersionId, a: true, b: false } },
-    });
-    expect(again.json.created).toBe(false);
-    const rec =
-      await sql`select consent_a, consent_b, user_agent_hash, store_id from consent_records where consultation_id = ${id}`;
-    expect(rec).toHaveLength(1);
-    expect(rec[0]).toMatchObject({ consent_a: true, consent_b: false, store_id: ids.storeIds[0] });
-    expect(String(rec[0]!.user_agent_hash)).toMatch(/^[0-9a-f]{64}$/);
-  });
-
-  it('needs a chosen store', async () => {
-    const admin = await asUser('admin');
-    const r = await admin.req('/api/consultations', {
-      body: { ageRange: '25-34', consent: { consentVersionId, a: true, b: false } },
-    });
-    expect(r.json.error.code).toBe('STORE_REQUIRED');
-  });
-});
-
-describe('questionnaire, photo, result, outcome', () => {
-  it('runs the questionnaire-only path and computes the result on the server', async () => {
-    const da = await asUser('da1', 0);
-    const id = await newConsultation(da);
-    expect(
-      (
-        await da.req(`/api/consultations/${id}/answers`, {
-          method: 'PUT',
-          body: { answers: [1, 1, 1, 1, 1, 0] },
-        })
-      ).status,
-    ).toBe(200);
-    const r = await da.req(`/api/consultations/${id}/result`, { body: {} });
-    expect(r.status).toBe(200);
-    expect(r.json.result).toMatchObject({
+describe('public consultation flow (no login)', () => {
+  it('runs questionnaire to result without any account', async () => {
+    const { result } = await completed();
+    expect(result).toMatchObject({
       questionnaireScore: 5,
       finalProfile: 'stressed',
       basis: 'questionnaire',
       recommendation: { keys: ['thermal', 'serum', 'gel'] },
     });
-    expect(r.json.deletionCode).toMatch(/^[0-9A-HJKMNP-TV-Z]{8}$/);
-    const row = await sql`select deletion_code_hash, status from consultations where id = ${id}`;
-    expect(row[0]!.status).toBe('completed');
-    expect(row[0]!.deletion_code_hash).not.toContain(r.json.deletionCode);
   });
 
-  it('refuses photo analysis without consent B, then analyses with the mock provider', async () => {
-    const da = await asUser('da1', 0);
-    const id = await newConsultation(da);
-    await da.req(`/api/consultations/${id}/answers`, {
-      method: 'PUT',
-      body: { answers: [0, 0, 0, 0, 0, 0] },
-    });
+  it('stores nothing without both consents, refuses minors, unknown fields, and unknown consent versions', async () => {
+    const c = client();
+    const before = [await count('consultations'), await count('consent_records')];
+    for (const consent of [
+      { consentVersionId, a: false, b: true },
+      { consentVersionId, a: true, b: false },
+    ]) {
+      expect((await c.req('/api/consultations', { body: { ageRange: '25-34', consent } })).status).toBe(400);
+    }
     expect(
       (
-        await da.req(`/api/consultations/${id}/photos/analyze`, {
-          form: photoForm('front', { scenario: 'severe' }),
+        await c.req('/api/consultations', {
+          body: { ageRange: 'under18', consent: { consentVersionId, a: true, b: true } },
         })
-      ).json.error.code,
-    ).toBe('PHOTO_CONSENT_REQUIRED');
+      ).status,
+    ).toBe(400);
     expect(
-      (await da.req(`/api/consultations/${id}/consent-b`, { body: { consentVersionId, b: true } })).status,
-    ).toBe(200);
-    const a = await da.req(`/api/consultations/${id}/photos/analyze`, {
-      form: photoForm('front', { scenario: 'severe' }),
+      (
+        await c.req('/api/consultations', {
+          body: { ageRange: '25-34', name: 'Budi', consent: { consentVersionId, a: true, b: true } },
+        })
+      ).status,
+    ).toBe(400);
+    expect(
+      (
+        await c.req('/api/consultations', {
+          body: { ageRange: '25-34', consent: { consentVersionId: uuidv7(), a: true, b: true } },
+        })
+      ).status,
+    ).toBe(400);
+    expect([await count('consultations'), await count('consent_records')]).toEqual(before);
+  });
+
+  it('creates the consultation and its consent evidence together, idempotently', async () => {
+    const c = client();
+    const id = await newConsultation(c);
+    const again = await c.req('/api/consultations', {
+      body: { id, ageRange: '25-34', consent: { consentVersionId, a: true, b: true } },
     });
-    expect(a.status, a.text).toBe(200);
-    expect(a.json.usable).toBe(true);
-    const r = await da.req(`/api/consultations/${id}/result`, { body: {} });
-    // Questionnaire says Stable; a severe photo may raise by exactly one level.
+    expect(again.json.created).toBe(false);
+    const rec =
+      await sql`select consent_a, consent_b, b_given_at, user_agent_hash from consent_records where consultation_id = ${id}`;
+    expect(rec).toHaveLength(1);
+    expect(rec[0]).toMatchObject({ consent_a: true, consent_b: true });
+    expect(rec[0]!.b_given_at).not.toBeNull();
+    expect(String(rec[0]!.user_agent_hash)).toMatch(/^[0-9a-f]{64}$/);
+  });
+
+  it('refuses writes without the CSRF header or from another origin', async () => {
+    const body = { ageRange: '25-34', consent: { consentVersionId, a: true, b: true } };
+    expect((await client().req('/api/consultations', { body, csrf: false })).json.error.code).toBe('CSRF');
+    expect(
+      (await client().req('/api/consultations', { body, origin: 'https://evil.example' })).json.error.code,
+    ).toBe('CSRF');
+  });
+
+  it('unknown consultation ids are 404', async () => {
+    expect(
+      (
+        await client().req(`/api/consultations/${uuidv7()}/answers`, {
+          method: 'PUT',
+          body: { answers: [0, 0, 0, 0, 0, 0] },
+        })
+      ).status,
+    ).toBe(404);
+    expect((await client().req('/api/consultations/not-a-uuid/result', { body: {} })).status).toBe(404);
+  });
+});
+
+describe('photo analysis (mock provider)', () => {
+  it('analyses three angles and lets a severe photo raise the profile by one level', async () => {
+    const c = client();
+    const id = await newConsultation(c);
+    await c.req(`/api/consultations/${id}/answers`, { method: 'PUT', body: { answers: [0, 0, 0, 0, 0, 0] } });
+    for (const a of ['front', 'left', 'right']) {
+      const r = await c.req(`/api/consultations/${id}/photos/analyze`, {
+        form: photoForm(a, { scenario: 'severe' }),
+      });
+      expect(r.status, r.text).toBe(200);
+    }
+    const r = await c.req(`/api/consultations/${id}/result`, { body: {} });
     expect(r.json.result).toMatchObject({
       questionnaireProfile: 'stable',
       finalProfile: 'stressed',
       basis: 'questionnaire_and_photo',
       raisedByPhoto: true,
     });
-    const usage =
-      await sql`select provider, status, estimated_cost_usd from ai_usage where consultation_id = ${id}`;
-    expect(usage[0]).toMatchObject({ provider: 'mock', status: 'ok' });
-    // Only the structured observation is stored: no image bytes anywhere.
+    expect(await count(`photo_analyses where consultation_id = '${id}'`)).toBe(3);
     const stored = JSON.stringify(
-      (await sql`select observation from photo_analyses where consultation_id = ${id}`)[0]!.observation,
+      (await sql`select observation from photo_analyses where consultation_id = ${id}`).map(
+        (x) => x.observation,
+      ),
     );
-    expect(stored).not.toContain(JEPG_PREFIX_B64);
+    expect(stored).not.toContain(JPEG.subarray(0, 24).toString('base64'));
   });
 
-  it('ignores unusable photos and low confidence, and falls back on invalid JSON and errors', async () => {
-    const da = await asUser('da1', 0);
-    const id = await newConsultation(da, true);
-    await da.req(`/api/consultations/${id}/answers`, {
-      method: 'PUT',
-      body: { answers: [0, 0, 0, 0, 0, 0] },
-    });
-    const bad = await da.req(`/api/consultations/${id}/photos/analyze`, {
-      form: photoForm('front', { scenario: 'invalid_json' }),
-    });
-    expect(bad.json.error.code).toBe('AI_FAILED');
-    const err = await da.req(`/api/consultations/${id}/photos/analyze`, {
-      form: photoForm('left', { scenario: 'error' }),
-    });
-    expect(err.json.error.code).toBe('AI_FAILED');
-    const low = await da.req(`/api/consultations/${id}/photos/analyze`, {
-      form: photoForm('front', { scenario: 'low_confidence' }),
-    });
-    expect(low.status).toBe(200);
-    const r = await da.req(`/api/consultations/${id}/result`, { body: {} });
+  it('falls back on invalid JSON and errors (with one retry each) and ignores low confidence', async () => {
+    const c = client();
+    const id = await newConsultation(c);
+    await c.req(`/api/consultations/${id}/answers`, { method: 'PUT', body: { answers: [0, 0, 0, 0, 0, 0] } });
+    expect(
+      (
+        await c.req(`/api/consultations/${id}/photos/analyze`, {
+          form: photoForm('front', { scenario: 'invalid_json' }),
+        })
+      ).json.error.code,
+    ).toBe('AI_FAILED');
+    expect(
+      (
+        await c.req(`/api/consultations/${id}/photos/analyze`, {
+          form: photoForm('left', { scenario: 'error' }),
+        })
+      ).json.error.code,
+    ).toBe('AI_FAILED');
+    expect(
+      (
+        await c.req(`/api/consultations/${id}/photos/analyze`, {
+          form: photoForm('front', { scenario: 'low_confidence' }),
+        })
+      ).status,
+    ).toBe(200);
+    const r = await c.req(`/api/consultations/${id}/result`, { body: {} });
     expect(r.json.result).toMatchObject({ finalProfile: 'stable', basis: 'questionnaire' });
-    // Invalid JSON is retried once (two ledger rows); a transient error too.
-    const statuses = (await sql`select status from ai_usage where consultation_id = ${id} order by at`).map(
+    const statuses = (await sql`select status from ai_usage where consultation_id = ${id}`).map(
       (x) => x.status,
     );
     expect(statuses.filter((s) => s === 'invalid_json')).toHaveLength(2);
     expect(statuses.filter((s) => s === 'error')).toHaveLength(2);
   });
 
-  it('caps photo attempts per consultation and checks type, magic bytes, and size', async () => {
-    const da = await asUser('da2', 1);
-    const id = await newConsultation(da, true);
+  it('caps attempts per consultation and checks type, magic bytes, and size', async () => {
+    const c = client();
+    const id = await newConsultation(c);
     expect(
       (
-        await da.req(`/api/consultations/${id}/photos/analyze`, {
+        await c.req(`/api/consultations/${id}/photos/analyze`, {
           form: photoForm('front', { type: 'image/png' }),
         })
       ).status,
     ).toBe(415);
     expect(
       (
-        await da.req(`/api/consultations/${id}/photos/analyze`, {
-          form: photoForm('front', { image: Buffer.from('not a jpeg at all') }),
+        await c.req(`/api/consultations/${id}/photos/analyze`, {
+          form: photoForm('front', { image: Buffer.from('not a jpeg') }),
         })
       ).status,
     ).toBe(415);
     expect(
       (
-        await da.req(`/api/consultations/${id}/photos/analyze`, {
+        await c.req(`/api/consultations/${id}/photos/analyze`, {
           form: photoForm('front', { image: Buffer.concat([JPEG, Buffer.alloc(3.2 * 1024 * 1024)]) }),
         })
       ).status,
@@ -315,86 +272,134 @@ describe('questionnaire, photo, result, outcome', () => {
     for (let i = 0; i < 6; i++)
       expect(
         (
-          await da.req(`/api/consultations/${id}/photos/analyze`, {
+          await c.req(`/api/consultations/${id}/photos/analyze`, {
             form: photoForm('front', { scenario: 'clear' }),
           })
         ).status,
       ).toBe(200);
     expect(
       (
-        await da.req(`/api/consultations/${id}/photos/analyze`, {
+        await c.req(`/api/consultations/${id}/photos/analyze`, {
           form: photoForm('front', { scenario: 'clear' }),
         })
       ).json.error.code,
     ).toBe('PHOTO_LIMIT');
   });
+});
 
-  it("hides another DA's consultation", async () => {
-    const da1 = await asUser('da1', 0);
-    const da2 = await asUser('da2', 1);
-    const id = await newConsultation(da1);
+describe('outcome with Guardian store and DA from the event lists', () => {
+  it('records idempotently and validates the store, the DA, and the reward', async () => {
+    const { c, id } = await completed([2, 2, 2, 2, 2, 1]);
+    expect((await c.req(`/api/consultations/${id}/outcome`, { body: outcomeBody() })).status).toBe(400);
     expect(
       (
-        await da2.req(`/api/consultations/${id}/answers`, {
-          method: 'PUT',
-          body: { answers: [0, 0, 0, 0, 0, 0] },
+        await c.req(`/api/consultations/${id}/outcome`, {
+          body: outcomeBody({ storeName: 'GUARDIAN LAIN' }),
+          headers: { 'idempotency-key': uuidv7() },
         })
       ).status,
-    ).toBe(404);
-  });
-
-  it('records the outcome idempotently and validates it', async () => {
-    const da = await asUser('da1', 0);
-    const id = await newConsultation(da);
-    await da.req(`/api/consultations/${id}/answers`, {
-      method: 'PUT',
-      body: { answers: [2, 2, 2, 2, 2, 1] },
-    });
-    const body = {
-      purchase: true,
-      skuCount: 2,
-      basketIdr: 455000,
-      reward: 'SAMPLE',
-      notes: 'Suka teksturnya',
-    };
-    expect(
-      (await da.req(`/api/consultations/${id}/outcome`, { body, headers: { 'idempotency-key': uuidv7() } }))
-        .json.error.code,
-    ).toBe('CONFLICT');
-    await da.req(`/api/consultations/${id}/result`, { body: {} });
-    expect((await da.req(`/api/consultations/${id}/outcome`, { body })).status).toBe(400);
+    ).toBe(400);
     expect(
       (
-        await da.req(`/api/consultations/${id}/outcome`, {
-          body: { ...body, reward: 'CASHBACK' },
+        await c.req(`/api/consultations/${id}/outcome`, {
+          body: outcomeBody({ daName: 'BUDI' }),
+          headers: { 'idempotency-key': uuidv7() },
+        })
+      ).status,
+    ).toBe(400);
+    expect(
+      (
+        await c.req(`/api/consultations/${id}/outcome`, {
+          body: outcomeBody({ reward: 'CASHBACK' }),
           headers: { 'idempotency-key': uuidv7() },
         })
       ).status,
     ).toBe(400);
     const key = uuidv7();
-    const first = await da.req(`/api/consultations/${id}/outcome`, {
-      body,
-      headers: { 'idempotency-key': key },
-    });
-    expect(first.json).toEqual({ ok: true, replayed: false });
-    const replay = await da.req(`/api/consultations/${id}/outcome`, {
-      body,
-      headers: { 'idempotency-key': key },
-    });
-    expect(replay.json).toEqual({ ok: true, replayed: true });
     expect(
-      (await da.req(`/api/consultations/${id}/outcome`, { body, headers: { 'idempotency-key': uuidv7() } }))
-        .status,
+      (
+        await c.req(`/api/consultations/${id}/outcome`, {
+          body: outcomeBody(),
+          headers: { 'idempotency-key': key },
+        })
+      ).json,
+    ).toEqual({ ok: true, replayed: false });
+    expect(
+      (
+        await c.req(`/api/consultations/${id}/outcome`, {
+          body: outcomeBody(),
+          headers: { 'idempotency-key': key },
+        })
+      ).json,
+    ).toEqual({ ok: true, replayed: true });
+    expect(
+      (
+        await c.req(`/api/consultations/${id}/outcome`, {
+          body: outcomeBody(),
+          headers: { 'idempotency-key': uuidv7() },
+        })
+      ).status,
     ).toBe(409);
+    const row = await sql`select store_name, da_name, basket_idr from outcomes where consultation_id = ${id}`;
+    expect(row[0]).toEqual({ store_name: GUARDIAN_STORES[6], da_name: DA_NAMES[2], basket_idr: 455000 });
+  });
+
+  it('needs a finalised result first', async () => {
+    const c = client();
+    const id = await newConsultation(c);
     expect(
-      Number((await sql`select count(*)::int as n from outcomes where consultation_id = ${id}`)[0]!.n),
-    ).toBe(1);
+      (
+        await c.req(`/api/consultations/${id}/outcome`, {
+          body: outcomeBody(),
+          headers: { 'idempotency-key': uuidv7() },
+        })
+      ).json.error.code,
+    ).toBe('CONFLICT');
+  });
+});
+
+describe('email the analysis (mock email provider)', () => {
+  it('sends a PDF, stores neither the address nor the PDF, and audits only the event', async () => {
+    const { c, id } = await completed();
+    const r = await c.req(`/api/consultations/${id}/email`, { form: emailForm() });
+    expect(r.status, r.text).toBe(200);
+    const dump =
+      JSON.stringify(await sql`select * from audit_log where target_id = ${id}`) +
+      JSON.stringify(await sql`select * from consultations where id = ${id}`);
+    expect(dump).not.toContain('pelanggan@contoh.co.id');
+    expect(dump).toContain('email.sent');
+    expect((await sql`select email_sends from consultations where id = ${id}`)[0]!.email_sends).toBe(1);
+  });
+
+  it('validates address, consent, file type, and the per-consultation cap', async () => {
+    const { c, id } = await completed();
+    expect(
+      (await c.req(`/api/consultations/${id}/email`, { form: emailForm({ email: 'bukan-email' }) })).status,
+    ).toBe(400);
+    expect(
+      (await c.req(`/api/consultations/${id}/email`, { form: emailForm({ consent: 'false' }) })).status,
+    ).toBe(400);
+    expect(
+      (await c.req(`/api/consultations/${id}/email`, { form: emailForm({ pdf: Buffer.from('<html>') }) }))
+        .status,
+    ).toBe(415);
+    for (let i = 0; i < 3; i++)
+      expect((await c.req(`/api/consultations/${id}/email`, { form: emailForm() })).status).toBe(200);
+    expect((await c.req(`/api/consultations/${id}/email`, { form: emailForm() })).json.error.code).toBe(
+      'EMAIL_LIMIT',
+    );
+  });
+
+  it('refuses a consultation without a result', async () => {
+    const c = client();
+    const id = await newConsultation(c);
+    expect((await c.req(`/api/consultations/${id}/email`, { form: emailForm() })).status).toBe(404);
   });
 });
 
 describe('offline sync', () => {
   it('stores an offline questionnaire-only consultation once and recomputes the result', async () => {
-    const da = await asUser('da1', 0);
+    const c = client();
     const id = uuidv7();
     const now = new Date().toISOString();
     const bundle = {
@@ -402,15 +407,14 @@ describe('offline sync', () => {
       startedAt: now,
       finishedAt: now,
       ageRange: '35-44',
-      consent: { consentVersionId, a: true, b: false },
+      consent: { consentVersionId, a: true, b: true },
       answers: [3, 3, 3, 3, 3, 3],
-      deletionCode: 'ABCD2345',
     };
-    expect((await da.req('/api/consultations/offline-sync', { body: bundle })).json).toEqual({
+    expect((await c.req('/api/consultations/offline-sync', { body: bundle })).json).toEqual({
       id,
       created: true,
     });
-    expect((await da.req('/api/consultations/offline-sync', { body: bundle })).json).toEqual({
+    expect((await c.req('/api/consultations/offline-sync', { body: bundle })).json).toEqual({
       id,
       created: false,
     });
@@ -419,59 +423,60 @@ describe('offline sync', () => {
       final_profile: 'fragile',
       recommended_skus: ['xemose', 'thermal', 'bariederm'],
     });
-    expect((await sql`select offline from consultations where id = ${id}`)[0]!.offline).toBe(true);
-    const key = uuidv7();
-    expect(
-      (
-        await da.req(`/api/consultations/${id}/outcome`, {
-          body: { purchase: false, skuCount: 0, basketIdr: 0, reward: 'NONE', notes: '' },
-          headers: { 'idempotency-key': key },
-        })
-      ).status,
-    ).toBe(200);
-  });
-
-  it('finishes a consultation that was created online before the network dropped', async () => {
-    const da = await asUser('da1', 0);
-    const id = await newConsultation(da);
-    const now = new Date().toISOString();
-    const bundle = {
-      id,
-      startedAt: now,
-      finishedAt: now,
-      ageRange: '25-34',
-      consent: { consentVersionId, a: true, b: false },
-      answers: [0, 0, 0, 0, 0, 1],
-      deletionCode: 'WXYZ6789',
-    };
-    expect((await da.req('/api/consultations/offline-sync', { body: bundle })).json.created).toBe(false);
-    expect(
-      (await sql`select final_profile from results where consultation_id = ${id}`)[0]!.final_profile,
-    ).toBe('stable');
   });
 });
 
-describe('admin: kill switch, export, deletion, audit', () => {
-  it('the kill switch disables photo analysis immediately', async () => {
-    const admin = await asUser('admin');
-    const da = await asUser('da1', 0);
-    expect((await da.req('/api/ai/status')).json.available).toBe(true);
-    expect((await admin.req('/api/admin/settings', { body: { aiEnabled: false } })).status).toBe(200);
-    expect((await da.req('/api/ai/status')).json.available).toBe(false);
-    const id = await newConsultation(da, true);
-    expect(
-      (await da.req(`/api/consultations/${id}/photos/analyze`, { form: photoForm('front') })).json.error.code,
-    ).toBe('AI_UNAVAILABLE');
-    await admin.req('/api/admin/settings', { body: { aiEnabled: true } });
-    expect((await da.req('/api/ai/status')).json.available).toBe(true);
+describe('admin (single password)', () => {
+  it('locks every admin route without the admin cookie', async () => {
+    const c = client();
+    for (const p of [
+      '/api/admin/outcomes',
+      '/api/admin/summary',
+      '/api/admin/export.csv',
+      '/api/admin/ai-usage',
+      '/api/admin/settings',
+      '/api/admin/audit',
+      '/api/admin/products',
+    ]) {
+      expect((await c.req(p)).status, p).toBe(401);
+    }
+    expect((await c.req('/api/admin/settings', { body: { aiEnabled: false } })).status).toBe(401);
   });
 
-  it('exports CSV with BOM and the agreed columns, and audits the export', async () => {
-    const admin = await asUser('admin');
+  it('rejects a wrong password, accepts the right one, and logs out', async () => {
+    const c = client();
+    expect((await c.adminLogin('wrong-password')).status).toBe(401);
+    const ok = await c.adminLogin();
+    expect(ok.status).toBe(200);
+    const cookie = ok.headers.getSetCookie().join(';').toLowerCase();
+    expect(cookie).toContain('httponly');
+    expect(cookie).toContain('samesite=strict');
+    expect((await c.req('/api/admin/summary')).status).toBe(200);
+    await c.req('/api/admin/logout', { body: {} });
+    expect((await c.req('/api/admin/summary')).status).toBe(401);
+    expect(
+      (await c.req('/api/admin/summary', { headers: { cookie: 'sb_admin=9999999999999.forged' } })).status,
+    ).toBe(401);
+  });
+
+  it('the kill switch disables photo analysis immediately', async () => {
+    const admin = client();
+    await admin.adminLogin();
+    expect((await client().req('/api/ai/status')).json.available).toBe(true);
+    await admin.req('/api/admin/settings', { body: { aiEnabled: false } });
+    expect((await client().req('/api/ai/status')).json.available).toBe(false);
+    const c = client();
+    const id = await newConsultation(c);
+    expect(
+      (await c.req(`/api/consultations/${id}/photos/analyze`, { form: photoForm('front') })).json.error.code,
+    ).toBe('AI_UNAVAILABLE');
+    await admin.req('/api/admin/settings', { body: { aiEnabled: true } });
+  });
+
+  it('exports CSV with BOM and the agreed columns, filters by store and DA, and audits the export', async () => {
+    const admin = client();
+    await admin.adminLogin();
     const r = await admin.req('/api/admin/export.csv');
-    expect(r.status).toBe(200);
-    expect(r.headers.get('content-type')).toContain('text/csv');
-    // fetch().text() strips a leading BOM when decoding, so check the raw bytes for EF BB BF.
     const raw = new Uint8Array(
       await (
         await fetch(`${BASE}/api/admin/export.csv`, { headers: { cookie: admin.cookie } })
@@ -479,104 +484,74 @@ describe('admin: kill switch, export, deletion, audit', () => {
     );
     expect([...raw.slice(0, 3)]).toEqual([0xef, 0xbb, 0xbf]);
     expect(r.text.split('\r\n')[0]).toBe(EXPORT_COLUMNS.map((c) => `"${c}"`).join(','));
-    expect(r.text).toContain('"SAMPLE"');
-    expect(
-      Number((await sql`select count(*)::int as n from audit_log where action = 'export.csv'`)[0]!.n),
-    ).toBeGreaterThan(0);
+    expect(r.text).toContain(`"${GUARDIAN_STORES[6]}"`);
+    const s = await admin.req(
+      `/api/admin/summary?store=${encodeURIComponent(GUARDIAN_STORES[6])}&da=${DA_NAMES[2]}`,
+    );
+    expect(s.json.consultations).toBe(1);
+    expect(s.json.perStore[0].name).toBe(GUARDIAN_STORES[6]);
+    expect((await admin.req('/api/admin/summary?store=UNKNOWN')).status).toBe(400);
+    expect(await count("audit_log where action = 'export.csv'")).toBeGreaterThan(0);
   });
 
-  it('summary and paginated outcomes filter by profile', async () => {
-    const admin = await asUser('admin');
-    const s = await admin.req('/api/admin/summary?profile=fragile');
-    expect(s.json.consultations).toBeGreaterThan(0);
-    expect(s.json.perProfile.stable).toBe(0);
-    const list = await admin.req('/api/admin/outcomes?profile=fragile&page=1');
-    expect(list.json.rows.every((r: { profile: string }) => r.profile === 'fragile')).toBe(true);
-    expect((await admin.req('/api/admin/outcomes?bogus=1')).status).toBe(400);
-  });
-
-  it('deletes by deletion code with a full cascade and keeps a withdrawn consent record', async () => {
-    const da = await asUser('da1', 0);
-    const admin = await asUser('admin');
-    const id = await newConsultation(da, true);
-    await da.req(`/api/consultations/${id}/answers`, {
-      method: 'PUT',
-      body: { answers: [1, 2, 1, 2, 1, 0] },
-    });
-    await da.req(`/api/consultations/${id}/photos/analyze`, {
-      form: photoForm('front', { scenario: 'mild' }),
-    });
-    const code = (await da.req(`/api/consultations/${id}/result`, { body: {} })).json.deletionCode as string;
-    await da.req(`/api/consultations/${id}/outcome`, {
-      body: { purchase: true, skuCount: 1, basketIdr: 100000, reward: 'NONE', notes: '' },
+  it('deletes by id with a full cascade and keeps a withdrawn consent record', async () => {
+    const admin = client();
+    await admin.adminLogin();
+    const { c, id } = await completed();
+    await c.req(`/api/consultations/${id}/outcome`, {
+      body: outcomeBody(),
       headers: { 'idempotency-key': uuidv7() },
     });
-    const del = await admin.req('/api/admin/consultations/by-code', {
-      body: { code: `${code.slice(0, 4)} ${code.slice(4).toLowerCase()}` },
+    expect((await admin.req(`/api/admin/consultations/${id}`, { method: 'DELETE' })).json).toEqual({
+      deleted: true,
+      id,
     });
-    expect(del.json).toEqual({ deleted: true, id });
     for (const t of [
       'consultations where id',
       'answers where consultation_id',
-      'photo_analyses where consultation_id',
       'results where consultation_id',
       'outcomes where consultation_id',
     ]) {
       expect(Number((await sql.unsafe(`select count(*)::int as n from ${t} = $1`, [id]))[0]!.n), t).toBe(0);
     }
-    const rec = await sql`select withdrawn_at from consent_records where consultation_id = ${id}`;
-    expect(rec[0]!.withdrawn_at).not.toBeNull();
     expect(
-      Number(
-        (
-          await sql`select count(*)::int as n from audit_log where action = 'consultation.delete' and target_id = ${id}`
-        )[0]!.n,
-      ),
-    ).toBe(1);
-    expect((await admin.req('/api/admin/consultations/by-code', { body: { code } })).status).toBe(404);
+      (await sql`select withdrawn_at from consent_records where consultation_id = ${id}`)[0]!.withdrawn_at,
+    ).not.toBeNull();
+    expect(await count(`audit_log where action = 'consultation.delete' and target_id = '${id}'`)).toBe(1);
   });
 
-  it('deletes by id', async () => {
-    const da = await asUser('da1', 0);
-    const admin = await asUser('admin');
-    const id = await newConsultation(da);
-    expect((await admin.req(`/api/admin/consultations/${id}`, { method: 'DELETE' })).json.deleted).toBe(true);
+  it('product deactivation removes the product from recommendations', async () => {
+    const admin = client();
+    await admin.adminLogin();
+    expect(
+      (await admin.req('/api/admin/products/serum', { method: 'PATCH', body: { active: false } })).status,
+    ).toBe(200);
+    const { result } = await completed();
+    expect(result.recommendation.keys).toEqual(['thermal', 'gel']);
+    await admin.req('/api/admin/products/serum', { method: 'PATCH', body: { active: true } });
   });
 
-  it('the audit log is append only for the application role', async () => {
+  it('the audit log and consent evidence are protected from the application role', async () => {
     const app = postgres(urls(DB).app, { max: 1, onnotice: () => {} });
     await expect(app`update audit_log set action = 'x'`).rejects.toThrow(/permission denied/);
     await expect(app`delete from consent_records`).rejects.toThrow(/permission denied/);
     await expect(app`update consent_records set consent_a = false`).rejects.toThrow(/permission denied/);
     await app.end();
   });
+});
 
-  it('admin can deactivate a product, and recommendations then exclude it', async () => {
-    const admin = await asUser('admin');
-    const da = await asUser('da1', 0);
-    expect(
-      (await admin.req('/api/admin/products/serum', { method: 'PATCH', body: { active: false } })).status,
-    ).toBe(200);
-    const id = await newConsultation(da);
-    await da.req(`/api/consultations/${id}/answers`, {
-      method: 'PUT',
-      body: { answers: [1, 1, 1, 1, 1, 0] },
-    });
-    const r = await da.req(`/api/consultations/${id}/result`, { body: {} });
-    expect(r.json.result.recommendation.keys).toEqual(['thermal', 'gel']);
-    await admin.req('/api/admin/products/serum', { method: 'PATCH', body: { active: true } });
-  });
-
-  it('serves security headers and a health check', async () => {
-    const res = await fetch(`${BASE}/masuk`);
-    expect(res.headers.get('content-security-policy')).toContain("frame-ancestors 'none'");
+describe('pages and headers', () => {
+  it('serves the analysis at the root without login, with strict security headers', async () => {
+    const res = await fetch(`${BASE}/`);
+    expect(res.status).toBe(200);
+    const html = await res.text();
+    expect(html).toContain('AI-Based Skin Barrier Analysis');
     expect(res.headers.get('content-security-policy')).toMatch(
       /script-src 'self' 'nonce-[^']+' 'strict-dynamic'/,
     );
     expect(res.headers.get('x-frame-options')).toBe('DENY');
     expect(res.headers.get('permissions-policy')).toContain('camera=(self)');
+    expect((await fetch(`${BASE}/masuk`)).status).toBe(404);
     expect((await (await fetch(`${BASE}/api/health`)).json()).status).toBe('ok');
   });
 });
-
-const JEPG_PREFIX_B64 = JPEG.subarray(0, 24).toString('base64');

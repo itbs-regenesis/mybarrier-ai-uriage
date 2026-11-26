@@ -26,18 +26,15 @@ export async function getSettings(): Promise<Settings> {
   return parsed.success ? parsed.data : DEFAULT_SETTINGS;
 }
 
-export async function updateSettings(actorId: string, patch: Partial<Settings>): Promise<Settings> {
+export async function updateSettings(patch: Partial<Settings>): Promise<Settings> {
   const next = SettingsSchema.parse({ ...(await getSettings()), ...patch });
   await db().transaction(async (tx) => {
     await tx
       .insert(appSettings)
-      .values({ key: 'app', value: next, updatedBy: actorId })
-      .onConflictDoUpdate({
-        target: appSettings.key,
-        set: { value: next, updatedBy: actorId, updatedAt: new Date() },
-      });
+      .values({ key: 'app', value: next })
+      .onConflictDoUpdate({ target: appSettings.key, set: { value: next, updatedAt: new Date() } });
     await audit(tx, {
-      actorId,
+      actor: 'admin',
       action: 'settings.update',
       targetType: 'settings',
       targetId: 'app',

@@ -3,9 +3,9 @@
 	encode zstd gzip
 	@echo method TRACE TRACK
 	respond @echo 405
-	# Photo uploads are at most about 3 MB after client-side downscaling.
+	# Photos are at most about 3 MB after client-side downscaling; the emailed PDF report at most 15 MB.
 	request_body {
-		max_size 5MB
+		max_size 20MB
 	}
 	reverse_proxy app:3000 {
 		# The app reads the client address only from this header (TRUSTED_PROXY=caddy).

@@ -26,43 +26,43 @@ const files = {
   // Q1: skin feels tight after cleansing: tension lines on the cheeks, outward pull arrows, a water drop.
   'q1-tight': wrap(
     face(flat) +
-      `<path d="M66 104q5 3 10 0M64 112q6 3 12 0M124 104q5 3 10 0M124 112q6 3 12 0" stroke="${BLUE}" stroke-width="2.5" fill="none" stroke-linecap="round"/>` +
-      `<path d="M46 108H26m5-6-5 6 5 6M154 108h20m-5-6 5 6-5 6" ${LINE.replace(NAVY, BLUE)}/>` +
-      `<path d="M150 46c0 0-9 11-9 17a9 9 0 0 0 18 0c0-6-9-17-9-17z" fill="${AQUA}"/>`,
+      `<path class="a-pulse" d="M66 104q5 3 10 0M64 112q6 3 12 0M124 104q5 3 10 0M124 112q6 3 12 0" stroke="${BLUE}" stroke-width="2.5" fill="none" stroke-linecap="round"/>` +
+      `<path class="a-pull-l" d="M46 108H26m5-6-5 6 5 6" ${LINE.replace(NAVY, BLUE)}/><path class="a-pull-r" d="M154 108h20m-5-6 5 6-5 6" ${LINE.replace(NAVY, BLUE)}/>` +
+      `<path class="a-drop" d="M150 46c0 0-9 11-9 17a9 9 0 0 0 18 0c0-6-9-17-9-17z" fill="${AQUA}"/>`,
   ),
   // Q2: redness, heat, itch: red tinted cheeks and heat waves.
   'q2-redness': wrap(
     face() +
-      `<ellipse cx="74" cy="114" rx="13" ry="9" fill="#E05A5A" opacity=".55"/><ellipse cx="126" cy="114" rx="13" ry="9" fill="#E05A5A" opacity=".55"/>` +
-      `<path d="M60 30q-6 8 0 16t0 16M100 18q-6 8 0 16t0 16M140 30q-6 8 0 16t0 16" stroke="#E05A5A" stroke-width="3" fill="none" stroke-linecap="round" opacity=".8"/>`,
+      `<ellipse class="a-glow" cx="74" cy="114" rx="13" ry="9" fill="#E05A5A" opacity=".55"/><ellipse class="a-glow" cx="126" cy="114" rx="13" ry="9" fill="#E05A5A" opacity=".55"/>` +
+      `<path class="a-rise" d="M60 30q-6 8 0 16t0 16M100 18q-6 8 0 16t0 16M140 30q-6 8 0 16t0 16" stroke="#E05A5A" stroke-width="3" fill="none" stroke-linecap="round" opacity=".8"/>`,
   ),
   // Q3: products sting: a dropper above the cheek, a drop, and small sparks.
   'q3-sting': wrap(
     face(flat) +
       `<rect x="138" y="38" width="16" height="30" rx="5" fill="${BLUE}"/><rect x="142" y="68" width="8" height="18" rx="3" fill="#FFFFFF" stroke="${BLUE}" stroke-width="2"/>` +
-      `<path d="M146 92c0 0-5 6-5 9a5 5 0 0 0 10 0c0-3-5-9-5-9z" fill="${AQUA}"/>` +
+      `<path class="a-drip" d="M146 92c0 0-5 6-5 9a5 5 0 0 0 10 0c0-3-5-9-5-9z" fill="${AQUA}"/>` +
       `<ellipse cx="128" cy="114" rx="11" ry="7" fill="#E05A5A" opacity=".45"/>` +
-      `<path d="M150 112l8-4M152 122l9 2M144 130l5 7" stroke="#E05A5A" stroke-width="3" stroke-linecap="round"/>`,
+      `<path class="a-spark" d="M150 112l8-4M152 122l9 2M144 130l5 7" stroke="#E05A5A" stroke-width="3" stroke-linecap="round"/>`,
   ),
   // Q4: dry, rough, or flaking areas: small flakes on cheeks and chin.
   'q4-flaking': wrap(
     face() +
-      `<g fill="#FFFFFF" stroke="#8A6A55" stroke-width="1.2" opacity=".95"><path d="M66 106l6-3 3 5-6 3z"/><path d="M78 116l5-2 2 4-5 2z"/><path d="M70 122l4-1 1 3-4 1z"/><path d="M124 104l6 2-2 5-6-2z"/><path d="M132 116l4 3-3 3-4-3z"/><path d="M95 138l5-2 2 4-5 2z"/><path d="M104 141l4 1-1 4-4-1z"/></g>` +
+      `<g class="a-flakes" fill="#FFFFFF" stroke="#8A6A55" stroke-width="1.2" opacity=".95"><path d="M66 106l6-3 3 5-6 3z"/><path d="M78 116l5-2 2 4-5 2z"/><path d="M70 122l4-1 1 3-4 1z"/><path d="M124 104l6 2-2 5-6-2z"/><path d="M132 116l4 3-3 3-4-3z"/><path d="M95 138l5-2 2 4-5 2z"/><path d="M104 141l4 1-1 4-4-1z"/></g>` +
       `<path d="M40 150l4 6M160 150l-4 6M34 132l6 2M166 132l-6 2" stroke="${BLUE}" stroke-width="2" stroke-linecap="round" opacity=".6"/>`,
   ),
   // Q5: recent stress: sun, air-conditioning airflow, and a new skincare bottle around the face.
   'q5-stress': wrap(
     face(flat) +
-      `<circle cx="38" cy="44" r="12" fill="#F2B544"/><path d="M38 22v6M38 60v6M16 44h6M54 44h6M23 29l4 4M49 55l4 4M23 59l4-4M49 33l4-4" stroke="#F2B544" stroke-width="3" stroke-linecap="round"/>` +
-      `<rect x="138" y="22" width="44" height="16" rx="4" fill="#FFFFFF" stroke="${BLUE}" stroke-width="2.5"/><path d="M144 46q6 6 0 12M158 46q6 6 0 12M172 46q6 6 0 12" stroke="${AQUA}" stroke-width="3" fill="none" stroke-linecap="round"/>` +
-      `<rect x="150" y="136" width="22" height="34" rx="6" fill="${BLUE}"/><rect x="155" y="128" width="12" height="10" rx="3" fill="${AQUA}"/><path d="M155 150h12" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round"/>`,
+      `<g class="a-spin"><circle cx="38" cy="44" r="12" fill="#F2B544"/><path d="M38 22v6M38 60v6M16 44h6M54 44h6M23 29l4 4M49 55l4 4M23 59l4-4M49 33l4-4" stroke="#F2B544" stroke-width="3" stroke-linecap="round"/></g>` +
+      `<rect x="138" y="22" width="44" height="16" rx="4" fill="#FFFFFF" stroke="${BLUE}" stroke-width="2.5"/><path class="a-wind" d="M144 46q6 6 0 12M158 46q6 6 0 12M172 46q6 6 0 12" stroke="${AQUA}" stroke-width="3" fill="none" stroke-linecap="round"/>` +
+      `<g class="a-bob"><rect x="150" y="136" width="22" height="34" rx="6" fill="${BLUE}"/><rect x="155" y="128" width="12" height="10" rx="3" fill="${AQUA}"/><path d="M155 150h12" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round"/></g>`,
   ),
   // Q6: main concern: four simple icons (barrier shield, blemish dots, dark spot, dry drop).
   'q6-concern': wrap(
-    `<rect x="30" y="30" width="64" height="64" rx="18" fill="#FFFFFF"/><path d="M62 42l18 7v13c0 12-8 20-18 24-10-4-18-12-18-24V49z" fill="${BLUE}"/>` +
-      `<rect x="106" y="30" width="64" height="64" rx="18" fill="#FFFFFF"/><circle cx="125" cy="55" r="7" fill="#E05A5A"/><circle cx="148" cy="66" r="5" fill="#E05A5A" opacity=".8"/><circle cx="133" cy="76" r="4" fill="#E05A5A" opacity=".7"/>` +
-      `<rect x="30" y="106" width="64" height="64" rx="18" fill="#FFFFFF"/><circle cx="62" cy="138" r="18" fill="${SKIN}"/><circle cx="56" cy="134" r="6" fill="#6b3f26" opacity=".75"/><circle cx="69" cy="144" r="4" fill="#6b3f26" opacity=".55"/>` +
-      `<rect x="106" y="106" width="64" height="64" rx="18" fill="#FFFFFF"/><path d="M138 118c0 0-14 17-14 26a14 14 0 0 0 28 0c0-9-14-26-14-26z" fill="${AQUA}"/><path d="M130 148l5-3M142 150l4 3" stroke="#FFFFFF" stroke-width="2.5" stroke-linecap="round"/>`,
+    `<g class="a-pop a-pop-1"><rect x="30" y="30" width="64" height="64" rx="18" fill="#FFFFFF"/><path d="M62 42l18 7v13c0 12-8 20-18 24-10-4-18-12-18-24V49z" fill="${BLUE}"/></g>` +
+      `<g class="a-pop a-pop-2"><rect x="106" y="30" width="64" height="64" rx="18" fill="#FFFFFF"/><circle cx="125" cy="55" r="7" fill="#E05A5A"/><circle cx="148" cy="66" r="5" fill="#E05A5A" opacity=".8"/><circle cx="133" cy="76" r="4" fill="#E05A5A" opacity=".7"/></g>` +
+      `<g class="a-pop a-pop-3"><rect x="30" y="106" width="64" height="64" rx="18" fill="#FFFFFF"/><circle cx="62" cy="138" r="18" fill="${SKIN}"/><circle cx="56" cy="134" r="6" fill="#6b3f26" opacity=".75"/><circle cx="69" cy="144" r="4" fill="#6b3f26" opacity=".55"/></g>` +
+      `<g class="a-pop a-pop-4"><rect x="106" y="106" width="64" height="64" rx="18" fill="#FFFFFF"/><path d="M138 118c0 0-14 17-14 26a14 14 0 0 0 28 0c0-9-14-26-14-26z" fill="${AQUA}"/><path d="M130 148l5-3M142 150l4 3" stroke="#FFFFFF" stroke-width="2.5" stroke-linecap="round"/></g>`,
   ),
 };
 

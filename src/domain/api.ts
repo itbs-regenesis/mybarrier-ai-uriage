@@ -1,23 +1,23 @@
 import { z } from 'zod';
 import { ANGLES, ObservationSchema } from './observation';
 import { AGE_RANGES, OPTIONS_PER_QUESTION, QUESTION_COUNT } from './questionnaire';
-import { CODE_ALPHABET, CODE_LENGTH } from './deletionCode';
+import { DA_NAMES, GUARDIAN_STORES } from './event';
 
 /** Request and response schemas shared by client and server (DECISIONS.md D008). */
 
 export const ConsentPayloadSchema = z
   .object({
     consentVersionId: z.uuid(),
-    /** Consent A is required to create anything at all. */
+    /** Consent A (questionnaire and profile) is required. */
     a: z.literal(true),
-    /** Consent B (photo analysis) may be given now or later at the photo step. */
-    b: z.boolean(),
+    /** Consent B (face photos and AI analysis) is required too: the photo step is mandatory (D067). */
+    b: z.literal(true),
   })
   .strict();
 
 export const CreateConsultationSchema = z
   .object({
-    /** Optional client-generated UUIDv7, so a retried or offline-queued create is idempotent. */
+    /** Client-generated UUIDv7, so a retried or offline-queued create is idempotent. */
     id: z.uuid().optional(),
     ageRange: z.enum(AGE_RANGES),
     consent: ConsentPayloadSchema,
@@ -41,8 +41,6 @@ export const AnswersSchema = z
   .strict();
 export type AnswersBody = z.infer<typeof AnswersSchema>;
 
-export const PhotoConsentSchema = z.object({ consentVersionId: z.uuid(), b: z.literal(true) }).strict();
-
 export const AnalyzeFieldsSchema = z.object({
   angle: z.enum(ANGLES),
   clientQualityPassed: z.enum(['true', 'false']).transform((v) => v === 'true'),
@@ -50,6 +48,8 @@ export const AnalyzeFieldsSchema = z.object({
 
 export const OutcomeSchema = z
   .object({
+    storeName: z.enum(GUARDIAN_STORES),
+    daName: z.enum(DA_NAMES),
     purchase: z.boolean(),
     skuCount: z.number().int().min(0).max(50),
     basketIdr: z.number().int().min(0).max(100_000_000),
@@ -67,8 +67,6 @@ export const OutcomeSchema = z
   });
 export type OutcomeBody = z.infer<typeof OutcomeSchema>;
 
-const codeChars = new RegExp(`^[${CODE_ALPHABET}]{${CODE_LENGTH}}$`);
-
 /** Offline bundle: a whole questionnaire-only consultation finalised without network. */
 export const OfflineConsultationSchema = z
   .object({
@@ -79,23 +77,18 @@ export const OfflineConsultationSchema = z
     consent: ConsentPayloadSchema,
     answers: AnswersSchema.shape.answers,
     safetyPositive: z.boolean().nullable().optional(),
-    deletionCode: z.string().regex(codeChars),
   })
   .strict();
 export type OfflineConsultationBody = z.infer<typeof OfflineConsultationSchema>;
 
-export const LoginSchema = z
-  .object({
-    username: z
-      .string()
-      .min(3)
-      .max(64)
-      .regex(/^[a-zA-Z0-9._-]+$/),
-    password: z.string().min(1).max(200),
-  })
-  .strict();
+/** Fields of the multipart "send my analysis by email" request (the PDF travels as a file part). */
+export const EmailFieldsSchema = z.object({
+  email: z.email().max(254),
+  /** The customer ticked the specific consent for sending the report (with photos) by email. */
+  consent: z.literal('true'),
+});
 
-export const SelectStoreSchema = z.object({ storeId: z.uuid() }).strict();
+export const AdminLoginSchema = z.object({ password: z.string().min(1).max(200) }).strict();
 
 export const AnalyzeResponseSchema = z.object({
   analysisId: z.uuid(),

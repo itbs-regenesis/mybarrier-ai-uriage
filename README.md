@@ -1,8 +1,8 @@
 # URIAGE Skin Barrier Check
 
-AI-assisted, privacy-first skin barrier consultation for URIAGE Dermo Advisors at Guardian stores. A Dermo Advisor runs a 3 to 5 minute consultation on a tablet or phone: explicit consent, age range, six illustrated questions, optional three guided selfies (front, left, right), then an infographic result with annotated photos and a URIAGE routine. The advisor records the outcome; admins see a dashboard and export CSV.
+AI-Based Skin Barrier Analysis for URIAGE events at Guardian stores (event edition: no login, no store selection). A Dermo Advisor runs a short consultation on a tablet or phone: explicit consent, age range, six illustrated questions, three guided photos (front, left, right), then an infographic result with annotated photos, a summary, and a URIAGE routine. The customer can receive the analysis as a PDF by email; the advisor records the outcome (Guardian store, DA name, purchase). Admins (one password) see a dashboard and export CSV.
 
-The result is an educational, visual assessment, never a medical diagnosis. Questionnaire-only mode works without camera and without network.
+The result is an educational, visual assessment, never a medical diagnosis. If the camera, the AI, or the network is unavailable, the questionnaire result is still shown.
 
 ## Quick start (development)
 
@@ -17,22 +17,29 @@ export APP_URL=http://localhost:3100
 export APP_SECRET=dev-only-secret-change-me-0123456789abcdef
 export DATABASE_URL=postgres://skinbarrier_app:devapp@127.0.0.1:5433/skinbarrier
 export MIGRATOR_DATABASE_URL=postgres://skinbarrier_migrator:devmigrator@127.0.0.1:5433/skinbarrier
+export ADMIN_PASSWORD=dev-admin-password
 
-npm run db:migrate
-npm run db:seed -- --fixtures          # products, consent draft, settings, 3 fixture stores
-npm run admin:create -- --username admin --name "Admin Dev"
+npm run db:migrate                     # after a schema change on an old dev database: npm run db:reset -- --yes
+npm run db:seed                        # products, consent draft, settings
 npm run dev                            # http://localhost:3100
 ```
 
-Sign in as the admin, choose a store, and start a consultation. The AI provider is the deterministic mock by default; no external call is made.
+The consultation opens at `/`; the admin pages at `/admin` ask for `ADMIN_PASSWORD`. The AI provider (`AI_PROVIDER`) and the email provider (`EMAIL_PROVIDER`) are deterministic mocks by default; no external call is made.
+
+## Adding the real keys (owner)
+
+- **Gemini**: in `.env` set `GEMINI_API_KEY`, `GEMINI_PAID_TIER_CONFIRMED=true`, `AI_PROVIDER=gemini`; check with one paid call: `npm run ai:smoke -- --image <photo.jpg> --confirm-paid`.
+- **Email**: `EMAIL_PROVIDER=resend` with `RESEND_API_KEY` and `EMAIL_FROM`, or `EMAIL_PROVIDER=smtp` with `SMTP_*`; check with `npm run email:test -- --to <address>`.
+
+Details in `docs/DEPLOY.md` sections 8 and 8b.
 
 ## Quality gate
 
 ```bash
-npm run check              # lint, typecheck, 93 unit tests, npm audit
+npm run check              # format, lint, typecheck, unit tests, npm audit
 npm run build
-npm run test:integration   # 25 API tests against the production build and a real database
-npm run test:e2e           # 16 Playwright tests on tablet and phone viewports
+npm run test:integration   # API tests against the production build and a real database
+npm run test:e2e           # Playwright on tablet landscape, tablet portrait, and phone
 ```
 
 ## Documentation
@@ -52,4 +59,4 @@ npm run test:e2e           # 16 Playwright tests on tablet and phone viewports
 | `docs/EVALUATION.md` | How to evaluate the real model and tune thresholds |
 | `docs/ASSETS.md` | Provenance of every asset and third-party file |
 | `docs/RUNBOOK_DA.md` | One-page guide for Dermo Advisors (Indonesian) |
-| `docs/FINAL_REPORT.md` | Final report of Phases 0 to 7 |
+| `docs/FINAL_REPORT.md` | Final report of Phases 0 to 7 and Revision 1 (event edition) |

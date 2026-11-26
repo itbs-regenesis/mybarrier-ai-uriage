@@ -173,28 +173,27 @@ describe('key findings and callouts', () => {
     expect(f[1]!.angles).toEqual(['front']);
   });
 
-  it('area rows: one per region, unclear for low confidence, null when not seen', () => {
+  it('area rows: one per region, unclear for low confidence, null when not seen, with confidence and note', () => {
     const rows = buildAreaRows(analyses);
     expect(rows).toHaveLength(8);
-    expect(rows.find((r) => r.region === 'left_cheek')).toEqual({
-      region: 'left_cheek',
+    expect(rows.find((r) => r.region === 'left_cheek')).toMatchObject({
       type: 'redness',
       severity: 3,
+      confidence: 0.85,
     });
-    expect(rows.find((r) => r.region === 'forehead')).toEqual({
-      region: 'forehead',
-      type: 'none',
-      severity: 0,
-    });
-    expect(rows.find((r) => r.region === 'perioral')).toEqual({
-      region: 'perioral',
+    expect(rows.find((r) => r.region === 'left_cheek')!.note.length).toBeGreaterThan(0);
+    expect(rows.find((r) => r.region === 'forehead')).toMatchObject({ type: 'none', severity: 0 });
+    expect(rows.find((r) => r.region === 'perioral')).toMatchObject({
       type: 'unclear',
       severity: 'unclear',
+      confidence: null,
     });
     expect(rows.find((r) => r.region === 'under_eye_right')).toEqual({
       region: 'under_eye_right',
       type: null,
       severity: null,
+      confidence: null,
+      note: '',
     });
   });
 

@@ -1,7 +1,6 @@
-import { and, desc, eq, isNull } from 'drizzle-orm';
+import { desc, eq } from 'drizzle-orm';
 import { computeResult, type ResultPayload } from '@/domain/result';
 import { QUESTIONS, QUESTION_COUNT } from '@/domain/questionnaire';
-import { generateDeletionCode, normalizeDeletionCode } from '@/domain/deletionCode';
 import type { AngleAnalysis } from '@/domain/photoSignal';
 import type { Observation } from '@/domain/observation';
 import { uuidv7 } from '@/domain/uuid';
@@ -16,28 +15,26 @@ import {
   photoAnalyses,
   results,
 } from '../db/schema';
-import { hmacHex, nodeRandomBytes } from '../crypto';
+import { hmacHex } from '../crypto';
 import { env, rewardOptions } from '../env';
 import { Errors } from '../http/errors';
-import type { SessionUser } from '../auth/sessions';
 import { activeProductKeys } from './catalog';
 import { audit } from '../audit';
 
-export const deletionCodeHash = (code: string) => hmacHex('deletion-code', code);
+/*
+ * Consultation services (event edition, no login). A consultation is addressed by its UUIDv7, which
+ * only the device that created it knows; every write still needs the consent record created with it.
+ */
 
 type Consultation = typeof consultations.$inferSelect;
 
-/** Loads a consultation the user may act on. A DA sees only their own; other ids look like 404. */
-export async function loadOwned(
+export async function loadConsultation(
   id: string,
-  user: SessionUser,
   q: Tx | ReturnType<typeof db> = db(),
 ): Promise<Consultation> {
   const rows = await q.select().from(consultations).where(eq(consultations.id, id)).limit(1);
-  const c = rows[0];
-  if (!c) throw Errors.notFound();
-  if (user.role === 'da' && c.daId !== user.id) throw Errors.notFound();
-  return c;
+  if (!rows[0]) throw Errors.notFound();
+  return rows[0];
 }
 
 async function assertConsentVersion(tx: Tx, versionId: string) {
@@ -51,53 +48,32 @@ async function assertConsentVersion(tx: Tx, versionId: string) {
 
 /**
  * Creates the consultation and its consent evidence in one transaction. This is the first and only
- * way a consultation row comes into existence, and it requires consent A (schema: a = true).
+ * way a consultation row comes into existence, and it requires both consents (schema: a and b true).
  */
-export async function createConsultation(user: SessionUser, body: CreateConsultationBody, userAgent: string) {
-  if (!user.storeId) throw Errors.storeRequired();
+export async function createConsultation(body: CreateConsultationBody, userAgent: string) {
   const id = body.id ?? uuidv7();
   return db().transaction(async (tx) => {
-    const existing = await tx.select().from(consultations).where(eq(consultations.id, id)).limit(1);
-    if (existing[0]) {
-      if (existing[0].daId !== user.id) throw Errors.conflict();
-      return { id, created: false };
-    }
+    const existing = await tx
+      .select({ id: consultations.id })
+      .from(consultations)
+      .where(eq(consultations.id, id))
+      .limit(1);
+    if (existing[0]) return { id, created: false };
     await assertConsentVersion(tx, body.consent.consentVersionId);
     const now = new Date();
-    await tx
-      .insert(consultations)
-      .values({ id, storeId: user.storeId!, daId: user.id, ageRange: body.ageRange, startedAt: now });
+    await tx.insert(consultations).values({ id, ageRange: body.ageRange, startedAt: now });
     await tx.insert(consentRecords).values({
       id: uuidv7(),
       consultationId: id,
       consentVersionId: body.consent.consentVersionId,
       consentA: true,
-      consentB: body.consent.b,
+      consentB: true,
       givenAt: now,
-      bGivenAt: body.consent.b ? now : null,
-      storeId: user.storeId,
-      daId: user.id,
+      bGivenAt: now,
       userAgentHash: hmacHex('ua', userAgent.slice(0, 512)),
     });
     return { id, created: true };
   });
-}
-
-export async function grantPhotoConsent(id: string, user: SessionUser, consentVersionId: string) {
-  await loadOwned(id, user);
-  const updated = await db()
-    .update(consentRecords)
-    .set({ consentB: true, bGivenAt: new Date() })
-    .where(
-      and(
-        eq(consentRecords.consultationId, id),
-        eq(consentRecords.consentVersionId, consentVersionId),
-        isNull(consentRecords.withdrawnAt),
-      ),
-    )
-    .returning({ id: consentRecords.id });
-  if (!updated[0]) throw Errors.consentRequired();
-  return { ok: true };
 }
 
 export async function hasPhotoConsent(id: string): Promise<boolean> {
@@ -129,9 +105,9 @@ function answerRows(id: string, a: readonly number[], safetyPositive: boolean | 
   return rows;
 }
 
-export async function saveAnswers(id: string, user: SessionUser, body: AnswersBody) {
+export async function saveAnswers(id: string, body: AnswersBody) {
   return db().transaction(async (tx) => {
-    await loadOwned(id, user, tx);
+    await loadConsultation(id, tx);
     await tx.delete(answers).where(eq(answers.consultationId, id));
     await tx.insert(answers).values(answerRows(id, body.answers, body.safetyPositive));
     await tx.update(consultations).set({ status: 'answered' }).where(eq(consultations.id, id));
@@ -185,14 +161,11 @@ function resultRow(id: string, r: ResultPayload): typeof results.$inferInsert {
   };
 }
 
-/**
- * Computes the authoritative result from stored answers and analyses (never from client input),
- * stores it, and issues a fresh deletion code (only its keyed hash is stored).
- */
-export async function finalizeResult(id: string, user: SessionUser) {
+/** Computes the authoritative result from stored answers and analyses (never from client input) and stores it. */
+export async function finalizeResult(id: string) {
   const active = await activeProductKeys();
   return db().transaction(async (tx) => {
-    await loadOwned(id, user, tx);
+    await loadConsultation(id, tx);
     const { indexes, safety } = await loadAnswers(tx, id);
     const analyses = await loadAnalyses(tx, id);
     const result = computeResult({
@@ -206,34 +179,24 @@ export async function finalizeResult(id: string, user: SessionUser) {
       .insert(results)
       .values(row)
       .onConflictDoUpdate({ target: results.consultationId, set: { ...row, createdAt: new Date() } });
-    const code = generateDeletionCode(nodeRandomBytes);
     await tx
       .update(consultations)
-      .set({
-        status: 'completed',
-        finishedAt: new Date(),
-        scoringVersion: result.scoringVersion,
-        deletionCodeHash: deletionCodeHash(code),
-      })
+      .set({ status: 'completed', finishedAt: new Date(), scoringVersion: result.scoringVersion })
       .where(eq(consultations.id, id));
-    return { result, deletionCode: code };
+    return { result };
   });
 }
 
 /** Stores a questionnaire-only consultation that was completed offline; the server recomputes the result. */
-export async function syncOfflineConsultation(user: SessionUser, b: OfflineConsultationBody) {
-  if (!user.storeId) throw Errors.storeRequired();
-  const code = normalizeDeletionCode(b.deletionCode);
-  if (!code) throw Errors.validation('Invalid deletion code');
+export async function syncOfflineConsultation(b: OfflineConsultationBody) {
   const active = await activeProductKeys();
   return db().transaction(async (tx) => {
     const existing = await tx
-      .select({ daId: consultations.daId })
+      .select({ id: consultations.id })
       .from(consultations)
       .where(eq(consultations.id, b.id))
       .limit(1);
     if (existing[0]) {
-      if (existing[0].daId !== user.id) throw Errors.conflict();
       const done = await tx
         .select({ id: results.consultationId })
         .from(results)
@@ -241,8 +204,7 @@ export async function syncOfflineConsultation(user: SessionUser, b: OfflineConsu
         .limit(1);
       if (done[0]) return { id: b.id, created: false };
       // Created online, then the network dropped before the result. The customer saw a questionnaire-only
-      // result computed on the device, so the stored result is computed the same way (no photo), with the
-      // deletion code the customer already received.
+      // result computed on the device, so the stored result is computed the same way (no photo).
       await tx.delete(answers).where(eq(answers.consultationId, b.id));
       await tx.insert(answers).values(answerRows(b.id, b.answers, b.safetyPositive));
       const r = computeResult({
@@ -254,12 +216,7 @@ export async function syncOfflineConsultation(user: SessionUser, b: OfflineConsu
       await tx.insert(results).values(resultRow(b.id, r));
       await tx
         .update(consultations)
-        .set({
-          status: 'completed',
-          finishedAt: new Date(),
-          scoringVersion: r.scoringVersion,
-          deletionCodeHash: deletionCodeHash(code),
-        })
+        .set({ status: 'completed', finishedAt: new Date(), scoringVersion: r.scoringVersion })
         .where(eq(consultations.id, b.id));
       return { id: b.id, created: false };
     }
@@ -270,7 +227,6 @@ export async function syncOfflineConsultation(user: SessionUser, b: OfflineConsu
       return t > now + 10 * 60_000 || t < now - 7 * 86400_000 ? new Date(now) : new Date(t);
     };
     const startedAt = clamp(b.startedAt);
-    const finishedAt = clamp(b.finishedAt);
     const result = computeResult({
       answers: b.answers,
       safetyPositive: b.safetyPositive,
@@ -279,25 +235,21 @@ export async function syncOfflineConsultation(user: SessionUser, b: OfflineConsu
     });
     await tx.insert(consultations).values({
       id: b.id,
-      storeId: user.storeId!,
-      daId: user.id,
       ageRange: b.ageRange,
       status: 'completed',
       offline: true,
       startedAt,
-      finishedAt,
+      finishedAt: clamp(b.finishedAt),
       scoringVersion: result.scoringVersion,
-      deletionCodeHash: deletionCodeHash(code),
     });
     await tx.insert(consentRecords).values({
       id: uuidv7(),
       consultationId: b.id,
       consentVersionId: b.consent.consentVersionId,
       consentA: true,
-      consentB: false,
+      consentB: true,
       givenAt: startedAt,
-      storeId: user.storeId,
-      daId: user.id,
+      bGivenAt: startedAt,
     });
     await tx.insert(answers).values(answerRows(b.id, b.answers, b.safetyPositive));
     await tx.insert(results).values(resultRow(b.id, result));
@@ -306,15 +258,10 @@ export async function syncOfflineConsultation(user: SessionUser, b: OfflineConsu
 }
 
 /** Idempotent outcome: the same Idempotency-Key replays; a different key for the same consultation is a conflict. */
-export async function recordOutcome(
-  id: string,
-  user: SessionUser,
-  body: OutcomeBody,
-  idempotencyKey: string,
-) {
+export async function recordOutcome(id: string, body: OutcomeBody, idempotencyKey: string) {
   if (!rewardOptions().includes(body.reward)) throw Errors.validation('Unknown reward option');
   return db().transaction(async (tx) => {
-    await loadOwned(id, user, tx);
+    await loadConsultation(id, tx);
     const res = await tx
       .select({ id: results.consultationId })
       .from(results)
@@ -334,12 +281,13 @@ export async function recordOutcome(
     if (byKey[0]) throw Errors.conflict('Idempotency key reused');
     await tx.insert(outcomes).values({
       consultationId: id,
+      storeName: body.storeName,
+      daName: body.daName,
       purchase: body.purchase,
       skuCount: body.purchase ? body.skuCount : 0,
       basketIdr: body.purchase ? body.basketIdr : 0,
       reward: body.reward,
       notes: body.notes.trim(),
-      recordedBy: user.id,
       idempotencyKey,
     });
     return { ok: true, replayed: false };
@@ -347,44 +295,23 @@ export async function recordOutcome(
 }
 
 /**
- * Erasure (prompt 10.5): removes the consultation, answers, analyses, result, and outcome (cascade),
- * and marks the consent record withdrawn. The consent row stays in minimal form for accountability.
+ * Erasure (prompt 10.5) by consultation id: removes the consultation, answers, analyses, result, and
+ * outcome (cascade), and marks the consent record withdrawn (kept in minimal form for accountability).
  */
-export async function deleteConsultation(actor: SessionUser, ref: { id?: string; code?: string }) {
+export async function deleteConsultation(id: string) {
   return db().transaction(async (tx) => {
-    let target: { id: string } | undefined;
-    if (ref.id) {
-      target = (
-        await tx
-          .select({ id: consultations.id })
-          .from(consultations)
-          .where(eq(consultations.id, ref.id))
-          .limit(1)
-      )[0];
-    } else if (ref.code) {
-      const code = normalizeDeletionCode(ref.code);
-      if (!code) throw Errors.validation('Invalid deletion code');
-      target = (
-        await tx
-          .select({ id: consultations.id })
-          .from(consultations)
-          .where(eq(consultations.deletionCodeHash, deletionCodeHash(code)))
-          .limit(1)
-      )[0];
-    }
-    if (!target) throw Errors.notFound();
-    await tx.delete(consultations).where(eq(consultations.id, target.id));
+    await loadConsultation(id, tx);
+    await tx.delete(consultations).where(eq(consultations.id, id));
     await tx
       .update(consentRecords)
       .set({ withdrawnAt: new Date() })
-      .where(eq(consentRecords.consultationId, target.id));
+      .where(eq(consentRecords.consultationId, id));
     await audit(tx, {
-      actorId: actor.id,
+      actor: 'admin',
       action: 'consultation.delete',
       targetType: 'consultation',
-      targetId: target.id,
-      detail: { by: ref.id ? 'id' : 'code' },
+      targetId: id,
     });
-    return { deleted: true, id: target.id };
+    return { deleted: true, id };
   });
 }

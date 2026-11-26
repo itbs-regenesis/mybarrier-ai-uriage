@@ -1,10 +1,10 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import * as copy from '@/copy/id';
 import { fill } from '@/copy/id';
-import { canUsePhoto, type ConsentState } from '@/domain/consent';
-import { browserRandomBytes, generateDeletionCode } from '@/domain/deletionCode';
+import type { ConsentState } from '@/domain/consent';
 import { ANGLES, type Angle } from '@/domain/taxonomy';
 import type { Observation } from '@/domain/observation';
 import { QUESTION_COUNT, type AgeRange } from '@/domain/questionnaire';
@@ -14,21 +14,14 @@ import type { AnalyzeResponse, OutcomeBody } from '@/domain/api';
 import { api, ApiClientError } from '@/lib/api';
 import { enqueue } from '@/lib/outbox';
 import type { Capture } from '@/lib/image';
+import { buildAnalysisPdf } from '@/lib/pdf';
+import { withViewTransition } from '@/lib/effects';
 import { useInactivity } from '../useInactivity';
-import {
-  AgeStep,
-  Analyzing,
-  Consent,
-  EndScreen,
-  PhotoChoice,
-  PhotoConsent,
-  Quiz,
-  SafetyStep,
-  Welcome,
-} from './screens';
+import { AgeStep, Analyzing, Consent, EndScreen, Quiz, SafetyStep, Welcome } from './screens';
 import { CaptureFlow } from './CaptureFlow';
 import { ResultView, type ProductInfo } from './ResultView';
 import { OutcomeForm } from './OutcomeForm';
+import { EmailForm } from './EmailForm';
 
 type Step =
   | 'welcome'
@@ -38,11 +31,11 @@ type Step =
   | 'minor'
   | 'quiz'
   | 'safety'
-  | 'photoChoice'
-  | 'photoConsent'
+  | 'photoBlocked'
   | 'capture'
   | 'analyzing'
   | 'result'
+  | 'email'
   | 'outcome'
   | 'saved';
 
@@ -53,11 +46,10 @@ export type ConsultationProps = {
     privacyContact: string;
     retentionMonths: number;
     rewardOptions: string[];
+    consentApproved: boolean;
   };
   products: ProductInfo[];
   consentVersionId: string;
-  storeName: string;
-  daName: string;
   aiAvailable: boolean;
 };
 
@@ -76,11 +68,12 @@ type State = {
   serverCreated: boolean;
   /** The network failed at some point: finish as an offline questionnaire-only consultation. */
   offline: boolean;
+  /** The server answered with an error (not a network failure): offer a retry instead of claiming offline. */
+  serverFailed: boolean;
   captures: Partial<Record<Angle, Capture>>;
   analyses: Analyses;
   photoNotice: 'fallback' | 'partial' | null;
   result: ResultPayload | null;
-  deletionCode: string | null;
   pendingOffline: boolean;
   outcomeKey: string;
 };
@@ -96,80 +89,57 @@ const fresh = (): State => ({
   startedAt: '',
   serverCreated: false,
   offline: false,
+  serverFailed: false,
   captures: {},
   analyses: {},
   photoNotice: null,
   result: null,
-  deletionCode: null,
   pendingOffline: false,
   outcomeKey: '',
 });
 
 /** Hard client-side limit for the whole photo analysis step (prompt 4.1 step 7). */
 const ANALYZE_TIMEOUT_MS = 25_000;
-const PROGRESS_STEPS: Step[] = ['consent', 'age', 'quiz', 'photoChoice', 'result'];
+const PROGRESS_STEPS: Step[] = ['consent', 'age', 'quiz', 'capture', 'result'];
 
 export function ConsultationApp(props: ConsultationProps) {
   const [s, setS] = useState<State>(fresh);
+  // The ref is the single source of truth: every update writes it first, then renders it. (Syncing the
+  // ref from rendered state would undo a screen change still waiting for its View Transition.)
   const stateRef = useRef(s);
-  useEffect(() => {
-    stateRef.current = s;
-  }, [s]);
   const createRef = useRef<Promise<void> | null>(null);
-  const [tone, setToneState] = useState(2);
+  const docRef = useRef<HTMLDivElement>(null);
   const [aiAvailable, setAiAvailable] = useState(props.aiAvailable);
-  const [fatal, setFatal] = useState<string | null>(null);
   const patch = useCallback((p: Partial<State>) => {
-    // Keep the ref in step immediately, so async handlers that run before the next render see it.
-    stateRef.current = { ...stateRef.current, ...p };
-    setS((prev) => ({ ...prev, ...p }));
+    const prev = stateRef.current;
+    stateRef.current = { ...prev, ...p };
+    const screenChanges =
+      (p.step !== undefined && p.step !== prev.step) || (p.qIndex !== undefined && p.qIndex !== prev.qIndex);
+    if (!screenChanges) {
+      setS(stateRef.current);
+      return;
+    }
+    // A new screen: cross-fade with depth (View Transitions). The callback commits the latest state.
+    withViewTransition(() => flushSync(() => setS(stateRef.current)));
   }, []);
   const productMap = useMemo(
     () => Object.fromEntries(props.products.map((p) => [p.key, p])),
     [props.products],
   );
 
-  useEffect(() => {
-    const t = Number(localStorage.getItem('sb.tone') ?? '2');
-    // localStorage exists only in the browser, so the remembered tone is applied after hydration.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    if (t >= 1 && t <= 3) setToneState(t);
-  }, []);
-  const setTone = (n: number) => {
-    setToneState(n);
-    localStorage.setItem('sb.tone', String(n));
-  };
-  useEffect(() => {
-    document.documentElement.style.setProperty('--skin', `var(--skin-${tone})`);
-  }, [tone]);
-
   /** Wipes every piece of customer state: memory, object URLs, canvases (unmounted), camera (unmounted). */
   const wipe = useCallback(() => {
     for (const c of Object.values(stateRef.current.captures)) if (c) URL.revokeObjectURL(c.url);
     createRef.current = null;
-    setFatal(null);
     const f = fresh();
     stateRef.current = f;
     setS(f);
     window.scrollTo(0, 0);
   }, []);
 
-  const handleAuthError = (e: unknown) => {
-    if (e instanceof ApiClientError && (e.code === 'UNAUTHENTICATED' || e.code === 'STORE_REQUIRED')) {
-      setFatal(copy.errors[e.code]!);
-      return true;
-    }
-    return false;
-  };
-
   // Inactivity: 90 s (configurable) on consent and result screens, twice that elsewhere in the flow.
-  const timed = s.step !== 'welcome' && s.step !== 'analyzing' && s.step !== 'capture';
-  const strict =
-    s.step === 'consent' ||
-    s.step === 'result' ||
-    s.step === 'declined' ||
-    s.step === 'minor' ||
-    s.step === 'saved';
+  const timed = !['welcome', 'analyzing', 'capture'].includes(s.step);
+  const strict = ['consent', 'result', 'declined', 'minor', 'saved'].includes(s.step);
   const inactivity = useInactivity(
     timed,
     strict ? props.config.inactivitySeconds : props.config.inactivitySeconds * 2,
@@ -177,58 +147,79 @@ export function ConsultationApp(props: ConsultationProps) {
   );
 
   useEffect(() => {
-    window.scrollTo(0, 0);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   }, [s.step, s.qIndex]);
 
-  const startServerConsultation = (consent: ConsentState, ageRange: AgeRange, id: string) => {
-    createRef.current = (async () => {
-      try {
-        await api('/api/consultations', {
-          body: {
-            id,
-            ageRange,
-            consent: { consentVersionId: props.consentVersionId, a: true, b: consent.b },
-          },
-        });
-        patch({ serverCreated: true });
-      } catch (e) {
-        if (handleAuthError(e)) return;
-        patch({ offline: true });
-      }
-    })();
+  /** Only a real network failure means offline; a server error is reported as such and can be retried. */
+  const isOfflineError = (e: unknown) =>
+    !(e instanceof ApiClientError) || e.code === 'NETWORK' || !navigator.onLine;
+
+  const createOnServer = async (ageRange: AgeRange, id: string) => {
+    try {
+      await api('/api/consultations', {
+        body: { id, ageRange, consent: { consentVersionId: props.consentVersionId, a: true, b: true } },
+      });
+      patch({ serverCreated: true, serverFailed: false, offline: false });
+    } catch (e) {
+      // 409: the row already exists (an earlier attempt reached the server).
+      if (e instanceof ApiClientError && e.status === 409)
+        patch({ serverCreated: true, serverFailed: false });
+      else if (isOfflineError(e)) patch({ offline: true });
+      else patch({ serverFailed: true });
+    }
+  };
+
+  const startServerConsultation = (ageRange: AgeRange, id: string) => {
+    createRef.current = createOnServer(ageRange, id);
   };
 
   const onAge = (ageRange: AgeRange) => {
     const id = uuidv7();
     patch({ ageRange, id, startedAt: new Date().toISOString(), step: 'quiz', qIndex: 0 });
-    startServerConsultation(s.consent, ageRange, id);
+    startServerConsultation(ageRange, id);
   };
 
+  /** After the last question the photo step follows at once (photos are mandatory, D067). */
   const afterQuestions = async (answers: number[], safety: boolean | null) => {
     await createRef.current;
+    // One more attempt when the first one failed (the server may have been restarting).
+    if (!stateRef.current.serverCreated && stateRef.current.ageRange) {
+      createRef.current = createOnServer(stateRef.current.ageRange, stateRef.current.id);
+      await createRef.current;
+    }
     const cur = stateRef.current;
-    let offline = cur.offline;
-    if (cur.serverCreated && !offline) {
+    let offline = !cur.serverCreated && cur.offline;
+    let failed = !cur.serverCreated && !offline;
+    const mark = (e: unknown) => {
+      if (isOfflineError(e)) offline = true;
+      else failed = true;
+    };
+    if (!offline && !failed) {
       try {
         await api(`/api/consultations/${cur.id}/answers`, {
           method: 'PUT',
           body: { answers, safetyPositive: safety },
         });
       } catch (e) {
-        if (handleAuthError(e)) return;
-        offline = true;
+        mark(e);
       }
     }
     let ai = aiAvailable;
-    if (!offline && navigator.onLine) {
+    if (!offline && !failed) {
       try {
         ai = (await api<{ available: boolean }>('/api/ai/status')).available;
         setAiAvailable(ai);
-      } catch {
-        offline = true;
+      } catch (e) {
+        mark(e);
       }
     }
-    patch({ answers, safety, offline, step: 'photoChoice' });
+    patch({
+      answers,
+      safety,
+      offline,
+      serverFailed: failed,
+      step: offline || failed || !ai ? 'photoBlocked' : 'capture',
+    });
   };
 
   const onAnswer = (index: number, option: number) => {
@@ -250,13 +241,12 @@ export function ConsultationApp(props: ConsultationProps) {
     const cur = stateRef.current;
     if (cur.serverCreated && !cur.offline) {
       try {
-        const r = await api<{ result: ResultPayload; deletionCode: string }>(
-          `/api/consultations/${cur.id}/result`,
-          { method: 'POST', body: {} },
-        );
+        const r = await api<{ result: ResultPayload }>(`/api/consultations/${cur.id}/result`, {
+          method: 'POST',
+          body: {},
+        });
         patch({
           result: r.result,
-          deletionCode: r.deletionCode,
           analyses: analysesDone,
           photoNotice,
           step: 'result',
@@ -264,7 +254,9 @@ export function ConsultationApp(props: ConsultationProps) {
         });
         return;
       } catch (e) {
-        if (handleAuthError(e)) return;
+        if (e instanceof ApiClientError && !e.isNetwork) {
+          patch({ photoNotice: 'fallback' });
+        }
       }
     }
     // Offline: the same pure domain code computes the result; the server recomputes it on sync.
@@ -274,7 +266,6 @@ export function ConsultationApp(props: ConsultationProps) {
       analyses: [],
       activeProducts: new Set(props.products.map((p) => p.key)),
     });
-    const deletionCode = generateDeletionCode(browserRandomBytes);
     await enqueue({
       id: cur.id,
       kind: 'consultation',
@@ -284,15 +275,13 @@ export function ConsultationApp(props: ConsultationProps) {
         startedAt: cur.startedAt,
         finishedAt: new Date().toISOString(),
         ageRange: cur.ageRange,
-        consent: { consentVersionId: props.consentVersionId, a: true, b: false },
+        consent: { consentVersionId: props.consentVersionId, a: true, b: true },
         answers: cur.answers,
         safetyPositive: cur.safety,
-        deletionCode,
       },
     });
     patch({
       result,
-      deletionCode,
       analyses: {},
       photoNotice: Object.keys(cur.captures).length ? 'fallback' : null,
       offline: true,
@@ -302,32 +291,9 @@ export function ConsultationApp(props: ConsultationProps) {
     });
   };
 
-  const onPhotoChosen = async () => {
-    const cur = stateRef.current;
-    if (canUsePhoto(cur.consent)) patch({ step: 'capture' });
-    else patch({ step: 'photoConsent' });
-  };
-
-  const onPhotoConsent = async () => {
-    const cur = stateRef.current;
-    try {
-      await api(`/api/consultations/${cur.id}/consent-b`, {
-        body: { consentVersionId: props.consentVersionId, b: true },
-      });
-      patch({ consent: { a: true, b: true }, step: 'capture' });
-    } catch (e) {
-      if (handleAuthError(e)) return;
-      patch({ offline: true, step: 'photoChoice' });
-    }
-  };
-
   const onCaptured = async (captures: Partial<Record<Angle, Capture>>) => {
     patch({ captures, step: 'analyzing' });
     const cur = stateRef.current;
-    if (!captures.front) {
-      await finalize({}, null);
-      return;
-    }
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), ANALYZE_TIMEOUT_MS);
     const done: Analyses = {};
@@ -366,7 +332,6 @@ export function ConsultationApp(props: ConsultationProps) {
         patch({ step: 'saved' });
         return;
       } catch (e) {
-        if (handleAuthError(e)) throw e;
         if (!(e instanceof ApiClientError) || !e.isNetwork) throw e;
       }
     }
@@ -380,43 +345,35 @@ export function ConsultationApp(props: ConsultationProps) {
     patch({ step: 'saved', pendingOffline: true });
   };
 
+  const makePdf = useCallback(async () => {
+    const root = docRef.current;
+    if (!root) throw new Error('result not rendered');
+    const dateText = new Intl.DateTimeFormat('id-ID', { dateStyle: 'long', timeZone: 'Asia/Jakarta' }).format(
+      new Date(),
+    );
+    return buildAnalysisPdf(root, { title: copy.app.name, dateText, footer: copy.app.footer });
+  }, []);
+
   const progressIndex = PROGRESS_STEPS.indexOf(
     s.step === 'quiz' || s.step === 'safety'
       ? 'quiz'
-      : s.step === 'photoConsent' || s.step === 'capture' || s.step === 'analyzing'
-        ? 'photoChoice'
+      : s.step === 'analyzing' || s.step === 'photoBlocked'
+        ? 'capture'
         : s.step,
   );
+  const showResult = (s.step === 'result' || s.step === 'email') && s.result;
 
   return (
-    <div className="shell">
-      {fatal && (
-        <div className="notice" role="alert" style={{ marginBottom: 12 }}>
-          {fatal}{' '}
-          <a href="/masuk" className="btn btn-sm btn-primary" style={{ marginLeft: 8 }}>
-            {copy.auth.submit}
-          </a>
-        </div>
-      )}
+    <div className="flow" data-step={s.step}>
       {inactivity.left !== null && (
-        <div
-          className="notice info no-print"
-          role="alert"
-          style={{
-            marginBottom: 12,
-            display: 'flex',
-            justifyContent: 'space-between',
-            gap: 12,
-            alignItems: 'center',
-          }}
-        >
+        <div className="notice info toast" role="alert">
           <span>{fill(copy.inactivity.warning, { seconds: inactivity.left })}</span>
           <button className="btn btn-sm btn-primary" onClick={inactivity.reset}>
             {copy.inactivity.stay}
           </button>
         </div>
       )}
-      {progressIndex >= 0 && s.step !== 'quiz' && s.step !== 'result' && (
+      {progressIndex >= 0 && !['quiz', 'result', 'capture', 'consent'].includes(s.step) && (
         <div className="progress shell narrow" aria-hidden="true">
           {PROGRESS_STEPS.map((p, i) => (
             <span key={p} className={i < progressIndex ? 'done' : i === progressIndex ? 'current' : ''} />
@@ -425,10 +382,12 @@ export function ConsultationApp(props: ConsultationProps) {
       )}
 
       {s.step === 'welcome' && (
-        <Welcome onStart={() => patch({ step: 'consent' })} tone={tone} setTone={setTone} />
+        <div className="shell">
+          <Welcome onStart={() => patch({ step: 'consent' })} />
+        </div>
       )}
       {s.step === 'consent' && (
-        <div className="shell narrow">
+        <div className="shell">
           <Consent
             contact={props.config.privacyContact}
             retentionMonths={props.config.retentionMonths}
@@ -474,35 +433,40 @@ export function ConsultationApp(props: ConsultationProps) {
           />
         </div>
       )}
-      {s.step === 'photoChoice' && (
+      {s.step === 'photoBlocked' && (
         <div className="shell narrow">
-          <PhotoChoice
-            available={!s.offline && s.serverCreated && aiAvailable}
-            reason={s.offline || !s.serverCreated ? 'offline' : aiAvailable ? null : 'ai'}
-            onPhoto={onPhotoChosen}
-            onSkip={() => {
-              patch({ step: 'analyzing' });
-              void finalize({}, null);
-            }}
-          />
-        </div>
-      )}
-      {s.step === 'photoConsent' && (
-        <div className="shell narrow">
-          <PhotoConsent
-            onAgree={onPhotoConsent}
-            onSkip={() => {
-              patch({ step: 'analyzing' });
+          <EndScreen
+            title={s.serverFailed ? copy.photo.serverErrorTitle : copy.analyzing.title}
+            body={
+              s.serverFailed
+                ? copy.photo.serverError
+                : s.offline
+                  ? copy.photo.offlineNote
+                  : copy.photo.aiUnavailable
+            }
+            icon="info"
+            label={copy.photo.seeResult}
+            secondary={
+              s.serverFailed
+                ? {
+                    label: copy.photo.retryCamera,
+                    onClick: () => void afterQuestions(stateRef.current.answers, stateRef.current.safety),
+                  }
+                : undefined
+            }
+            onBack={() => {
+              const cur = stateRef.current;
+              patch({ step: 'analyzing', offline: cur.offline || !cur.serverCreated });
               void finalize({}, null);
             }}
           />
         </div>
       )}
       {s.step === 'capture' && (
-        <div className="shell narrow">
+        <div className="shell wide">
           <CaptureFlow
             onDone={onCaptured}
-            onCancel={() => {
+            onFallback={() => {
               patch({ step: 'analyzing' });
               void finalize({}, null);
             }}
@@ -514,27 +478,35 @@ export function ConsultationApp(props: ConsultationProps) {
           <Analyzing />
         </div>
       )}
-      {s.step === 'result' && s.result && s.deletionCode && (
-        <ResultView
-          result={s.result}
-          answers={s.answers}
-          captures={s.captures}
-          analyses={s.analyses}
-          products={productMap}
-          storeName={props.storeName}
-          deletionCode={s.deletionCode}
-          pendingOffline={s.pendingOffline}
-          photoNotice={s.photoNotice}
-          onRecord={() => patch({ step: 'outcome' })}
-          onNew={wipe}
-        />
+      {showResult && (
+        <div
+          className={`shell ${s.step === 'email' ? 'is-offscreen' : ''}`}
+          aria-hidden={s.step === 'email' || undefined}
+        >
+          <ResultView
+            result={s.result!}
+            answers={s.answers}
+            captures={s.captures}
+            analyses={s.analyses}
+            products={productMap}
+            pendingOffline={s.pendingOffline}
+            photoNotice={s.photoNotice}
+            docRef={docRef}
+            onRecord={() => patch({ step: 'outcome' })}
+            onEmail={() => patch({ step: 'email' })}
+          />
+        </div>
+      )}
+      {s.step === 'email' && (
+        <div className="shell narrow">
+          <EmailForm consultationId={s.id} makePdf={makePdf} onBack={() => patch({ step: 'result' })} />
+        </div>
       )}
       {s.step === 'outcome' && (
         <div className="shell mid">
           <OutcomeForm
-            storeName={props.storeName}
-            daName={props.daName}
             rewardOptions={props.config.rewardOptions}
+            draft={!props.config.consentApproved}
             onSubmit={onOutcome}
             onBack={() => patch({ step: 'result' })}
           />
@@ -545,6 +517,7 @@ export function ConsultationApp(props: ConsultationProps) {
           <EndScreen
             title={s.pendingOffline ? copy.outcome.queued : copy.outcome.saved}
             body=""
+            label={copy.outcome.newConsultation}
             onBack={wipe}
           />
         </div>

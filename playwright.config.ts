@@ -34,12 +34,22 @@ export default defineConfig({
     launchOptions: { args: chromiumArgs },
   },
   projects: [
+    // Samsung Galaxy Tab class screens (about 1280x800 CSS px) in both orientations, and a small phone.
     {
-      name: 'tablet',
+      name: 'tablet-landscape',
       use: {
         ...devices['Desktop Chrome'],
         channel: 'chromium',
-        viewport: { width: 1180, height: 820 },
+        viewport: { width: 1280, height: 800 },
+        hasTouch: true,
+      },
+    },
+    {
+      name: 'tablet-portrait',
+      use: {
+        ...devices['Desktop Chrome'],
+        channel: 'chromium',
+        viewport: { width: 800, height: 1280 },
         hasTouch: true,
       },
     },
@@ -66,6 +76,8 @@ export default defineConfig({
       INACTIVITY_TIMEOUT_SECONDS: '30',
       LOG_LEVEL: 'error',
       TRUSTED_PROXY: 'none',
+      ADMIN_PASSWORD: 'admin-test-password-123',
+      EMAIL_PROVIDER: 'mock',
     },
   },
 });

@@ -124,3 +124,26 @@ docker compose up (local verification): db healthy, migrate ok, app healthy as u
 - `eval/`: `run.ts`, `metrics.ts`, `README.md`.
 - `docker/`: Caddyfile, backup loop, restore.
 - `docs/`: all documents listed in README, `images/` (region renders), `screenshots/` (synthetic camera video, no faces).
+
+## 9. Revision 1: event edition (owner review of 2026-11-26)
+
+The owner tested Phases 0 to 7 and asked for an event edition. Decisions D067 to D080.
+
+| # | Owner request | Done |
+|---|---|---|
+| 1, 2 | No login, no user tracking, no store selection | Users, sessions, and stores tables removed; the analysis opens at `/`; data is stored only as the consultation progresses (consent with the first save). Admin pages behind one `ADMIN_PASSWORD` |
+| 3, 4 | Header and footer | Logo plus "AI-Based Skin Barrier Analysis" (set like the logo's "EAU THERMALE" line, D079); one-line footer |
+| 5, 6 | Welcome and copy | Duration note and skin tone buttons removed; warm "kamu" copy (D076) |
+| 7, 8 | Consent | One screen without scrolling; formal text v0.2-draft; both consents required |
+| 9, 10, 11, 13 | Photos | Mandatory, straight after the questions; one full screen, camera only; instant freeze until "Gunakan foto ini"; the result uses the same 3:4 crop as the preview |
+| 12 | Result | Profile, "Analisis Wajah" with bold annotations and findings per photo, "Analisis Per Area", "Ringkasan Analisis" with "Langkah Selanjutnya", products and routine, small italic disclaimer |
+| 14 | Actions | "Catat Hasil Konsultasi" (Guardian store and DA from fixed lists) and "Kirim Analisis ke Email" (PDF made in the browser, sent through the email provider, never stored) |
+| 15 | SKU count | Stepper with quick chips |
+| 16, 17 | Premium UI and responsiveness | Display font, View Transitions between screens, pointer spotlight and gradient borders, press ripples for touch, flowing button gradients, aurora background with bubbles, 3D tilt, parallax, scroll reveal (D074, D079); tablet landscape, tablet portrait, and phone layouts |
+| 18, 19 | AI and email keys | Real Gemini provider ready (`npm run ai:smoke`), email providers Resend and SMTP ready (`npm run email:test`); the owner adds the keys (DEPLOY.md 8 and 8b) |
+
+Bugs found in the second review and fixed: the camera did not freeze (CSS overrode `hidden`); a long-running dev server started before the refactor answered every write with 500, which the client presented as "offline" (D080: server errors are now reported and retried, only real network failures use the offline path); a race between deferred screen transitions and state sync that could lose a screen change; PDF generation stalled while embedding web fonts per section (now embedded once).
+
+Verification: `npm run check` (format, lint, typecheck, 100 unit tests, dependency audit with 0 vulnerabilities), production build, 23 integration tests, Playwright end to end on tablet landscape, tablet portrait, and phone: 21 passed, 3 skipped by design (tablet-only checks on the phone project).
+
+Open for the owner: O26 to O29 in OPEN_ITEMS.md (Legal review of consent v0.2, erasure without a deletion code, email consent and provider terms).

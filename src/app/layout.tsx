@@ -1,9 +1,10 @@
 import type { Metadata, Viewport } from 'next';
 import { headers } from 'next/headers';
+import '@fontsource-variable/jost/wght.css';
 import './globals.css';
 
 export const metadata: Metadata = {
-  title: 'URIAGE Skin Barrier Check',
+  title: 'URIAGE AI-Based Skin Barrier Analysis',
   description: 'Konsultasi skincare edukatif URIAGE di Guardian. Bukan diagnosis medis.',
   robots: { index: false, follow: false },
   manifest: '/manifest.webmanifest',

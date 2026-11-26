@@ -1,23 +1,10 @@
 'use client';
 
-import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
-import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { useEffect, useSyncExternalStore, type ReactNode } from 'react';
 import * as copy from '@/copy/id';
-import { fill } from '@/copy/id';
-import { pendingCount, startOutbox, subscribe } from '@/lib/outbox';
-import { api } from '@/lib/api';
+import { startOutbox } from '@/lib/outbox';
+import { usePremiumEffects } from '@/lib/effects';
 
-type Props = {
-  children: ReactNode;
-  user?: { displayName: string; role: 'admin' | 'da' } | null;
-  storeName?: string | null;
-  /** Shown to DAs and admins only, never on customer-facing content (prompt 10.1). */
-  showDraftBanner?: boolean;
-  wide?: boolean;
-};
-
-/** Top bar, draft banner, offline banner, pending sync count, and service worker registration. */
 function subscribeOnline(cb: () => void) {
   window.addEventListener('online', cb);
   window.addEventListener('offline', cb);
@@ -27,73 +14,63 @@ function subscribeOnline(cb: () => void) {
   };
 }
 
-export function AppShell({ children, user, storeName, showDraftBanner }: Props) {
+/**
+ * Page frame (owner request 2026-11-26): the header shows only the URIAGE logo and the product name,
+ * the footer one line. Also starts the offline outbox and registers the service worker.
+ */
+export function AppShell({ children, outbox = true }: { children: ReactNode; outbox?: boolean }) {
   const online = useSyncExternalStore(
     subscribeOnline,
     () => navigator.onLine,
     () => true,
   );
-  const [pending, setPending] = useState(0);
-  const router = useRouter();
+
+  usePremiumEffects();
 
   useEffect(() => {
-    if (user) {
-      startOutbox();
-      const refresh = () => void pendingCount().then(setPending);
-      refresh();
-      const unsub = subscribe(refresh);
-      if ('serviceWorker' in navigator && process.env.NODE_ENV === 'production') {
-        navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(() => {});
-      }
-      return unsub;
+    if (!outbox) return;
+    startOutbox();
+    if ('serviceWorker' in navigator && process.env.NODE_ENV === 'production') {
+      navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(() => {});
     }
-  }, [user]);
-
-  const logout = async () => {
-    try {
-      await api('/api/auth/logout', { body: {} });
-    } finally {
-      router.replace('/masuk');
-      router.refresh();
-    }
-  };
+  }, [outbox]);
 
   return (
     <div className="app">
+      <div className="bg-blobs" aria-hidden="true">
+        <span />
+        <span />
+        <span />
+        <span />
+      </div>
+      {/* Rising thermal-water bubbles: decorative only. */}
+      <div className="bg-bubbles" aria-hidden="true">
+        {Array.from({ length: 14 }, (_, i) => (
+          <span key={i} style={{ ['--i' as string]: i }} />
+        ))}
+      </div>
       <a href="#main" className="skip-link">
         {copy.app.skipToContent}
       </a>
       <header className="topbar">
-        <Link href="/" aria-label={`${copy.app.brand}, beranda`}>
-          <img src="/assets/logo-uriage.png" alt={copy.app.brand} width={107} height={40} />
-        </Link>
-        <div className="meta">
-          <span>{copy.app.topMeta}</span>
-          {storeName && <span className="chip">{storeName}</span>}
-          {pending > 0 && (
-            <span className="chip warn" role="status" data-testid="pending-sync">
-              {fill(copy.app.pendingSync, { count: pending })}
+        <img
+          className="topbar-logo"
+          src="/assets/logo-uriage.png"
+          alt={copy.app.brand}
+          width={107}
+          height={40}
+        />
+        <span className="topbar-title">
+          {copy.app.name.split(' ').map((w, i) => (
+            <span key={i}>
+              {i > 0 && ' '}
+              <span className="tw" style={{ ['--i' as string]: i }}>
+                {w}
+              </span>
             </span>
-          )}
-          {user && (
-            <span className="row" style={{ gap: 6 }}>
-              {user.role === 'admin' && (
-                <a className="btn btn-sm btn-ghost" href="/admin">
-                  {copy.auth.adminArea}
-                </a>
-              )}
-              <button className="btn btn-sm btn-ghost" onClick={logout} data-testid="logout">
-                {copy.auth.logout}
-              </button>
-            </span>
-          )}
-        </div>
+          ))}
+        </span>
       </header>
-      {showDraftBanner && (
-        <div className="banner-draft" role="note" data-testid="draft-banner">
-          {copy.app.draftBanner}
-        </div>
-      )}
       {!online && (
         <div className="banner-offline" role="status">
           {copy.app.offline}

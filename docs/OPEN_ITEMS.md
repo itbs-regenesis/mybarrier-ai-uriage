@@ -17,15 +17,19 @@ Items that need the owner, CMP, Brand, or Legal. Each item has a working default
 | O11 | **Sun protection.** No URIAGE sun product is in the prototype map, so routines have no sun step (D039). Bariésun SPF50+ exists in the Guardian range; add it to the map if CMP wants a morning sun step. | CMP | No sun step | Phase 2 |
 | O12 | **Retention period.** 24 months, adults only (18+). | Legal | 24 months | Phase 6 |
 | O13 | **Hosting.** Subdomain on the Regenesis server next to Tractivity; front door (Cloudflare Tunnel or Caddy). | Owner | `skin.example.invalid` placeholder, port 3100 | Phase 7 |
-| O14 | **Master data.** Real store list (CSV), DA accounts, and reward options. | Owner | Fixture stores; rewards None, Sample, GWP, PWP | Phase 3 |
+| O14 | **Master data.** Resolved for the event: 34 Guardian stores and 5 DA names supplied by the owner (`src/domain/event.ts`). Reward options still default to None, Sample, GWP, PWP. | Owner | Event lists in code | Done |
 | O15 | **Safety screening question** (pain, bleeding, swelling, rapidly spreading rash), behind `SAFETY_QUESTION_ENABLED`. | CMP | Off | Phase 2 (built, off) |
 | O16 | **QR self-scan mode** (customer's own phone). Out of scope for Phases 0 to 7; the API is designed so a short-lived single-use token could open a customer session later. | Owner | Not built | After Phase 7 |
 | O17 | **Evaluation photo set.** 50 to 100 consenting volunteers with DA labels per region; never committed. | Owner | Harness built, not run | Phase 7 |
 | O18 | **PostgreSQL version.** 18 (matches the shared server) instead of the prompt's 16 (D005). | Owner | 18 | Phase 1 |
 | O19 | **SKU count field.** Exact number instead of the prototype's "4+" bucket (D035). | CMP | Exact number | Phase 3 |
-| O20 | **Store naming.** Tractivity keeps a Regenesis name and a Guardian name per outlet; we reuse both columns so the two systems can be reconciled later. Confirm the store master source. | Owner | Same two-name model | Phase 3 |
+| O20 | **Store naming.** The event uses the Guardian names exactly as supplied (for example GUARD LIVING WORLD GRAND WISAT, kept as given). | Owner | As supplied | Done |
 | O21 | **Real-face overlay check.** Region polygons and the quality gate are verified on the canonical face model and synthetic video only; confirm alignment on a few consenting colleagues on a store tablet (docs/EVALUATION.md section 4). | Owner | Synthetic verification only | Before pilot |
 | O22 | **Quality gate thresholds on real tablets** (brightness, sharpness, colour cast, filter heuristic) may need tuning to store lighting. | Owner, DA | Defaults in `src/domain/quality.ts` | Pilot week 1 |
 | O23 | **First live Gemini call** to confirm the request shape (structured output, media resolution, thinking level) against the live API; contract tests cover it offline. | Owner | Mock provider | Before enabling `AI_PROVIDER=gemini` |
 | O24 | **Consent evidence retention** after data deletion: 12 months beyond the data retention by default (`CONSENT_EVIDENCE_EXTRA_MONTHS`). | Legal | 12 months | Before pilot |
 | O25 | **DA notes field** may attract personal data despite the instruction; keep, or remove the field. | Legal, CMP | Kept, with an on-screen instruction | Before pilot |
+| O26 | **Email sender.** Choose Resend (needs a verified sender domain, for example a subdomain of regenesis) or an SMTP mailbox, and set `EMAIL_FROM`. Until then `EMAIL_PROVIDER=mock` sends nothing. | Owner | mock | Before the event |
+| O27 | **Admin password.** Set a long random `ADMIN_PASSWORD` in the server `.env` and share it only with the people who need the CSV export. | Owner | Admin disabled when empty | Deployment |
+| O28 | **Erasure without a deletion code** (D077): a customer can only be identified by consultation id, which the customer does not see. Legal to confirm the request process (for example by date, time, and store). | Legal | Admin deletes by id | Before the event |
+| O29 | **Emailed PDF contains face photos** and passes through the email provider; specific consent is asked on the email page. Legal to confirm the wording and the provider's data terms. | Legal | Consent checkbox on the email page | Before the event |

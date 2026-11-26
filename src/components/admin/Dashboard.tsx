@@ -4,13 +4,14 @@ import { useCallback, useEffect, useState } from 'react';
 import * as copy from '@/copy/id';
 import { fill } from '@/copy/id';
 import { PROFILES } from '@/domain/questionnaire';
+import { DA_NAMES, GUARDIAN_STORES } from '@/domain/event';
 import { api } from '@/lib/api';
 
 type Row = {
   id: string;
   startedAt: string;
-  storeName: string;
-  daName: string;
+  storeName: string | null;
+  daName: string | null;
   ageRange: string;
   offline: boolean;
   profile: string;
@@ -35,7 +36,7 @@ type Summary = {
   perStore: { name: string; n: number; purchases: number }[];
   perDa: { name: string; n: number; purchases: number }[];
 };
-type Filters = { from: string; to: string; storeId: string; daId: string; profile: string };
+type Filters = { from: string; to: string; store: string; da: string; profile: string };
 
 const idr = new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 });
 const pct = new Intl.NumberFormat('id-ID', { style: 'percent', maximumFractionDigits: 1 });
@@ -53,23 +54,12 @@ function qs(f: Filters, page?: number) {
 }
 
 export function Dashboard() {
-  const [filters, setFilters] = useState<Filters>({ from: '', to: '', storeId: '', daId: '', profile: '' });
+  const [filters, setFilters] = useState<Filters>({ from: '', to: '', store: '', da: '', profile: '' });
   const [applied, setApplied] = useState<Filters>(filters);
   const [page, setPage] = useState(1);
   const [data, setData] = useState<{ rows: Row[]; total: number; pages: number } | null>(null);
   const [sum, setSum] = useState<Summary | null>(null);
-  const [stores, setStores] = useState<{ id: string; name: string }[]>([]);
-  const [users, setUsers] = useState<{ id: string; username: string }[]>([]);
   const [error, setError] = useState(false);
-
-  useEffect(() => {
-    void api<{ stores: { id: string; name: string }[] }>('/api/admin/stores').then((r) =>
-      setStores(r.stores),
-    );
-    void api<{ users: { id: string; username: string }[] }>('/api/admin/users').then((r) =>
-      setUsers(r.users),
-    );
-  }, []);
 
   const load = useCallback(async () => {
     try {
@@ -140,14 +130,14 @@ export function Dashboard() {
             />
           </div>
           {sel(
-            'storeId',
+            'store',
             copy.admin.filters.store,
-            stores.map((s) => [s.id, s.name]),
+            GUARDIAN_STORES.map((s) => [s, s]),
           )}
           {sel(
-            'daId',
+            'da',
             copy.admin.filters.da,
-            users.map((u) => [u.id, u.username]),
+            DA_NAMES.map((n) => [n, n]),
           )}
           {sel(
             'profile',
@@ -255,11 +245,14 @@ export function Dashboard() {
             <tbody>
               {data?.rows.length === 0 && (
                 <tr>
-                  <td colSpan={13}>{copy.admin.empty}</td>
+                  <td colSpan={14}>{copy.admin.empty}</td>
                 </tr>
               )}
               {data?.rows.map((r) => (
                 <tr key={r.id}>
+                  <td className="small">
+                    <code>{r.id.slice(0, 8)}</code>
+                  </td>
                   <td>{dt.format(new Date(r.startedAt))}</td>
                   <td>{r.storeName}</td>
                   <td>{r.daName}</td>

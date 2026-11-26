@@ -1,9 +1,9 @@
 /* Skin Barrier Check service worker (DECISIONS.md D010).
- * - App shell pages (/toko, /konsultasi): network first, cached copy when offline.
+ * - App shell page (/): network first, cached copy when offline.
  * - Static files (Next chunks, assets, illustrations, MediaPipe runtime and model): cache first.
  * - API calls: never cached (customer data never enters the cache).
  */
-const VERSION = 'sb-v1';
+const VERSION = 'sb-v2';
 const STATIC = `${VERSION}-static`;
 const PAGES = `${VERSION}-pages`;
 
@@ -31,7 +31,7 @@ const PRECACHE = [
 ];
 /* Large files fetched in the background after install, so the photo step also works on a slow link. */
 const LAZY = ['/vendor/mediapipe/wasm/vision_wasm_internal.js', '/vendor/mediapipe/wasm/vision_wasm_internal.wasm', '/vendor/mediapipe/face_landmarker.task'];
-const SHELL_PAGES = ['/toko', '/konsultasi'];
+const SHELL_PAGES = ['/'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -94,7 +94,7 @@ self.addEventListener('fetch', (event) => {
           if (res.ok && SHELL_PAGES.includes(url.pathname)) caches.open(PAGES).then((c) => c.put(url.pathname, res.clone()));
           return res;
         })
-        .catch(async () => (await caches.match(url.pathname)) || (await caches.match('/konsultasi')) || Response.error()),
+        .catch(async () => (await caches.match(url.pathname)) || (await caches.match('/')) || Response.error()),
     );
   }
 });

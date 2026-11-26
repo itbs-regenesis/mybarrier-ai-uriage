@@ -1,29 +1,32 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import * as copy from '@/copy/id';
 import { fill } from '@/copy/id';
 import { ANGLES, type Angle } from '@/domain/taxonomy';
-import { evaluateQuality, type QualityReport } from '@/domain/quality';
+import type { QualityReport } from '@/domain/quality';
 import { loadDetector, type Detector } from '@/lib/landmarks';
-import { captureFrom, captureFromFile, metricPixels, UPLOAD_TYPES, type Capture } from '@/lib/image';
+import { CAPTURE_ASPECT, captureFromStill, grabStill, liveFrame, type Capture } from '@/lib/image';
 
-type Mode = 'loading' | 'live' | 'review' | 'nocamera';
+type Mode = 'loading' | 'live' | 'processing' | 'review' | 'denied' | 'nocamera';
 
-/** Consecutive passing frames required before the shutter is enabled ("Tahan posisi"). */
+/** Consecutive passing frames required before the shutter is enabled ("Tahan sebentar"). */
 const STABLE_FRAMES = 4;
 const TICK_MS = 140;
 
 /**
- * Guided capture of front, left, and right (prompt 8.1). The camera is requested only here, after
- * consent B. Live checks run on-device with MediaPipe; nothing leaves the browser in this component.
+ * Guided capture of front, left, and right (prompt 8.1; owner feedback 2026-11-26, D072):
+ * one full screen without scrolling, photos mandatory (no upload, no skip), the camera freezes on the
+ * shot at once, and the photo uses exactly the 3:4 framing of the preview. The camera is requested
+ * only here, after both consents. Live checks run on the device with MediaPipe.
  */
 export function CaptureFlow({
   onDone,
-  onCancel,
+  onFallback,
 }: {
   onDone: (captures: Partial<Record<Angle, Capture>>) => void;
-  onCancel: () => void;
+  /** Only offered when the camera cannot be used at all, so the consultation never dead-ends. */
+  onFallback: () => void;
 }) {
   const [idx, setIdx] = useState(0);
   const angle = ANGLES[idx]!;
@@ -32,9 +35,12 @@ export function CaptureFlow({
   const [stable, setStable] = useState(0);
   const [review, setReview] = useState<Capture | null>(null);
   const [captures, setCaptures] = useState<Partial<Record<Angle, Capture>>>({});
-  const [busy, setBusy] = useState(false);
-  const [uploadError, setUploadError] = useState<string | null>(null);
+  const [flash, setFlash] = useState(0);
+  const [camSize, setCamSize] = useState<{ w: number; h: number } | null>(null);
+  const [attempt, setAttempt] = useState(0);
   const videoRef = useRef<HTMLVideoElement>(null);
+  const frozenRef = useRef<HTMLCanvasElement>(null);
+  const stageRef = useRef<HTMLDivElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const detectorRef = useRef<Detector | null>(null);
   const angleRef = useRef<Angle>(angle);
@@ -44,13 +50,28 @@ export function CaptureFlow({
   useEffect(() => {
     angleRef.current = angle;
     if (typeof window !== 'undefined') window.__SB_TEST_ANGLE__ = angle;
-    headingRef.current?.focus();
+    headingRef.current?.focus({ preventScroll: true });
   }, [angle]);
   useEffect(() => {
     capturesRef.current = captures;
   }, [captures]);
 
-  // Start the detector and the camera once.
+  // The camera viewport is the largest 3:4 box that fits the stage (no scrolling on any screen).
+  useLayoutEffect(() => {
+    const el = stageRef.current;
+    if (!el) return;
+    const fit = () => {
+      const r = el.getBoundingClientRect();
+      const w = Math.floor(Math.min(r.width, r.height * CAPTURE_ASPECT));
+      setCamSize({ w, h: Math.floor(w / CAPTURE_ASPECT) });
+    };
+    fit();
+    const ro = new ResizeObserver(fit);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
+  // Start the detector and the camera (again after "Coba Lagi").
   useEffect(() => {
     let cancelled = false;
     (async () => {
@@ -61,9 +82,10 @@ export function CaptureFlow({
         return;
       }
       try {
-        if (!navigator.mediaDevices?.getUserMedia) throw new Error('unsupported');
+        if (!navigator.mediaDevices?.getUserMedia)
+          throw Object.assign(new Error('unsupported'), { name: 'NotFoundError' });
         const stream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 960 } },
+          video: { facingMode: 'user', width: { ideal: 1920 }, height: { ideal: 1080 } },
           audio: false,
         });
         if (cancelled) {
@@ -77,8 +99,10 @@ export function CaptureFlow({
           await v.play().catch(() => {});
         }
         setMode('live');
-      } catch {
-        if (!cancelled) setMode('nocamera');
+      } catch (err) {
+        if (cancelled) return;
+        const name = (err as Error)?.name ?? '';
+        setMode(name === 'NotAllowedError' || name === 'SecurityError' ? 'denied' : 'nocamera');
       }
     })();
     return () => {
@@ -86,18 +110,16 @@ export function CaptureFlow({
       streamRef.current?.getTracks().forEach((t) => t.stop());
       streamRef.current = null;
     };
-  }, []);
+  }, [attempt]);
 
-  // Live quality loop.
+  // Live quality loop on the same 3:4 crop the preview shows.
   useEffect(() => {
     if (mode !== 'live') return;
     const t = setInterval(() => {
       const v = videoRef.current;
       const d = detectorRef.current;
       if (!v || !d || v.readyState < 2 || !v.videoWidth) return;
-      const faces = d.detect(v, performance.now());
-      const px = metricPixels(v, v.videoWidth, v.videoHeight);
-      const r = evaluateQuality({ angle: angleRef.current, faces, ...px });
+      const r = liveFrame(v, d, angleRef.current);
       setLive(r);
       setStable((s) => (r.passed ? s + 1 : 0));
     }, TICK_MS);
@@ -107,56 +129,51 @@ export function CaptureFlow({
   const take = useCallback(async () => {
     const v = videoRef.current;
     const d = detectorRef.current;
-    if (!v || !d) return;
-    setBusy(true);
-    try {
-      const c = await captureFrom(v, v.videoWidth, v.videoHeight, angleRef.current, d);
-      setReview(c);
-      setMode('review');
-    } finally {
-      setBusy(false);
-    }
+    const frozen = frozenRef.current;
+    if (!v || !d || !frozen) return;
+    // Freeze at once: grab the frame, show it mirrored (as the preview was), pause the video.
+    const still = grabStill(v);
+    frozen.width = still.width;
+    frozen.height = still.height;
+    const ctx = frozen.getContext('2d')!;
+    ctx.save();
+    ctx.translate(still.width, 0);
+    ctx.scale(-1, 1);
+    ctx.drawImage(still, 0, 0);
+    ctx.restore();
+    v.pause();
+    setFlash((f) => f + 1);
+    setMode('processing');
+    const c = await captureFromStill(still, angleRef.current, d);
+    still.width = still.height = 0;
+    setReview(c);
+    setMode('review');
   }, []);
 
-  const finishAngle = (c: Capture | null) => {
-    const next = { ...capturesRef.current };
-    if (c) next[angle] = c;
-    setCaptures(next);
+  const resume = () => {
     setReview(null);
     setLive(null);
     setStable(0);
-    setUploadError(null);
-    if (idx + 1 >= ANGLES.length) {
-      streamRef.current?.getTracks().forEach((t) => t.stop());
-      onDone(next);
-    } else {
-      setIdx(idx + 1);
-      setMode(streamRef.current ? 'live' : 'nocamera');
-    }
+    void videoRef.current?.play().catch(() => {});
+    setMode(streamRef.current ? 'live' : 'nocamera');
   };
 
   const retake = () => {
     if (review) URL.revokeObjectURL(review.url);
-    setReview(null);
-    setStable(0);
-    setMode(streamRef.current ? 'live' : 'nocamera');
+    resume();
   };
 
-  const onFile = async (f: File | undefined) => {
-    if (!f) return;
-    setUploadError(null);
-    setBusy(true);
-    try {
-      const d = detectorRef.current ?? (await loadDetector());
-      detectorRef.current = d;
-      const c = await captureFromFile(f, angle, d);
-      setReview(c);
-      setMode('review');
-    } catch {
-      setUploadError(copy.photo.uploadHint);
-    } finally {
-      setBusy(false);
+  const useIt = () => {
+    if (!review) return;
+    const next = { ...capturesRef.current, [angle]: review };
+    setCaptures(next);
+    if (idx + 1 >= ANGLES.length) {
+      streamRef.current?.getTracks().forEach((t) => t.stop());
+      onDone(next);
+      return;
     }
+    setIdx(idx + 1);
+    resume();
   };
 
   const hint = live
@@ -166,132 +183,154 @@ export function CaptureFlow({
         : copy.photo.holdStill
       : copy.photo.hints[live.issues[0]!]
     : copy.photo.starting;
-  const ready = mode === 'live' && stable >= STABLE_FRAMES && !busy;
+  const ready = mode === 'live' && stable >= STABLE_FRAMES;
+  const frozenVisible = mode === 'processing' || mode === 'review';
   const reviewIssues =
     review && !review.report.passed ? review.report.issues.map((i) => copy.photo.hints[i]).join(', ') : null;
+  const isLast = idx === ANGLES.length - 1;
 
   return (
-    <section className="card fade-in" aria-labelledby="cap-title">
-      <div className="angle-steps" aria-hidden="true">
-        {ANGLES.map((a, i) => (
-          <span key={a} className={i === idx ? 'active' : captures[a] ? 'done' : ''}>
-            {copy.photo.angles[a]}
-          </span>
-        ))}
-      </div>
-      <h1 id="cap-title" className="title-md" ref={headingRef} tabIndex={-1} style={{ textAlign: 'center' }}>
-        {copy.photo.angles[angle]} · {copy.photo.angleInstruction[angle]}
-      </h1>
-      <p className="muted small" style={{ textAlign: 'center' }}>
-        {copy.photo.tips}
-      </p>
-
-      <div className="camera">
-        {/* The video stays mounted for the whole flow, so the camera stream survives the photo review. */}
-        <video
-          ref={videoRef}
-          className="mirror"
-          playsInline
-          muted
-          aria-label="Pratinjau kamera"
-          hidden={mode !== 'live' && mode !== 'loading'}
-        />
-        {mode === 'review' && review && (
-          <img src={review.url} alt={`Pratinjau foto ${copy.photo.angles[angle]}`} />
+    <section className="capture fit page-enter" aria-labelledby="cap-title">
+      <aside className="capture-panel">
+        <ol className="capture-steps" aria-label="Langkah foto">
+          {ANGLES.map((a, i) => {
+            const done = captures[a];
+            return (
+              <li key={a} className={i === idx ? 'active' : done ? 'done' : ''}>
+                <span className="thumb">{done ? <img src={done.url} alt="" /> : <b>{i + 1}</b>}</span>
+                <span>{copy.photo.angles[a]}</span>
+              </li>
+            );
+          })}
+        </ol>
+        <div className="capture-text">
+          <div className="eyebrow">{fill(copy.photo.stepLabel, { n: idx + 1 })}</div>
+          <h1 id="cap-title" ref={headingRef} tabIndex={-1}>
+            {copy.photo.angles[angle]}
+          </h1>
+          <p>{mode === 'review' ? copy.photo.captured : copy.photo.angleInstruction[angle]}</p>
+          <ul className="tips" aria-label="Tips foto">
+            {copy.photo.tips.map((t) => (
+              <li key={t}>{t}</li>
+            ))}
+          </ul>
+        </div>
+        {reviewIssues && (
+          <p className="capture-issue" role="alert">
+            {reviewIssues}
+          </p>
         )}
-        {mode !== 'review' && mode !== 'nocamera' && (
-          <svg
-            className={`guide ${ready ? 'ok' : ''}`}
-            viewBox="0 0 300 400"
-            preserveAspectRatio="xMidYMid meet"
-            aria-hidden="true"
-          >
-            <ellipse cx="150" cy="190" rx={angle === 'front' ? 92 : 80} ry="122" />
-          </svg>
-        )}
-        {mode === 'live' && (
-          <div
-            className={`hint ${ready ? 'ok' : ''}`}
-            role="status"
-            aria-live="polite"
-            data-testid="capture-hint"
-          >
-            {hint}
-          </div>
-        )}
-        {mode === 'loading' && (
-          <div className="hint" role="status">
-            {copy.photo.loadingModel}
-          </div>
-        )}
-        {mode === 'nocamera' && (
-          <div className="hint" role="status">
-            {copy.photo.cameraDenied}
-          </div>
-        )}
-      </div>
-
-      {reviewIssues && (
-        <p className="notice" role="alert" style={{ marginTop: 12 }}>
-          {fill(copy.photo.uploadRejected, { reason: reviewIssues })}
-        </p>
-      )}
-      {uploadError && (
-        <p className="notice" role="alert" style={{ marginTop: 12 }}>
-          {uploadError}
-        </p>
-      )}
-
-      <div className="row" style={{ justifyContent: 'center', marginTop: 16 }}>
-        {mode === 'live' && (
-          <button className="btn btn-primary" disabled={!ready} onClick={take} data-testid="shutter">
-            {copy.photo.capture}
-          </button>
-        )}
-        {mode === 'review' && review && (
-          <>
-            <button className="btn btn-secondary" onClick={retake} data-testid="retake">
-              {copy.photo.retake}
-            </button>
+        <div className="capture-actions">
+          {(mode === 'live' || mode === 'loading') && (
             <button
-              className="btn btn-primary"
-              disabled={!review.report.passed}
-              onClick={() => finishAngle(review)}
-              data-testid="use-photo"
+              className="btn btn-primary btn-xl btn-shine shutter"
+              disabled={!ready}
+              onClick={take}
+              data-testid="shutter"
             >
-              {copy.photo.useThis}
+              <span className="shutter-dot" aria-hidden="true" />
+              {copy.photo.capture}
             </button>
-          </>
-        )}
-        {mode !== 'review' && (
-          <label className="btn btn-secondary">
-            {copy.photo.upload}
-            <input
-              type="file"
-              accept={UPLOAD_TYPES.join(',')}
-              className="sr-only"
-              data-testid="upload"
-              onChange={(e) => {
-                void onFile(e.target.files?.[0]);
-                e.target.value = '';
-              }}
-            />
-          </label>
-        )}
-        {angle !== 'front' && mode !== 'review' && (
-          <button className="btn btn-ghost" onClick={() => finishAngle(null)} data-testid="skip-angle">
-            {copy.photo.skipAngle}
-          </button>
-        )}
-        {angle === 'front' && mode !== 'review' && (
-          <button className="btn btn-ghost" onClick={onCancel} data-testid="cancel-photo">
-            {copy.photo.skipPhoto}
-          </button>
-        )}
+          )}
+          {mode === 'processing' && (
+            <button className="btn btn-primary btn-xl" disabled>
+              {copy.photo.holdStill}
+            </button>
+          )}
+          {mode === 'review' && review && (
+            <>
+              <button className="btn btn-secondary" onClick={retake} data-testid="retake">
+                ↺ {copy.photo.retake}
+              </button>
+              <button
+                className="btn btn-primary btn-shine"
+                disabled={!review.report.passed}
+                onClick={useIt}
+                data-testid="use-photo"
+              >
+                {isLast ? copy.photo.useFinish : copy.photo.useNext}
+              </button>
+            </>
+          )}
+          {(mode === 'denied' || mode === 'nocamera') && (
+            <>
+              <button
+                className="btn btn-primary"
+                onClick={() => setAttempt((a) => a + 1)}
+                data-testid="retry-camera"
+              >
+                {copy.photo.retryCamera}
+              </button>
+              <button className="btn btn-ghost btn-sm" onClick={onFallback} data-testid="photo-fallback">
+                {copy.photo.fallbackSkip}
+              </button>
+            </>
+          )}
+        </div>
+      </aside>
+
+      <div className="capture-stage" ref={stageRef}>
+        <div className="cam" style={camSize ? { width: camSize.w, height: camSize.h } : undefined}>
+          <video
+            ref={videoRef}
+            className={`cam-video ${frozenVisible || mode === 'denied' || mode === 'nocamera' ? 'is-hidden' : ''}`}
+            playsInline
+            muted
+            aria-label="Pratinjau kamera"
+          />
+          <canvas
+            ref={frozenRef}
+            className={`cam-frozen ${frozenVisible ? 'is-shown' : ''}`}
+            aria-label={`Foto ${copy.photo.angles[angle]}`}
+            role="img"
+          />
+          {flash > 0 && <span key={flash} className="cam-flash" aria-hidden="true" />}
+          {(mode === 'live' || mode === 'loading') && (
+            <svg
+              className={`guide ${ready ? 'ok' : ''}`}
+              viewBox="0 0 300 400"
+              preserveAspectRatio="none"
+              aria-hidden="true"
+            >
+              <defs>
+                <mask id="oval-mask">
+                  <rect width="300" height="400" fill="white" />
+                  <ellipse cx="150" cy="190" rx={angle === 'front' ? 100 : 88} ry="136" fill="black" />
+                </mask>
+              </defs>
+              <rect width="300" height="400" fill="rgba(11,34,66,0.38)" mask="url(#oval-mask)" />
+              <ellipse className="guide-oval" cx="150" cy="190" rx={angle === 'front' ? 100 : 88} ry="136" />
+            </svg>
+          )}
+          {ready && <i className="cam-scan" aria-hidden="true" />}
+          {mode === 'live' && (
+            <div
+              className={`hint ${ready ? 'ok' : ''}`}
+              role="status"
+              aria-live="polite"
+              data-testid="capture-hint"
+            >
+              {hint}
+            </div>
+          )}
+          {mode === 'loading' && (
+            <div className="hint" role="status">
+              {copy.photo.loadingModel}
+            </div>
+          )}
+          {(mode === 'denied' || mode === 'nocamera') && (
+            <div className="cam-message" role="alert">
+              <p>{mode === 'denied' ? copy.photo.cameraDenied : copy.photo.cameraUnavailable}</p>
+              <p className="small">{copy.photo.fallbackNote}</p>
+            </div>
+          )}
+          {mode === 'review' && review?.report.passed && (
+            <span className="cam-ok" aria-hidden="true">
+              ✓
+            </span>
+          )}
+        </div>
       </div>
-      <p className="small muted" style={{ textAlign: 'center' }}>
-        {copy.photo.uploadHint} {copy.photo.glasses}.
-      </p>
     </section>
   );
 }

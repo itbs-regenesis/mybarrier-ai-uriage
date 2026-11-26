@@ -2,9 +2,9 @@ import type { MetadataRoute } from 'next';
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: 'URIAGE Skin Barrier Check',
+    name: 'URIAGE AI-Based Skin Barrier Analysis',
     short_name: 'Skin Barrier',
-    start_url: '/toko',
+    start_url: '/',
     display: 'standalone',
     orientation: 'any',
     background_color: '#eef5fb',

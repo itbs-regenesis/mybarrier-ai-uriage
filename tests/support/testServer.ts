@@ -4,8 +4,7 @@ import { drizzle } from 'drizzle-orm/postgres-js';
 import { migrate } from 'drizzle-orm/postgres-js/migrator';
 import * as schema from '../../src/server/db/schema';
 import { seed } from '../../src/server/seed';
-import { hashPassword } from '../../src/server/auth/passwords';
-import { uuidv7 } from '../../src/domain/uuid';
+import { RESET_SQL } from '../../scripts/db-reset';
 
 /**
  * Shared test environment: a clean database (dev Docker PostgreSQL, docker-compose.dev.yml) and the
@@ -22,56 +21,17 @@ export function urls(dbName: string) {
   };
 }
 
-export const PASSWORDS = { admin: 'admin-password-123', da1: 'da1-password-123', da2: 'da2-password-123' };
+export const ADMIN_PASSWORD = 'admin-test-password-123';
 
-/** Drops and recreates the schema, migrates, seeds, and creates one admin and two DAs. */
+/** Drops and recreates the schema, migrates, and seeds (no users or stores exist in the event edition). */
 export async function resetDatabase(dbName: string) {
   const u = urls(dbName);
   const sql = postgres(u.migrator, { max: 1, onnotice: () => {} });
-  await sql.unsafe(`
-    DROP SCHEMA IF EXISTS drizzle CASCADE;
-    DROP SCHEMA IF EXISTS public CASCADE;
-    CREATE SCHEMA public;
-    REVOKE ALL ON SCHEMA public FROM PUBLIC;
-    GRANT USAGE ON SCHEMA public TO skinbarrier_app;
-    ALTER DEFAULT PRIVILEGES FOR ROLE skinbarrier_migrator IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO skinbarrier_app;
-    ALTER DEFAULT PRIVILEGES FOR ROLE skinbarrier_migrator IN SCHEMA public GRANT USAGE, SELECT ON SEQUENCES TO skinbarrier_app;
-  `);
+  await sql.unsafe(RESET_SQL);
   const db = drizzle(sql, { schema, casing: 'snake_case' });
   await migrate(db, { migrationsFolder: 'db/migrations' });
-  await seed(db, { fixtureStores: true });
-  const stores = await db.select().from(schema.stores).orderBy(schema.stores.name);
-  const ids = { admin: uuidv7(), da1: uuidv7(), da2: uuidv7() };
-  await db.insert(schema.users).values([
-    {
-      id: ids.admin,
-      username: 'admin',
-      displayName: 'Admin Test',
-      role: 'admin',
-      passwordHash: await hashPassword(PASSWORDS.admin),
-    },
-    {
-      id: ids.da1,
-      username: 'da1',
-      displayName: 'DA Satu',
-      role: 'da',
-      passwordHash: await hashPassword(PASSWORDS.da1),
-    },
-    {
-      id: ids.da2,
-      username: 'da2',
-      displayName: 'DA Dua',
-      role: 'da',
-      passwordHash: await hashPassword(PASSWORDS.da2),
-    },
-  ]);
-  await db.insert(schema.userStores).values([
-    { userId: ids.da1, storeId: stores[0]!.id },
-    { userId: ids.da2, storeId: stores[1]!.id },
-    { userId: ids.da2, storeId: stores[2]!.id },
-  ]);
+  await seed(db);
   await sql.end();
-  return { userIds: ids, storeIds: stores.map((s) => s.id) };
 }
 
 export async function startServer(
@@ -90,6 +50,8 @@ export async function startServer(
     AI_PROVIDER: 'mock',
     LOG_LEVEL: 'error',
     TRUSTED_PROXY: 'none',
+    ADMIN_PASSWORD,
+    EMAIL_PROVIDER: 'mock',
     ...extraEnv,
   } as NodeJS.ProcessEnv;
   const child = spawn(process.execPath, ['scripts/start-standalone.mjs'], {
@@ -145,7 +107,7 @@ export class Client {
     const set = res.headers.getSetCookie?.() ?? [];
     for (const c of set) {
       const [pair] = c.split(';');
-      if (pair?.startsWith('sb_session=')) this.cookie = pair.endsWith('=') ? '' : pair;
+      if (pair?.startsWith('sb_admin=')) this.cookie = pair.endsWith('=') ? '' : pair;
     }
     const text = await res.text();
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -158,7 +120,7 @@ export class Client {
     return { status: res.status, json, text, headers: res.headers };
   }
 
-  async login(username: string, password: string) {
-    return this.req('/api/auth/login', { body: { username, password } });
+  async adminLogin(password = ADMIN_PASSWORD) {
+    return this.req('/api/admin/login', { body: { password } });
   }
 }

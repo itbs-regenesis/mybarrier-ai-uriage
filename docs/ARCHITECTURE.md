@@ -10,10 +10,11 @@ Tablet or phone browser (PWA)
   IndexedDB outbox (offline consultations, outcomes)      service worker (shell, illustrations, MediaPipe)
         | HTTPS (Caddy or Cloudflare Tunnel)
         v
-Next.js server
-  src/proxy.ts: per-request CSP nonce, HSTS          route() wrapper: rate limit, CSRF, session, role, store, Zod
+Next.js server (no login; admin behind ADMIN_PASSWORD)
+  src/proxy.ts: per-request CSP nonce, HSTS          route() wrapper: rate limit, CSRF, admin check, Zod
   services (transaction + audit) ---------------------> PostgreSQL 18 (app role: data only; migrator role: DDL)
   SkinVisionProvider: mock | gemini ------------------> Gemini API, paid tier (image held in memory for one call)
+  EmailProvider: mock | resend | smtp ----------------> customer's inbox (PDF made in the browser, never stored)
         ^
   src/domain (pure): scoring, photo signal, fusion, recommendation, routine, findings, regions, quality, blocklist
 ```
@@ -29,18 +30,19 @@ Next.js server
 | `src/components` | UI | All text from `src/copy/id.ts` |
 | `src/lib` | Browser helpers | API client, outbox, MediaPipe loader, capture, overlay |
 
-## 3. Consultation flow and data
+## 3. Consultation flow and data (event edition)
 
-1. **Welcome**, then **consent** (A required, B optional). Nothing is stored and no camera is requested yet. Decline ends the session with nothing stored.
-2. **Age range**. Under 18 ends the session with nothing stored. Otherwise the client generates a UUIDv7 and calls `POST /api/consultations` with the consent payload: the consultation row and the consent evidence row are created in one transaction. This is the only way a consultation comes into existence.
-3. **Six questions** (auto-advance). The full answer set is saved with `PUT /answers`.
-4. **Photo (optional)**. Consent B is required (given at step 1 or here, `POST /consent-b`). The camera is requested only now. For each angle, MediaPipe checks run live on the device; the capture is redrawn on a canvas, downscaled to at most 1024 px, and re-encoded as JPEG 0.85 (drops EXIF and location). Each angle is sent to `POST /photos/analyze`; all angles run in parallel under a 25 second client limit.
-5. **Result**: `POST /result` computes the authoritative result on the server from stored answers and analyses, stores it with `scoring_version`, and returns a fresh deletion code (only its keyed hash is stored).
-6. **Outcome**: `POST /outcome` with an `Idempotency-Key`.
+1. **Welcome** at `/` (no login), then **consent**: A and B are both required (the photo step is mandatory). Nothing is stored and no camera is requested yet. Decline ends the session with nothing stored.
+2. **Age range**. Under 18 ends the session with nothing stored. Otherwise the client generates a UUIDv7 and calls `POST /api/consultations` with the consent payload: the consultation row and the consent evidence row are created in one transaction.
+3. **Six questions** (auto-advance). The answer set is saved with `PUT /answers`.
+4. **Three photos**, straight after the questions: front, left, right, one full screen. MediaPipe checks run live on the device on the same 3:4 crop the preview shows. The shutter freezes the frame at once; the frozen still is processed (unmirrored JPEG, at most 1024 px, EXIF dropped) and sent to `POST /photos/analyze`, all angles in parallel under a 25 second limit. If the camera cannot be used at all, a small fallback continues without photos; if the AI is unavailable or the device is offline, the questionnaire result is shown.
+5. **Result**: `POST /result` computes the authoritative result on the server from stored answers and analyses and stores it with `scoring_version`.
+6. **Email (optional)**: the browser renders the result sections into an A4 PDF and posts it with the typed address and a specific consent to `POST /email`; the server forwards it through the email provider and stores neither.
+7. **Outcome**: the DA picks the Guardian store and their name from fixed lists and posts `POST /outcome` with an `Idempotency-Key`.
 
-If the network fails at any point, the flow finishes as questionnaire-only: the same domain code computes the result on the device, the deletion code is generated on the device, and the bundle waits in the IndexedDB outbox. On reconnect it is sent to `POST /api/consultations/offline-sync`, where the server recomputes and stores the result (idempotent by consultation id). Outcomes queue the same way, in order after their consultation.
+If the network fails at any point, the flow finishes as questionnaire-only: the same domain code computes the result on the device and the bundle waits in the IndexedDB outbox until `POST /api/consultations/offline-sync` accepts it (idempotent). Outcomes queue the same way.
 
-"Konsultasi Baru" and the inactivity timeout (90 seconds on consent and result screens, twice that elsewhere) reset all customer state, revoke object URLs, and unmount the canvases and the camera.
+"Mulai Konsultasi Baru" and the inactivity timeout (90 seconds on consent and result screens, twice that elsewhere) reset all customer state, revoke object URLs, and unmount the canvases and the camera.
 
 ## 4. Scoring and fusion (version 2.0.0)
 
@@ -61,8 +63,8 @@ If the network fails at any point, the flow finishes as questionnaire-only: the 
 
 - **Quality gate** (`src/domain/quality.ts`, thresholds in one object): exactly one face, face area 8 to 65 percent of the frame, centred (front), mean luma 70 to 205 on the face, Laplacian variance at least 40, yaw within plus or minus 10 degrees (front) or 22 to 48 degrees toward the requested side, roll within 12 degrees, colour cast ratios, and a heavy-filter heuristic (very low pixel noise). Yaw and roll come from 3D landmarks (face edges 234 and 454, eye corners 33 and 263) and were verified against the canonical model rotated by known angles.
 - **Regions** (`src/domain/regions.ts`): eight polygons as MediaPipe landmark indices, derived from the canonical face model by `scripts/derive-regions.ts` and checked by tests and by renders at 0 and plus or minus 35 degrees (`docs/images/regions-*.png`). Side views draw only the near cheek and under-eye region (they keep more than 55 percent of their frontal area at 35 degrees; the far cheek does not).
-- **Overlay** (`src/lib/overlay.ts`): a canvas over the unmodified photo draws region polygons tinted by severity, dashed outlines for examined regions without findings, thin leader lines, and numbered callouts placed in the side margins without overlap. The same number appears on every angle that shows the finding and in the Key Findings list. A toggle hides the layer.
-- **PNG export**: DOM-to-image on the client (`html-to-image`), no server round trip and no upload; a print stylesheet is the fallback.
+- **Overlay** (`src/lib/overlay.ts`): a canvas over the unmodified (mirrored) photo draws bold region polygons tinted by severity with a white halo, dashed outlines for examined regions without findings, leader lines, numbered badges, and short labels that never cross the centre line. The same number appears on every angle that shows the finding and in that photo's findings list. A toggle hides the layer.
+- **PDF for email**: each result section is rendered on the client (`html-to-image`) and laid out on A4 pages with `pdf-lib`; uploaded only when the customer asks for email.
 
 ## 7. AI provider layer
 
@@ -72,18 +74,18 @@ If the network fails at any point, the flow finishes as questionnaire-only: the 
 
 ## 8. Security
 
-- Sessions: random token in an httpOnly SameSite=Lax cookie (Secure and `__Host-` prefix over HTTPS); only its SHA-256 is stored. Passwords: argon2id (19 MiB, 2 iterations). Login lockout per username (5 per 15 minutes) and per client address (20 per 15 minutes).
+- No user accounts. Admin: one `ADMIN_PASSWORD` compared in constant time; a stateless HMAC-signed cookie (httpOnly, SameSite=Strict, Secure over HTTPS, 8 hours); 10 login attempts per address per 15 minutes.
 - CSRF: writes need `Origin` equal to `APP_URL` and the `X-Requested-With: skinbarrier` header.
-- Every request: rate limit per client address (hashed with a daily salt, from the one header the configured proxy writes). Writes: per-session limit. Photo analysis: per-session limit plus the per-consultation cap.
+- Every request: rate limits per client address (hashed with a daily salt, from the one header the configured proxy writes) for all requests, writes, new consultations, photos, emails, and exports, plus per-consultation photo and email caps.
 - Validation: strict Zod schemas (unknown fields refused), JSON body limit 64 KB, photo limit 3 MB, JPEG magic bytes.
 - Headers: CSP with nonce and `strict-dynamic` (self only; `wasm-unsafe-eval` for MediaPipe), HSTS on HTTPS, `X-Frame-Options: DENY`, `frame-ancestors 'none'`, `nosniff`, `Referrer-Policy: no-referrer`, `Permissions-Policy: camera=(self)` and everything else off.
 - Database: the app role cannot change the audit log (privileges and trigger), cannot delete consent evidence, and can update only the consent B and withdrawal columns.
-- Audit log: logins and failures, logout, admin changes (users, stores, products, settings), exports, deletions, purges.
+- Audit log: admin logins and failures, settings and product changes, exports, deletions, emails sent (no address), purges.
 
 ## 9. Offline
 
-A hand-written service worker (`public/sw.js`) precaches assets and illustrations, caches Next static chunks and the MediaPipe runtime on first use, keeps network-first copies of `/toko` and `/konsultasi`, and never caches API calls. The outbox retries on reconnect, on tab focus, and every 15 seconds; a network error or 5xx keeps the item; a 4xx other than 409 marks it failed and visible.
+A hand-written service worker (`public/sw.js`) precaches assets and illustrations, caches Next static chunks and the MediaPipe runtime on first use, keeps a network-first copy of `/`, and never caches API calls. The outbox retries on reconnect, on tab focus, and every 15 seconds; a network error or 5xx keeps the item; a 4xx other than 409 marks it failed and visible.
 
 ## 10. Future extension: QR self-scan (not built, OPEN_ITEMS O16)
 
-The consultation API takes the acting principal from the session and the store from the session. A later `customer_session_tokens` table (single use, about 15 minutes, bound to store and DA, created by the DA and shown as a QR code) can authorise a customer-driven session on the customer's phone with a reduced role that may call only `POST /api/consultations`, `PUT /answers`, `POST /consent-b`, `POST /photos/analyze`, and `POST /result` for the consultation it created. The consultation, consent, scoring, and result code need no change; the outcome stays DA-only.
+With no login, a customer's own phone could already open `/`; what is missing is a short-lived single-use token (shown by the DA as a QR code) so the event can tell DA-assisted and self-scan consultations apart and keep rate limits per token. The consultation, consent, scoring, and result code need no change; the outcome stays on the DA's tablet.

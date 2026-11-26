@@ -1,16 +1,17 @@
 'use client';
 
-import { useMemo, useRef, useState } from 'react';
+import { useCallback, useMemo, useState, type RefObject } from 'react';
 import * as copy from '@/copy/id';
 import { fill } from '@/copy/id';
 import type { ResultPayload } from '@/domain/result';
-import { buildAreaRows, buildKeyFindings, type DisplayAnalysis } from '@/domain/findings';
+import { buildAreaRows, buildKeyFindings, type DisplayAnalysis, type Finding } from '@/domain/findings';
 import { ANGLES, type Angle } from '@/domain/taxonomy';
 import type { Observation } from '@/domain/observation';
 import { scoreMeterPercent } from '@/domain/scoring';
-import { formatDeletionCode } from '@/domain/deletionCode';
 import { PRODUCT_STEP, type RoutineStep } from '@/domain/routine';
+import { buildSummary } from '@/domain/summary';
 import type { Capture } from '@/lib/image';
+import { useCountUp, useReveal, useTilt } from '@/lib/effects';
 import { Illustration } from '../Illustration';
 import { PhotoOverlay } from '../PhotoOverlay';
 
@@ -22,12 +23,11 @@ type Props = {
   captures: Partial<Record<Angle, Capture>>;
   analyses: Partial<Record<Angle, { observation: Observation; usable: boolean }>>;
   products: Record<string, ProductInfo>;
-  storeName: string;
-  deletionCode: string;
   pendingOffline: boolean;
   photoNotice: 'fallback' | 'partial' | null;
+  docRef: RefObject<HTMLDivElement | null>;
   onRecord: () => void;
-  onNew: () => void;
+  onEmail: () => void;
 };
 
 const Icon = ({ d }: { d: string }) => (
@@ -45,38 +45,80 @@ const Icon = ({ d }: { d: string }) => (
   </span>
 );
 const ICONS = {
-  search: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM21 21l-4.3-4.3',
+  face: 'M12 3a7 8 0 1 0 0 16 7 8 0 0 0 0-16zM9 10h.01M15 10h.01M9.5 14.5q2.5 2 5 0',
   chart: 'M4 20V10M10 20V4M16 20v-7M22 20H2',
-  list: 'M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01',
-  chat: 'M21 12a8 8 0 0 1-11.6 7.1L3 21l1.9-6.4A8 8 0 1 1 21 12z',
-  gear: 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19.4 15l1.6 1-2 3.4-1.8-.8a7 7 0 0 1-2.2 1.3L14.8 22h-4l-.3-2.1a7 7 0 0 1-2.2-1.3l-1.8.8-2-3.4 1.6-1a7 7 0 0 1 0-2.6l-1.6-1 2-3.4 1.8.8a7 7 0 0 1 2.2-1.3L10.8 2h4l.3 2.1a7 7 0 0 1 2.2 1.3l1.8-.8 2 3.4-1.6 1a7 7 0 0 1 0 2.6z',
-  clock: 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM12 6v6l4 2',
+  spark: 'M12 3l2 5 5 2-5 2-2 5-2-5-5-2 5-2z',
+  steps: 'M5 12h14M13 6l6 6-6 6',
   drop: 'M12 2s-7 8-7 13a7 7 0 0 0 14 0c0-5-7-13-7-13z',
 };
 
-function levelLabel(sev: number | 'unclear' | null): { text: string; cls: string } {
-  if (sev === null) return { text: copy.result.notAvailable, cls: '' };
-  if (sev === 'unclear') return { text: copy.levels.unclear, cls: '' };
-  return { text: copy.levels[sev as 0 | 1 | 2 | 3], cls: `l${sev}` };
+function levelName(s: number) {
+  return copy.levels[s as 0 | 1 | 2 | 3] ?? '';
 }
 
-const QUESTION_ROWS: { q: number; label: string }[] = [
-  { q: 0, label: 'Rasa tertarik (tight) setelah mencuci muka' },
-  { q: 1, label: 'Kemerahan, panas, gatal, atau iritasi' },
-  { q: 2, label: 'Rasa perih (stinging) saat memakai produk' },
-  { q: 3, label: 'Area kering, kasar, atau mengelupas' },
-  { q: 4, label: 'Stres kulit belakangan ini' },
-];
-
-export function ResultView(p: Props) {
-  const ref = useRef<HTMLDivElement>(null);
-  const [showOverlay, setShowOverlay] = useState(true);
-  const [downloadError, setDownloadError] = useState(false);
-  const r = p.result;
-  const profile = copy.profiles[r.finalProfile];
-  const date = new Intl.DateTimeFormat('id-ID', { dateStyle: 'long', timeZone: 'Asia/Jakarta' }).format(
-    new Date(),
+function SeverityBar({ value, max = 3 }: { value: number; max?: number }) {
+  return (
+    <span className={`sev-bar s${value}`} aria-hidden="true">
+      <i style={{ width: `${Math.max(6, (value / max) * 100)}%` }} />
+    </span>
   );
+}
+
+function ProfileCard({ r }: { r: ResultPayload }) {
+  const p = copy.profiles[r.finalProfile];
+  const tilt = useTilt<HTMLDivElement>(8);
+  const score = useCountUp(r.questionnaireScore);
+  const pct = scoreMeterPercent(r.questionnaireScore);
+  return (
+    <section
+      className={`profile-card ${r.finalProfile} reveal`}
+      data-pdf-section
+      aria-labelledby="profile-h"
+      data-testid="profile-card"
+      data-profile={r.finalProfile}
+    >
+      <div className="profile-visual tilt" ref={tilt}>
+        <Illustration
+          name={`profile-${r.finalProfile}`}
+          label={`Visual profil ${p.badge}`}
+          className="visual"
+        />
+      </div>
+      <div className="profile-body">
+        <div className="badge">{copy.result.profileTitle}</div>
+        <div className="profile-letter">{p.badge}</div>
+        <h2 id="profile-h">{p.headline}</h2>
+        <p>{p.explanation}</p>
+        <div className="chips">
+          <span className="chip-glass">Fokus: {copy.concerns[r.concern]}</span>
+          <span className="chip-glass">
+            {r.basis === 'questionnaire_and_photo' ? 'Kuesioner + analisis foto' : 'Berdasarkan kuesioner'}
+          </span>
+        </div>
+      </div>
+      <div
+        className="score-ring"
+        style={{ ['--p' as string]: pct }}
+        aria-label={`${copy.result.scoreLabel}: ${fill(copy.result.scoreValue, { score: r.questionnaireScore })}`}
+      >
+        <svg viewBox="0 0 120 120" aria-hidden="true">
+          <circle cx="60" cy="60" r="50" className="ring-bg" />
+          <circle cx="60" cy="60" r="50" className="ring-fg" pathLength={100} />
+        </svg>
+        <div>
+          <b>{score}</b>
+          <span>/15</span>
+        </div>
+        <small>{copy.result.scoreLabel}</small>
+      </div>
+    </section>
+  );
+}
+
+export function ResultView({ docRef, ...p }: Props) {
+  const [showOverlay, setShowOverlay] = useState(true);
+  const r = p.result;
+  const reveal = useReveal<HTMLDivElement>([r]);
 
   const display: DisplayAnalysis[] = useMemo(
     () =>
@@ -88,16 +130,9 @@ export function ResultView(p: Props) {
   );
   const findings = useMemo(() => buildKeyFindings(display), [display]);
   const areaRows = useMemo(() => buildAreaRows(display), [display]);
-  const photoAngles = ANGLES.filter((a) => p.captures[a] && p.analyses[a]);
-  const hasPhotoSection = r.photo.used && photoAngles.length > 0;
+  const photoAngles = ANGLES.filter((a) => p.captures[a]);
+  const labelFor = useCallback((f: Finding) => copy.observationTypes[f.type], []);
 
-  const photoSentence = !r.photo.available
-    ? copy.result.questionnaireOnly
-    : !r.photo.used
-      ? copy.result.photoNotUsed
-      : r.raisedByPhoto
-        ? copy.result.raisedByPhoto
-        : copy.result.photoAgrees;
   let findingExplanation = '';
   if (r.photo.used && r.photo.finding === 'redness')
     findingExplanation =
@@ -112,37 +147,35 @@ export function ResultView(p: Props) {
 
   const rec = copy.recommendations[r.recommendation.variant];
   const firstProduct = r.recommendation.keys[0] ? (p.products[r.recommendation.keys[0]]?.name ?? '') : '';
-  const [from, to] = r.routine.followUpWeeks;
-
-  const download = async () => {
-    setDownloadError(false);
-    try {
-      const { toPng } = await import('html-to-image');
-      const url = await toPng(ref.current!, {
-        pixelRatio: 2,
-        backgroundColor: '#ffffff',
-        cacheBust: false,
-        filter: (n) => !(n instanceof HTMLElement && n.dataset.noExport === 'true'),
-      });
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `Skin_Barrier_Check_${new Date().toISOString().slice(0, 10)}.png`;
-      a.click();
-    } catch {
-      setDownloadError(true);
-    }
-  };
+  const summaryParagraphs = buildSummary(r, p.answers, findings, {
+    summary: copy.summary,
+    questionSignals: copy.questionSignals,
+    questionnaireLevels: copy.questionnaireLevels,
+    profileBadge: (x) => copy.profiles[x].badge,
+    regionName: (x) => copy.regions[x],
+    typeName: (x) => copy.observationTypes[x],
+    levelName,
+    concernName: (x) => copy.concerns[x],
+    focus: rec.focus,
+    findingExplanation,
+  });
 
   const stepRow = (s: RoutineStep, i: number) => {
     const prod = s.product ? p.products[s.product] : null;
     return (
       <li className="step" key={`${s.step}-${i}`}>
-        {prod ? <img src={prod.image} alt="" /> : <span className="ph">{i + 1}</span>}
+        <span className="step-n">{i + 1}</span>
+        {prod ? (
+          <img src={prod.image} alt="" />
+        ) : (
+          <span className="ph" aria-hidden="true">
+            ✦
+          </span>
+        )}
         <div>
           <strong>{prod ? prod.name : copy.result.genericCleanser}</strong>
           <span>
-            {copy.steps[s.step]}
-            {prod ? ` · ${prod.description}` : ''}
+            {copy.steps[s.step]} · {prod ? prod.description : copy.result.genericCleanserNote}
           </span>
         </div>
       </li>
@@ -150,343 +183,237 @@ export function ResultView(p: Props) {
   };
 
   return (
-    <div className="fade-in">
-      <div className="infographic" ref={ref} data-testid="result">
-        <header className="ig-header">
-          <h1 tabIndex={-1}>{copy.result.title}</h1>
-          <div className="sub">{fill(copy.result.dateStore, { date, store: p.storeName })}</div>
-          <div className="visual-only">{copy.result.visualOnly}</div>
-        </header>
+    <div className="result" ref={reveal}>
+      <div className="result-doc" ref={docRef} data-testid="result">
+        <ProfileCard r={r} />
 
-        <section
-          className={`profile-card ${r.finalProfile}`}
-          aria-labelledby="profile-h"
-          data-testid="profile-card"
-          data-profile={r.finalProfile}
-        >
-          <Illustration
-            name={`profile-${r.finalProfile}`}
-            label={`Visual profil ${profile.badge}`}
-            className="visual"
-          />
-          <div>
-            <div className="badge">{copy.result.profileTitle}</div>
-            <h2 id="profile-h">
-              {profile.badge}: {profile.headline}
-            </h2>
-            <p>{profile.explanation}</p>
-            <div className="meter" aria-hidden="true">
-              <i style={{ width: `${scoreMeterPercent(r.questionnaireScore)}%` }} />
-            </div>
-          </div>
-        </section>
-
-        {(p.photoNotice || !hasPhotoSection) && (
-          <p className="notice info" style={{ marginTop: 14 }} role="status" data-testid="basis-note">
+        {r.doctorSuggested && (
+          <p className="notice reveal" data-pdf-section role="note" data-testid="doctor-notice">
+            {r.safetyPositive ? copy.safety.notice : copy.result.doctorNotice}
+          </p>
+        )}
+        {(p.photoNotice || !r.photo.available) && (
+          <p className="notice info reveal" role="status" data-testid="basis-note">
             {p.photoNotice === 'fallback'
               ? copy.analyzing.fallback
               : p.photoNotice === 'partial'
                 ? copy.analyzing.partial
-                : photoSentence}
-          </p>
-        )}
-        {r.doctorSuggested && (
-          <p className="notice" style={{ marginTop: 14 }} role="note" data-testid="doctor-notice">
-            {r.safetyPositive ? copy.safety.notice : copy.result.doctorNotice}
+                : copy.result.questionnaireOnly}
           </p>
         )}
 
-        <div className="ig-grid" style={{ marginTop: 18 }}>
-          {hasPhotoSection && (
-            <section className="ig-panel ig-full" aria-labelledby="photos-h">
-              <div className="row between">
-                <h2 id="photos-h">
-                  <Icon d={ICONS.search} />
-                  {copy.result.photosTitle}
-                </h2>
-                <label className="toggle no-print" data-no-export="true">
-                  <input
-                    type="checkbox"
-                    checked={showOverlay}
-                    onChange={(e) => setShowOverlay(e.target.checked)}
-                    data-testid="overlay-toggle"
-                  />
-                  {copy.result.overlayToggle}
-                </label>
-              </div>
-              <div className="photos">
-                {photoAngles.map((a) => {
-                  const c = p.captures[a]!;
-                  const mine = findings.filter((f) => f.angles.includes(a));
-                  return (
+        {photoAngles.length > 0 && (
+          <section className="panel reveal" data-pdf-section aria-labelledby="face-h">
+            <div className="panel-head">
+              <h2 id="face-h">
+                <Icon d={ICONS.face} />
+                {copy.result.faceTitle}
+              </h2>
+              <label className="toggle" data-no-export="true">
+                <input
+                  type="checkbox"
+                  checked={showOverlay}
+                  onChange={(e) => setShowOverlay(e.target.checked)}
+                  data-testid="overlay-toggle"
+                />
+                <span className="toggle-ui" aria-hidden="true" />
+                {copy.result.overlayToggle}
+              </label>
+            </div>
+            <p className="panel-intro">{copy.result.faceIntro}</p>
+            <div className="face-grid">
+              {photoAngles.map((a) => {
+                const c = p.captures[a]!;
+                const an = p.analyses[a];
+                const mine = findings.filter((f) => f.angles.includes(a));
+                const usable = an?.usable && r.photo.used;
+                return (
+                  <article className="face-card" key={a} data-testid={`face-${a}`}>
                     <PhotoOverlay
-                      key={a}
                       url={c.url}
                       width={c.width}
                       height={c.height}
                       angle={a}
                       landmarks={c.landmarks}
-                      findings={findings}
+                      findings={usable ? findings : []}
                       show={showOverlay}
-                      caption={{
-                        title: copy.photo.angles[a],
-                        text: mine.length
-                          ? ` ${mine.map((f) => f.n).join(', ')}: ${mine.map((f) => copy.observationTypes[f.type]).join(', ')}`
-                          : ` ${copy.result.noFindings}`,
-                      }}
+                      alt={`Foto ${copy.photo.angles[a]}`}
+                      labelFor={labelFor}
                     />
-                  );
-                })}
-              </div>
-              <p className="small muted" style={{ marginBottom: 0 }}>
-                {copy.result.overlayHint}
-              </p>
-            </section>
-          )}
+                    <div className="face-body">
+                      <h3>{copy.photo.angles[a]}</h3>
+                      {!an || !usable ? (
+                        <p className="muted small">
+                          {an ? copy.result.angleQualityLow : copy.analyzing.fallback}
+                        </p>
+                      ) : mine.length === 0 ? (
+                        <p className="muted small">{copy.result.noFindingsAngle}</p>
+                      ) : (
+                        <ol className="finding-list" data-testid="key-findings">
+                          {mine.map((f) => {
+                            const note =
+                              an.observation.regions.find((x) => x.region === f.region)?.note_id || f.note;
+                            return (
+                              <li key={f.n} className={`sev-${f.severity}`}>
+                                <span className="num">{f.n}</span>
+                                <div>
+                                  <div className="finding-title">
+                                    <strong>
+                                      {copy.regions[f.region]} · {copy.observationTypes[f.type]}
+                                    </strong>
+                                    <span className={`lvl l${f.severity}`}>{levelName(f.severity)}</span>
+                                  </div>
+                                  <SeverityBar value={f.severity} />
+                                  <p className="finding-note">“{note}”</p>
+                                  <p className="finding-insight">{copy.typeInsights[f.type]}</p>
+                                  <span className="finding-conf">
+                                    {fill(copy.result.confidence, { pct: Math.round(f.confidence * 100) })}
+                                  </span>
+                                </div>
+                              </li>
+                            );
+                          })}
+                        </ol>
+                      )}
+                      {usable && a === 'front' && an.observation.overall.summary_id && (
+                        <p className="ai-note">
+                          <b>{copy.result.aiNoteLabel}:</b> {an.observation.overall.summary_id}
+                        </p>
+                      )}
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          </section>
+        )}
 
-          {hasPhotoSection && (
-            <section className="ig-panel" aria-labelledby="kf-h">
-              <h2 id="kf-h">
-                <Icon d={ICONS.list} />
-                {copy.result.keyFindingsTitle}
-              </h2>
-              {findings.length ? (
-                <ol className="findings" data-testid="key-findings">
-                  {findings.map((f) => (
-                    <li key={f.n}>
-                      <span className="num">{f.n}</span>
-                      <div>
-                        <strong>
-                          {copy.regions[f.region]}: {copy.observationTypes[f.type]} (
-                          {copy.levels[f.severity as 1 | 2 | 3]})
-                        </strong>
-                        <div className="small muted">{f.note}</div>
-                      </div>
-                    </li>
-                  ))}
-                </ol>
-              ) : (
-                <p>{copy.result.noFindings}</p>
-              )}
-            </section>
-          )}
-
-          <section className={`ig-panel ${hasPhotoSection ? '' : 'ig-full'}`} aria-labelledby="area-h">
-            <h2 id="area-h">
-              <Icon d={ICONS.chart} />
-              {copy.result.areaTitle}
-            </h2>
-            <div
-              className="table-wrap"
-              tabIndex={0}
-              role="region"
-              aria-label="Tabel, geser untuk melihat semua kolom"
-            >
-              <table className="table" data-testid="area-table">
+        <section className="panel reveal" data-pdf-section aria-labelledby="area-h">
+          <h2 id="area-h">
+            <Icon d={ICONS.chart} />
+            {copy.result.areaTitle}
+          </h2>
+          <p className="panel-intro">{copy.result.areaIntro}</p>
+          {r.photo.used && (
+            <div className="table-wrap" tabIndex={0} role="region" aria-label="Tabel analisis per area">
+              <table className="table area-table" data-testid="area-table">
                 <thead>
                   <tr>
                     <th scope="col">{copy.result.areaCols.region}</th>
                     <th scope="col">{copy.result.areaCols.observation}</th>
                     <th scope="col">{copy.result.areaCols.level}</th>
-                    <th scope="col">{copy.result.areaCols.basis}</th>
+                    <th scope="col">{copy.result.areaCols.confidence}</th>
+                    <th scope="col">{copy.result.areaCols.note}</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {QUESTION_ROWS.map(({ q, label }) => {
-                    const score = p.answers[q] ?? 0;
-                    const lv = score === 0 ? { text: 'Jarang', cls: 'l0' } : levelLabel(score);
-                    return (
-                      <tr key={`q${q}`}>
-                        <td>Keseluruhan wajah</td>
-                        <td>{label}</td>
-                        <td>
-                          <span className={`lvl ${lv.cls}`}>{lv.text}</span>
-                        </td>
-                        <td>{copy.result.basisQuestionnaire}</td>
-                      </tr>
-                    );
-                  })}
-                  {hasPhotoSection &&
-                    areaRows
-                      .filter((row) => row.type !== null)
-                      .map((row) => {
-                        const lv = levelLabel(row.severity);
-                        return (
-                          <tr key={row.region}>
-                            <td>{copy.regions[row.region]}</td>
-                            <td>{row.type ? copy.observationTypes[row.type] : ''}</td>
-                            <td>
-                              <span className={`lvl ${lv.cls}`}>{lv.text}</span>
-                            </td>
-                            <td>{copy.result.basisPhoto}</td>
-                          </tr>
-                        );
-                      })}
+                  {areaRows.map((row) => (
+                    <tr key={row.region}>
+                      <th scope="row">{copy.regions[row.region]}</th>
+                      <td>{row.type ? copy.observationTypes[row.type] : copy.result.areaNotSeen}</td>
+                      <td>
+                        {typeof row.severity === 'number' ? (
+                          <span className="lvl-cell">
+                            <span className={`lvl l${row.severity}`}>{levelName(row.severity)}</span>
+                            <SeverityBar value={row.severity} />
+                          </span>
+                        ) : (
+                          <span className="lvl">
+                            {row.severity === 'unclear' ? copy.levels.unclear : '-'}
+                          </span>
+                        )}
+                      </td>
+                      <td className="num-cell">
+                        {row.confidence !== null ? `${Math.round(row.confidence * 100)}%` : '-'}
+                      </td>
+                      <td className="note-cell">{row.note}</td>
+                    </tr>
+                  ))}
                 </tbody>
               </table>
             </div>
-          </section>
+          )}
+          <h3 className="sub-h">{copy.result.areaFromAnswers}</h3>
+          <ul className="signal-list">
+            {copy.questionSignals.map((label, i) => {
+              const score = p.answers[i] ?? 0;
+              return (
+                <li key={label}>
+                  <span className="signal-label">{label.charAt(0).toUpperCase() + label.slice(1)}</span>
+                  <SeverityBar value={score} />
+                  <span className={`lvl l${score === 0 ? 0 : score}`}>{copy.questionnaireLevels[score]}</span>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
 
-          <section className="ig-panel ig-full" aria-labelledby="cmp-h">
-            <h2 id="cmp-h">
-              <Icon d={ICONS.list} />
-              {copy.result.comparisonTitle}
+        <div className="split">
+          <section className="panel summary-panel reveal" data-pdf-section aria-labelledby="sum-h">
+            <h2 id="sum-h">
+              <Icon d={ICONS.spark} />
+              {copy.result.summaryTitle}
             </h2>
-            <div
-              className="table-wrap"
-              tabIndex={0}
-              role="region"
-              aria-label="Tabel, geser untuk melihat semua kolom"
-            >
-              <table className="table" data-testid="comparison-table">
-                <thead>
-                  <tr>
-                    <th scope="col">{copy.result.comparisonCols.aspect}</th>
-                    <th scope="col">{copy.result.comparisonCols.questionnaire}</th>
-                    <th scope="col">{copy.result.comparisonCols.photo}</th>
-                    <th scope="col">{copy.result.comparisonCols.final}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr>
-                    <th scope="row">{copy.result.comparisonRows.profile}</th>
-                    <td>{copy.profiles[r.questionnaireProfile].badge}</td>
-                    <td>
-                      {!r.photo.available
-                        ? copy.result.notAvailable
-                        : !r.photo.used
-                          ? 'Tidak digunakan'
-                          : r.raisedByPhoto
-                            ? 'Indikasi tambahan (+1 tingkat)'
-                            : 'Tidak mengubah profil'}
-                    </td>
-                    <td>
-                      <strong>{profile.badge}</strong>
-                    </td>
-                  </tr>
-                  <tr>
-                    <th scope="row">{copy.result.comparisonRows.score}</th>
-                    <td>{fill(copy.result.scoreValue, { score: r.questionnaireScore })}</td>
-                    <td>
-                      {r.photo.used
-                        ? `${r.photo.barrierFindings.length} area dengan indikasi`
-                        : copy.result.notAvailable}
-                    </td>
-                    <td>{fill(copy.result.scoreValue, { score: r.questionnaireScore })}</td>
-                  </tr>
-                  <tr>
-                    <th scope="row">{copy.result.comparisonRows.concern}</th>
-                    <td>{copy.concerns[r.concern]}</td>
-                    <td>
-                      {r.photo.used && r.photo.finding
-                        ? copy.findings[r.photo.finding]
-                        : copy.result.notAvailable}
-                    </td>
-                    <td>{copy.concerns[r.concern]}</td>
-                  </tr>
-                  <tr>
-                    <th scope="row">{copy.result.comparisonRows.basis}</th>
-                    <td>{copy.result.basisQuestionnaire}</td>
-                    <td>{r.photo.used ? copy.result.basisPhoto : copy.result.notAvailable}</td>
-                    <td>{copy.result.basisLabels[r.basis]}</td>
-                  </tr>
-                </tbody>
-              </table>
+            <div className="summary-text" data-testid="summary">
+              {summaryParagraphs.map((t, i) => (
+                <p key={i}>{t}</p>
+              ))}
             </div>
           </section>
-
-          <section className="ig-panel" aria-labelledby="imp-h">
-            <h2 id="imp-h">
-              <Icon d={ICONS.chat} />
-              {copy.result.impressionTitle}
-            </h2>
-            <p style={{ margin: 0 }} data-testid="impression">
-              {profile.explanation} {photoSentence} {findingExplanation}
-            </p>
-          </section>
-
-          <section className="ig-panel" aria-labelledby="next-h">
+          <section className="panel reveal" data-pdf-section aria-labelledby="next-h">
             <h2 id="next-h">
-              <Icon d={ICONS.gear} />
+              <Icon d={ICONS.steps} />
               {copy.result.nextStepsTitle}
             </h2>
-            <ol className="findings">
+            <ol className="next-list">
               {copy.result.nextSteps.map((s, i) => (
                 <li key={i}>
                   <span className="num">{i + 1}</span>
-                  <span>{fill(s, { from, to })}</span>
+                  <span>{s}</span>
                 </li>
               ))}
             </ol>
           </section>
-
-          <section className="ig-panel ig-full" aria-labelledby="reco-h">
-            <h2 id="reco-h">
-              <Icon d={ICONS.drop} />
-              {copy.result.routineTitle}
-            </h2>
-            <p className="muted" style={{ marginTop: 0 }}>
-              {fill(rec.sub, { product: firstProduct })}
-            </p>
-            <div className="products" data-testid="products">
-              {r.recommendation.keys.map((k) => {
-                const prod = p.products[k];
-                if (!prod) return null;
-                return (
-                  <div className="product" key={k} data-sku={k}>
-                    <img src={prod.image} alt={prod.name} />
-                    <strong>{prod.name}</strong>
-                    <span>{prod.description}</span>
-                    <span className="small">{copy.steps[PRODUCT_STEP[k]]}</span>
-                  </div>
-                );
-              })}
-            </div>
-            <div className="routine">
-              <div>
-                <h3>{copy.result.morning}</h3>
-                <ol className="steps">{r.routine.morning.map(stepRow)}</ol>
-              </div>
-              <div>
-                <h3>{copy.result.evening}</h3>
-                <ol className="steps">{r.routine.evening.map(stepRow)}</ol>
-              </div>
-            </div>
-            {r.routine.keepShort && <p className="small">{copy.result.keepShort}</p>}
-            <div className="card-soft" style={{ marginTop: 12, background: '#fff' }}>
-              <strong className="small">{copy.result.daTipTitle}</strong>
-              <p className="small" style={{ margin: '4px 0 0' }}>
-                {rec.tip}
-              </p>
-            </div>
-          </section>
-
-          <section className="ig-panel ig-full" aria-labelledby="tl-h">
-            <h2 id="tl-h">
-              <Icon d={ICONS.clock} />
-              {copy.result.timelineTitle}
-            </h2>
-            <div className="timeline">
-              {copy.result.timeline.map((t, i) => (
-                <div key={i} className={i === 0 ? 'now' : ''}>
-                  {fill(t, { from, to })}
-                </div>
-              ))}
-            </div>
-          </section>
         </div>
 
-        <footer className="disclaimer" data-testid="disclaimer">
-          <span>{copy.result.disclaimer}</span>
-          <span>
-            {copy.result.deletionCode.split('{code}')[0]}
-            <span className="code" data-testid="deletion-code">
-              {formatDeletionCode(p.deletionCode)}
-            </span>
-            <br />
-            <span className="small">{copy.result.deletionHint}</span>
-          </span>
-        </footer>
+        <section className="panel reveal" data-pdf-section aria-labelledby="reco-h">
+          <h2 id="reco-h">
+            <Icon d={ICONS.drop} />
+            {copy.result.routineTitle}
+          </h2>
+          <p className="panel-intro">{fill(rec.sub, { product: firstProduct })}</p>
+          <div className="products" data-testid="products">
+            {r.recommendation.keys.map((k, i) => {
+              const prod = p.products[k];
+              if (!prod) return null;
+              return (
+                <div className="product" key={k} data-sku={k} style={{ ['--d' as string]: i }}>
+                  <div className="product-img">
+                    <img src={prod.image} alt={prod.name} />
+                  </div>
+                  <span className="product-step">{copy.steps[PRODUCT_STEP[k]]}</span>
+                  <strong>{prod.name}</strong>
+                  <span>{prod.description}</span>
+                </div>
+              );
+            })}
+          </div>
+          <div className="routine">
+            <div className="routine-col am">
+              <h3>☀ {copy.result.morning}</h3>
+              <ol className="steps">{r.routine.morning.map(stepRow)}</ol>
+            </div>
+            <div className="routine-col pm">
+              <h3>☾ {copy.result.evening}</h3>
+              <ol className="steps">{r.routine.evening.map(stepRow)}</ol>
+            </div>
+          </div>
+          {r.routine.keepShort && <p className="small muted">{copy.result.keepShort}</p>}
+        </section>
+
+        <p className="disclaimer-note" data-pdf-section data-testid="disclaimer">
+          <em>{copy.result.disclaimer}</em>
+        </p>
       </div>
 
       {p.pendingOffline && (
@@ -494,26 +421,17 @@ export function ResultView(p: Props) {
           {copy.result.pendingOffline}
         </p>
       )}
-      {downloadError && (
-        <p className="notice" role="alert" style={{ marginTop: 12 }}>
-          {copy.result.downloadFailed}
-        </p>
-      )}
-      <div className="result-actions no-print">
-        <div className="shell row" style={{ justifyContent: 'center' }}>
-          <button className="btn btn-secondary" onClick={download} data-testid="download-png">
-            {copy.result.download}
-          </button>
-          <button className="btn btn-secondary" onClick={() => window.print()}>
-            {copy.result.print}
-          </button>
-          <button className="btn btn-primary" onClick={p.onRecord} data-testid="record-outcome">
-            {copy.result.recordOutcome}
-          </button>
-          <button className="btn btn-ghost" onClick={p.onNew} data-testid="new-consultation">
-            {copy.result.newConsultation}
-          </button>
-        </div>
+      <div className="result-actions">
+        <button className="btn btn-secondary btn-lg" onClick={p.onEmail} data-testid="send-email">
+          ✉ {copy.result.sendEmail}
+        </button>
+        <button
+          className="btn btn-primary btn-lg btn-shine"
+          onClick={p.onRecord}
+          data-testid="record-outcome"
+        >
+          {copy.result.recordOutcome} →
+        </button>
       </div>
     </div>
   );

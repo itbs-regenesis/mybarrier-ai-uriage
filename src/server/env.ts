@@ -18,7 +18,9 @@ const EnvSchema = z.object({
   DATABASE_URL: z.string().min(1),
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
   TRUSTED_PROXY: z.enum(['cloudflare', 'caddy', 'none']).default('none'),
-  SESSION_TTL_HOURS: num(12),
+  /** Password for the admin pages (summary, CSV export, AI kill switch). Empty = admin pages disabled. */
+  ADMIN_PASSWORD: z.string().default(''),
+  ADMIN_SESSION_HOURS: num(8),
 
   AI_PROVIDER: z.enum(['mock', 'gemini']).default('mock'),
   GEMINI_API_KEY: z.string().optional(),
@@ -49,6 +51,19 @@ const EnvSchema = z.object({
       'error',
     ])
     .default('auto'),
+
+  /** Email delivery of the PDF report: mock (logs only), resend (HTTPS API), or smtp. */
+  EMAIL_PROVIDER: z.enum(['mock', 'resend', 'smtp']).default('mock'),
+  EMAIL_FROM: z.string().default('URIAGE Skin Barrier Analysis <no-reply@example.invalid>'),
+  EMAIL_REPLY_TO: z.string().default(''),
+  RESEND_API_KEY: z.string().default(''),
+  SMTP_HOST: z.string().default(''),
+  SMTP_PORT: num(587),
+  SMTP_SECURE: bool,
+  SMTP_USER: z.string().default(''),
+  SMTP_PASS: z.string().default(''),
+  EMAIL_MAX_PER_CONSULTATION: num(3),
+  EMAIL_DAILY_CAP: num(300),
 
   CONSENT_APPROVED: bool,
   PRIVACY_CONTACT: z.string().default('privasi@regenesis.example (placeholder)'),
@@ -81,6 +96,9 @@ export function env(): Env {
       );
     }
   }
+  if (e.EMAIL_PROVIDER === 'resend' && !e.RESEND_API_KEY)
+    throw new Error('EMAIL_PROVIDER=resend requires RESEND_API_KEY');
+  if (e.EMAIL_PROVIDER === 'smtp' && !e.SMTP_HOST) throw new Error('EMAIL_PROVIDER=smtp requires SMTP_HOST');
   if (e.PHOTO_STORAGE_ENABLED) {
     throw new Error(
       'PHOTO_STORAGE_ENABLED is a disabled stub: storing photos needs a new consent and legal review',

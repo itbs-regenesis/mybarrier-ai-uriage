@@ -32,13 +32,13 @@ async function main() {
       if (apply) {
         if (keepAggregates) {
           await tx.execute(dsql`
-            insert into consultation_aggregates (month, store_id, final_profile, concern, basis, consultations, purchases, basket_idr_sum)
-            select date_trunc('month', c.started_at at time zone 'Asia/Jakarta')::date, c.store_id, r.final_profile, r.concern, r.basis,
+            insert into consultation_aggregates (month, store_name, final_profile, concern, basis, consultations, purchases, basket_idr_sum)
+            select date_trunc('month', c.started_at at time zone 'Asia/Jakarta')::date, coalesce(o.store_name, ''), r.final_profile, r.concern, r.basis,
                    count(*), count(*) filter (where o.purchase), coalesce(sum(o.basket_idr) filter (where o.purchase), 0)
             from consultations c join results r on r.consultation_id = c.id left join outcomes o on o.consultation_id = c.id
             where c.started_at < ${cutoff}
             group by 1, 2, 3, 4, 5
-            on conflict (month, store_id, final_profile, concern, basis) do update set
+            on conflict (month, store_name, final_profile, concern, basis) do update set
               consultations = consultation_aggregates.consultations + excluded.consultations,
               purchases = consultation_aggregates.purchases + excluded.purchases,
               basket_idr_sum = consultation_aggregates.basket_idr_sum + excluded.basket_idr_sum`);
@@ -49,7 +49,7 @@ async function main() {
         await tx.execute(dsql`delete from consent_records where given_at < ${consentCutoff}`);
         await tx.execute(dsql`delete from sessions where expires_at < now()`);
         await tx.execute(
-          dsql`insert into audit_log (action, detail) values ('data.purge', ${JSON.stringify({ consultations: due?.n ?? 0, consentRecords: consentDue?.n ?? 0, months })}::jsonb)`,
+          dsql`insert into audit_log (actor, action, detail) values ('system', 'data.purge', ${JSON.stringify({ consultations: due?.n ?? 0, consentRecords: consentDue?.n ?? 0, months })}::jsonb)`,
         );
       }
       return { consultations: due?.n ?? 0, consentRecords: consentDue?.n ?? 0 };

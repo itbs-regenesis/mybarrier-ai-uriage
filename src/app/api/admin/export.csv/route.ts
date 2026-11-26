@@ -7,11 +7,11 @@ import { db } from '@/server/db/client';
 
 /** CSV with BOM for Excel; every export is audited. */
 export const GET = route(
-  { access: ['admin'], query: OutcomeFilterSchema, limit: LIMITS.exportPerUser },
-  async ({ query, user }) => {
+  { access: 'admin', query: OutcomeFilterSchema, limit: LIMITS.exportPerAddress },
+  async ({ query }) => {
     const rows = await exportRows(query);
     await audit(db(), {
-      actorId: user.id,
+      actor: 'admin',
       action: 'export.csv',
       detail: { rows: rows.length, filter: { ...query, page: undefined } },
     });

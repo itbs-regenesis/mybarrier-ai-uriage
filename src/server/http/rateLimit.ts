@@ -9,12 +9,15 @@ let lastSweep = 0;
 export type Limit = { name: string; limit: number; windowMs: number };
 
 export const LIMITS = {
+  // There is no login, and at an event every tablet may share one public address, so limits are per
+  // address and generous; the hard cost guards are the per-consultation and daily AI and email caps.
   perAddress: { name: 'addr', limit: 600, windowMs: 60_000 },
-  perSessionWrite: { name: 'write', limit: 120, windowMs: 60_000 },
-  loginPerAddress: { name: 'login-addr', limit: 20, windowMs: 15 * 60_000 },
-  loginPerUser: { name: 'login-user', limit: 5, windowMs: 15 * 60_000 },
-  analyzePerSession: { name: 'analyze', limit: 12, windowMs: 60_000 },
-  exportPerUser: { name: 'export', limit: 20, windowMs: 60 * 60_000 },
+  writesPerAddress: { name: 'write', limit: 240, windowMs: 60_000 },
+  consultationsPerAddress: { name: 'consult', limit: 200, windowMs: 60 * 60_000 },
+  analyzePerAddress: { name: 'analyze', limit: 60, windowMs: 60_000 },
+  emailPerAddress: { name: 'email', limit: 60, windowMs: 60 * 60_000 },
+  adminLoginPerAddress: { name: 'admin-login', limit: 10, windowMs: 15 * 60_000 },
+  exportPerAddress: { name: 'export', limit: 30, windowMs: 60 * 60_000 },
 } as const satisfies Record<string, Limit>;
 
 /** Counts one hit; returns false when the limit is exceeded. */

@@ -1,31 +1,31 @@
-# Panduan Singkat Dermo Advisor: Skin Barrier Check
+# Panduan Singkat Dermo Advisor: AI-Based Skin Barrier Analysis
 
-**Sebelum mulai:** masuk dengan akun Anda, pilih toko (hanya sekali per perangkat), lalu tekan **Mulai Konsultasi**. Pastikan pelanggan berusia 18 tahun ke atas.
+**Sebelum event:** buka alamat aplikasi di tablet (Chrome), lalu tambahkan ke layar utama. Tidak perlu login. Izinkan kamera saat diminta pertama kali.
 
-## Alur konsultasi (3 sampai 5 menit)
+## Alur konsultasi (sekitar 3 sampai 5 menit)
 
-1. **Mulai.** Serahkan tablet kepada pelanggan atau dampingi di sampingnya.
-2. **Persetujuan.** Pelanggan membaca ringkasan dan mencentang **Persetujuan A** (wajib). **Persetujuan B** hanya untuk analisis foto. Jangan mencentang atas nama pelanggan.
-   - **Tidak Setuju**: konsultasi selesai dan tidak ada data yang disimpan. Tetap bantu pelanggan secara langsung.
-3. **Usia.** Jika pelanggan memilih **Di bawah 18 tahun**, alat berhenti dan tidak menyimpan data.
-4. **Enam pertanyaan.** Pelanggan memilih satu jawaban per layar; layar berpindah otomatis. Tombol **Sebelumnya** untuk mengubah jawaban.
-5. **Foto (opsional).** Tiga foto: depan, sisi kiri, sisi kanan.
-   - Cahaya merata, lepas kacamata, rambut tidak menutupi wajah, tanpa filter dan tanpa makeup tebal.
-   - Ikuti petunjuk di layar (misalnya "Wajah lebih ke tengah", "Cari tempat lebih terang"). Tombol **Ambil foto** aktif bila posisi sudah baik.
-   - Sisi kiri dan kanan boleh dilewati. Jika kamera tidak bisa dibuka, gunakan **Unggah foto** atau **Lanjut tanpa foto**.
+1. **Mulai Analisis.** Serahkan tablet kepada pelanggan atau dampingi di sampingnya.
+2. **Persetujuan.** Pelanggan membaca ringkasan dan mencentang **kedua** persetujuan (data analisis dan foto wajah). Jangan mencentang atas nama pelanggan.
+   - **Tidak Setuju:** analisis berhenti dan tidak ada data yang disimpan. Tetap bantu pelanggan secara langsung.
+3. **Usia.** Bila pelanggan memilih **Di bawah 18 tahun**, analisis berhenti dan tidak ada data yang disimpan.
+4. **Enam pertanyaan.** Satu jawaban per layar, berpindah otomatis. Tombol **Sebelumnya** untuk mengubah jawaban.
+5. **Tiga foto wajah (wajib):** depan, sisi kiri, sisi kanan.
+   - Cahaya merata, tanpa kacamata, rambut tidak menutupi wajah, tanpa filter atau makeup tebal.
+   - Ikuti petunjuk di layar. Tombol **Ambil Foto** aktif saat posisi sudah pas.
+   - Setelah diambil, foto langsung "membeku". Periksa, lalu tekan **Gunakan Foto Ini & Lanjutkan** atau **Ulangi**.
    - Foto dikirim ke layanan AI untuk dianalisis lalu dibuang. Foto tidak disimpan.
-6. **Hasil.** Jelaskan profil (A. Stable, B. Stressed, C. Fragile) dan routine URIAGE. Tunjukkan anotasi foto bila ada.
-   - Selalu sampaikan: **ini penilaian visual dan edukatif, bukan diagnosis medis**.
+6. **Hasil.** Jelaskan profil (A. Stable, B. Stressed, C. Fragile), temuan pada foto, ringkasan, dan routine URIAGE.
+   - Selalu sampaikan: **ini penilaian visual dan edukatif, bukan diagnosis medis.**
    - Bila muncul saran ke dokter, sampaikan dengan lembut.
-   - Pelanggan boleh **Unduh PNG** atau **Cetak** hasilnya. Tunjukkan **kode penghapusan data** di bagian bawah.
-7. **Catat Hasil Konsultasi** (khusus DA): pembelian, jumlah SKU, nilai keranjang, sample atau hadiah, catatan. **Jangan menulis nama, nomor telepon, atau data pribadi pelanggan di catatan.**
-8. **Selesai.** Tekan **Selesai** atau **Konsultasi Baru**: semua data di layar dibersihkan. Layar juga kembali ke awal sendiri bila tidak disentuh sekitar 90 detik.
+7. **Kirim Analisis ke Email** (bila pelanggan mau): pelanggan mengetik emailnya sendiri dan mencentang persetujuan. Hasil dikirim dalam bentuk PDF. Email tidak disimpan.
+8. **Catat Hasil Konsultasi** (khusus DA): pilih **Toko Guardian** dan **nama Anda** dari daftar, lalu isi pembelian, jumlah SKU, nilai keranjang, sample, dan catatan. **Jangan menulis nama, nomor telepon, atau data pribadi pelanggan di catatan.**
+9. **Mulai Konsultasi Baru.** Semua data di layar dibersihkan. Layar juga kembali ke awal sendiri bila tidak disentuh sekitar 90 detik.
 
 ## Hal penting
 
 - **Jangan pernah** menyebut nama penyakit, mendiagnosis, atau menjanjikan hasil pengobatan.
-- **Offline:** konsultasi tanpa foto tetap bisa dilakukan. Data tersimpan di perangkat dan terkirim otomatis saat koneksi kembali (lihat label "data menunggu dikirim" di kanan atas). Jangan menghapus data browser sebelum label itu hilang.
-- **Analisis foto tidak tersedia:** lanjutkan tanpa foto; hasil tetap valid dari kuesioner.
-- **Permintaan hapus data:** catat kode penghapusan dari pelanggan dan teruskan ke admin Regenesis.
-- **Banner "DRAFT"** di layar DA berarti teks persetujuan belum disetujui Legal: konsultasi dengan pelanggan sungguhan belum boleh dimulai.
+- **Kamera tidak bisa dibuka:** periksa izin kamera di Chrome, lalu tekan **Coba Lagi**. Bila tetap gagal, gunakan **Lanjutkan tanpa foto**; hasil disusun dari kuesioner.
+- **Offline:** bila internet terputus, hasil disusun dari kuesioner dan data terkirim otomatis begitu koneksi kembali. Jangan hapus data browser.
+- **Banner "DRAFT"** di form Catat Hasil berarti teks persetujuan belum disetujui Legal: konsultasi dengan pelanggan sungguhan belum boleh dimulai.
+- **Permintaan hapus data:** catat tanggal, jam, dan toko konsultasi, lalu teruskan ke admin Regenesis.
 - Masalah teknis: hubungi admin Regenesis.

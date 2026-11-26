@@ -8,7 +8,7 @@ import * as schema from './db/schema';
 
 /**
  * Idempotent seed: products (from the prototype map), the consent draft, default settings, and
- * fixture stores. Runs as the migrator role (the app role cannot write consent versions).
+ * nothing else (no stores or users in the event edition). Runs as the migrator role (the app role cannot write consent versions).
  * Existing rows are never overwritten, so admin edits survive a re-seed.
  */
 
@@ -24,23 +24,12 @@ export const PRODUCT_SKUS: Record<(typeof PRODUCT_KEYS)[number], { sku: string; 
   xemose: { sku: 'XEMOSE C8+ SOOTHING BALM T 200 ML', image: '/assets/product-xemose.png' },
 };
 
-/** Fixture stores for development and the pilot rehearsal; the owner imports the real list (O14). */
-export const FIXTURE_STORES = [
-  { name: 'Guardian Grand Indonesia (contoh)', guardianName: 'GUARDIAN GRAND INDONESIA', city: 'Jakarta' },
-  {
-    name: 'Guardian Pondok Indah Mall (contoh)',
-    guardianName: 'GUARDIAN PONDOK INDAH MALL',
-    city: 'Jakarta',
-  },
-  { name: 'Guardian Tunjungan Plaza (contoh)', guardianName: 'GUARDIAN TUNJUNGAN PLAZA', city: 'Surabaya' },
-];
-
 export function consentSha256(): string {
   return createHash('sha256').update(consentFullText(), 'utf8').digest('hex');
 }
 
-export async function seed(db: PostgresJsDatabase<typeof schema>, opts: { fixtureStores: boolean }) {
-  const report = { products: 0, consent: 0, stores: 0, settings: 0 };
+export async function seed(db: PostgresJsDatabase<typeof schema>) {
+  const report = { products: 0, consent: 0, settings: 0 };
   await db.transaction(async (tx) => {
     for (const [i, key] of PRODUCT_KEYS.entries()) {
       const c = productCopy[key];
@@ -84,16 +73,6 @@ export async function seed(db: PostgresJsDatabase<typeof schema>, opts: { fixtur
       .onConflictDoNothing()
       .returning({ key: schema.appSettings.key });
     report.settings = s.length;
-    if (opts.fixtureStores) {
-      for (const st of FIXTURE_STORES) {
-        const r = await tx
-          .insert(schema.stores)
-          .values({ id: uuidv7(), ...st })
-          .onConflictDoNothing()
-          .returning({ id: schema.stores.id });
-        report.stores += r.length;
-      }
-    }
   });
   return report;
 }

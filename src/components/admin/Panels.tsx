@@ -57,297 +57,6 @@ async function run(
   }
 }
 
-/* ---------- users ---------- */
-
-type UserRow = {
-  id: string;
-  username: string;
-  displayName: string;
-  role: 'admin' | 'da';
-  active: boolean;
-  lastLoginAt: string | null;
-  storeIds: string[];
-};
-type StoreRow = { id: string; name: string; guardianName: string; city: string; active: boolean };
-
-export function Users() {
-  const users = useLoad<{ users: UserRow[] }>('/api/admin/users');
-  const stores = useLoad<{ stores: StoreRow[] }>('/api/admin/stores');
-  const [msg, setMsg] = useState<{ text: string; error?: boolean } | null>(null);
-  const [form, setForm] = useState({
-    username: '',
-    displayName: '',
-    role: 'da' as 'admin' | 'da',
-    password: '',
-    storeIds: [] as string[],
-  });
-
-  const create = (e: React.FormEvent) => {
-    e.preventDefault();
-    void run(
-      () => api('/api/admin/users', { body: form }),
-      setMsg,
-      () => {
-        setForm({ username: '', displayName: '', role: 'da', password: '', storeIds: [] });
-        void users.reload();
-      },
-    );
-  };
-  const update = (id: string, body: Record<string, unknown>) =>
-    void run(
-      () => api(`/api/admin/users/${id}`, { method: 'PATCH', body }),
-      setMsg,
-      () => void users.reload(),
-    );
-
-  return (
-    <>
-      <section className="card">
-        <h1 className="title-md">{copy.admin.nav.users}</h1>
-        <Msg text={msg?.text ?? users.error} error={msg?.error ?? Boolean(users.error)} />
-        <div
-          className="table-wrap"
-          tabIndex={0}
-          role="region"
-          aria-label="Tabel, geser untuk melihat semua kolom"
-        >
-          <table className="table">
-            <thead>
-              <tr>
-                <th scope="col">Username</th>
-                <th scope="col">Nama</th>
-                <th scope="col">Peran</th>
-                <th scope="col">Toko</th>
-                <th scope="col">Status</th>
-                <th scope="col">Terakhir masuk</th>
-                <th scope="col">Aksi</th>
-              </tr>
-            </thead>
-            <tbody>
-              {users.data?.users.map((u) => (
-                <tr key={u.id}>
-                  <td>{u.username}</td>
-                  <td>{u.displayName}</td>
-                  <td>{u.role}</td>
-                  <td>
-                    <select
-                      multiple
-                      aria-label={`Toko untuk ${u.username}`}
-                      value={u.storeIds}
-                      onChange={(e) =>
-                        update(u.id, { storeIds: [...e.target.selectedOptions].map((o) => o.value) })
-                      }
-                      style={{ minWidth: 180 }}
-                    >
-                      {stores.data?.stores.map((s) => (
-                        <option key={s.id} value={s.id}>
-                          {s.name}
-                        </option>
-                      ))}
-                    </select>
-                  </td>
-                  <td>{u.active ? copy.admin.active : copy.admin.inactive}</td>
-                  <td>{u.lastLoginAt ? dt.format(new Date(u.lastLoginAt)) : ''}</td>
-                  <td>
-                    <div className="row">
-                      <button
-                        className="btn btn-sm btn-secondary"
-                        onClick={() => update(u.id, { active: !u.active })}
-                      >
-                        {u.active ? 'Nonaktifkan' : 'Aktifkan'}
-                      </button>
-                      <button
-                        className="btn btn-sm btn-ghost"
-                        onClick={() => {
-                          const pw = window.prompt('Kata sandi baru (minimal 10 karakter)');
-                          if (pw) update(u.id, { password: pw });
-                        }}
-                      >
-                        Atur ulang sandi
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </section>
-      <form className="card" onSubmit={create}>
-        <h2 className="title-md" style={{ fontSize: 20 }}>
-          {copy.admin.create}
-        </h2>
-        <div className="form-grid">
-          <div className="field">
-            <label htmlFor="nu">Username</label>
-            <input
-              id="nu"
-              required
-              minLength={3}
-              value={form.username}
-              onChange={(e) => setForm({ ...form, username: e.target.value })}
-              autoComplete="off"
-            />
-          </div>
-          <div className="field">
-            <label htmlFor="nd">Nama tampilan</label>
-            <input
-              id="nd"
-              required
-              value={form.displayName}
-              onChange={(e) => setForm({ ...form, displayName: e.target.value })}
-            />
-          </div>
-          <div className="field">
-            <label htmlFor="nr">Peran</label>
-            <select
-              id="nr"
-              value={form.role}
-              onChange={(e) => setForm({ ...form, role: e.target.value as 'admin' | 'da' })}
-            >
-              <option value="da">Dermo Advisor</option>
-              <option value="admin">Admin</option>
-            </select>
-          </div>
-          <div className="field">
-            <label htmlFor="np">Kata sandi awal (minimal 10 karakter)</label>
-            <input
-              id="np"
-              type="password"
-              required
-              minLength={10}
-              value={form.password}
-              onChange={(e) => setForm({ ...form, password: e.target.value })}
-              autoComplete="new-password"
-            />
-          </div>
-          <div className="field full">
-            <label htmlFor="ns">Toko</label>
-            <select
-              id="ns"
-              multiple
-              value={form.storeIds}
-              onChange={(e) =>
-                setForm({ ...form, storeIds: [...e.target.selectedOptions].map((o) => o.value) })
-              }
-            >
-              {stores.data?.stores.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.name}
-                </option>
-              ))}
-            </select>
-          </div>
-        </div>
-        <button className="btn btn-primary" style={{ marginTop: 14 }} type="submit">
-          {copy.admin.create}
-        </button>
-      </form>
-    </>
-  );
-}
-
-/* ---------- stores ---------- */
-
-export function Stores() {
-  const stores = useLoad<{ stores: StoreRow[] }>('/api/admin/stores');
-  const [msg, setMsg] = useState<{ text: string; error?: boolean } | null>(null);
-  const [form, setForm] = useState({ name: '', guardianName: '', city: '', active: true });
-  const save = (id: string | null, body: Omit<StoreRow, 'id'>) =>
-    void run(
-      () =>
-        api(id ? `/api/admin/stores/${id}` : '/api/admin/stores', { method: id ? 'PATCH' : 'POST', body }),
-      setMsg,
-      () => void stores.reload(),
-    );
-  return (
-    <>
-      <section className="card">
-        <h1 className="title-md">{copy.admin.nav.stores}</h1>
-        <p className="small muted">
-          Impor daftar toko lengkap dengan perintah server: npm run stores:import (lihat docs/DEPLOY.md).
-        </p>
-        <Msg text={msg?.text ?? stores.error} error={msg?.error ?? Boolean(stores.error)} />
-        <table className="table">
-          <thead>
-            <tr>
-              <th scope="col">Nama (Regenesis)</th>
-              <th scope="col">Nama Guardian</th>
-              <th scope="col">Kota</th>
-              <th scope="col">Status</th>
-            </tr>
-          </thead>
-          <tbody>
-            {stores.data?.stores.map((s) => (
-              <tr key={s.id}>
-                <td>{s.name}</td>
-                <td>{s.guardianName}</td>
-                <td>{s.city}</td>
-                <td>
-                  <button
-                    className="btn btn-sm btn-secondary"
-                    onClick={() =>
-                      save(s.id, {
-                        name: s.name,
-                        guardianName: s.guardianName,
-                        city: s.city,
-                        active: !s.active,
-                      })
-                    }
-                  >
-                    {s.active ? copy.admin.active : copy.admin.inactive}
-                  </button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </section>
-      <form
-        className="card"
-        onSubmit={(e) => {
-          e.preventDefault();
-          save(null, form);
-          setForm({ name: '', guardianName: '', city: '', active: true });
-        }}
-      >
-        <h2 className="title-md" style={{ fontSize: 20 }}>
-          {copy.admin.create}
-        </h2>
-        <div className="form-grid">
-          <div className="field">
-            <label htmlFor="sn">Nama (Regenesis)</label>
-            <input
-              id="sn"
-              required
-              minLength={2}
-              value={form.name}
-              onChange={(e) => setForm({ ...form, name: e.target.value })}
-            />
-          </div>
-          <div className="field">
-            <label htmlFor="sg">Nama Guardian</label>
-            <input
-              id="sg"
-              required
-              minLength={2}
-              value={form.guardianName}
-              onChange={(e) => setForm({ ...form, guardianName: e.target.value })}
-            />
-          </div>
-          <div className="field">
-            <label htmlFor="sc">Kota</label>
-            <input id="sc" value={form.city} onChange={(e) => setForm({ ...form, city: e.target.value })} />
-          </div>
-        </div>
-        <button className="btn btn-primary" style={{ marginTop: 14 }} type="submit">
-          {copy.admin.create}
-        </button>
-      </form>
-    </>
-  );
-}
-
 /* ---------- products ---------- */
 
 type ProductRow = {
@@ -610,11 +319,11 @@ export function Deletion() {
   const [ref, setRef] = useState('');
   const [msg, setMsg] = useState<{ text: string; error?: boolean } | null>(null);
   const [confirming, setConfirming] = useState(false);
-  const isUuid = /^[0-9a-f-]{36}$/i.test(ref.trim());
+  const id = ref.trim();
+  const valid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id);
   const del = async () => {
     try {
-      if (isUuid) await api(`/api/admin/consultations/${ref.trim()}`, { method: 'DELETE' });
-      else await api('/api/admin/consultations/by-code', { body: { code: ref.trim() } });
+      await api(`/api/admin/consultations/${id}`, { method: 'DELETE' });
       setMsg({ text: copy.admin.deleted });
       setRef('');
     } catch (e) {
@@ -630,11 +339,12 @@ export function Deletion() {
     <section className="card">
       <h1 className="title-md">{copy.admin.nav.deletion}</h1>
       <p className="muted">
-        Menghapus konsultasi, jawaban, analisis, hasil, dan catatan hasil. Bukti persetujuan disimpan dalam
-        bentuk minimal dan ditandai ditarik. Tindakan ini tercatat di audit log dan tidak dapat dibatalkan.
+        Menghapus analisis, jawaban, hasil foto terstruktur, hasil, dan catatan konsultasi. Bukti persetujuan
+        disimpan dalam bentuk minimal dan ditandai ditarik. Tindakan ini tercatat di audit log dan tidak dapat
+        dibatalkan.
       </p>
-      <div className="field" style={{ maxWidth: 420 }}>
-        <label htmlFor="del-ref">{copy.admin.deleteByCode}</label>
+      <div className="field" style={{ maxWidth: 460 }}>
+        <label htmlFor="del-ref">{copy.admin.deleteById}</label>
         <input
           id="del-ref"
           value={ref}
@@ -647,7 +357,7 @@ export function Deletion() {
         {!confirming ? (
           <button
             className="btn btn-danger"
-            disabled={ref.trim().length < 8}
+            disabled={!valid}
             onClick={() => setConfirming(true)}
             data-testid="delete-start"
           >
@@ -678,7 +388,7 @@ type AuditRow = {
   targetType: string | null;
   targetId: string | null;
   detail: unknown;
-  actor: string | null;
+  actor: string;
 };
 
 export function Audit() {
@@ -707,7 +417,7 @@ export function Audit() {
             {a.data?.entries.map((e) => (
               <tr key={e.id}>
                 <td>{dt.format(new Date(e.at))}</td>
-                <td>{e.actor ?? 'sistem'}</td>
+                <td>{e.actor}</td>
                 <td>{e.action}</td>
                 <td className="small">{[e.targetType, e.targetId].filter(Boolean).join(' ')}</td>
                 <td className="small">

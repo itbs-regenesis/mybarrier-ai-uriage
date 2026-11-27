@@ -54,7 +54,7 @@ const EnvSchema = z.object({
 
   /** Email delivery of the PDF report: mock (logs only), resend (HTTPS API), or smtp. */
   EMAIL_PROVIDER: z.enum(['mock', 'resend', 'smtp']).default('mock'),
-  EMAIL_FROM: z.string().default('URIAGE Skin Barrier Analysis <no-reply@example.invalid>'),
+  EMAIL_FROM: z.string().default('URIAGE AI-Based Skin Barrier Analysis <no-reply@example.invalid>'),
   EMAIL_REPLY_TO: z.string().default(''),
   RESEND_API_KEY: z.string().default(''),
   SMTP_HOST: z.string().default(''),

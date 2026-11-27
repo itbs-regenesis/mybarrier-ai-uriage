@@ -40,5 +40,8 @@ export class TransientProviderError extends Error {
   override readonly name = 'TransientProviderError';
 }
 
-/** v2 (D085): adds per-finding location boxes. v1 stays in prompts/ for the record. */
-export const PROMPT_VERSION = 'skin_observation.v3';
+/**
+ * v2 (D085): per-finding location boxes. v3 (D092): skin-only and type rules. v4 (D093): banned words and
+ * positive notes for clean regions. Older versions stay in prompts/ for the record.
+ */
+export const PROMPT_VERSION = 'skin_observation.v4';

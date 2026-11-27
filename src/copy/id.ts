@@ -553,7 +553,8 @@ export const emailPage = {
 
 /** Email sent with the PDF (server side). */
 export const emailMessage = {
-  subject: 'Hasil AI Skin Barrier Analysis kamu dari URIAGE',
+  subject: 'URIAGE AI-Based Skin Barrier Analysis',
+  brand: 'URIAGE AI-Based Skin Barrier Analysis',
   heading: 'Hasil analisis skin barrier kamu sudah siap',
   body: [
     'Hai, terima kasih sudah mencoba AI-Based Skin Barrier Analysis bersama URIAGE.',

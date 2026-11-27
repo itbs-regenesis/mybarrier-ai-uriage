@@ -96,8 +96,12 @@ const fresh = (): State => ({
   outcomeKey: '',
 });
 
-/** Hard client-side limit for the whole photo analysis step (prompt 4.1 step 7). */
-const ANALYZE_TIMEOUT_MS = 25_000;
+/**
+ * Hard client-side limit for the whole photo analysis step (prompt 4.1 step 7). It is the server AI deadline
+ * (AI_TIMEOUT_MS, 25 s) plus 10 s for the upload on slow event Wi-Fi, so an answer the server already paid for
+ * is not dropped (D093). A normal analysis takes about 3.5 s.
+ */
+const ANALYZE_TIMEOUT_MS = 35_000;
 const PROGRESS_STEPS: Step[] = ['consent', 'age', 'quiz', 'capture', 'result'];
 
 export function ConsultationApp(props: ConsultationProps) {

@@ -30,13 +30,15 @@ export function buildEmail(profile: Profile) {
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:28px 12px">
 <table role="presentation" width="560" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border-radius:20px;overflow:hidden">
 <tr><td style="background:linear-gradient(105deg,#001d55,#0049a5);background-color:#003a8c;padding:26px 28px;color:#ffffff">
-<div style="font-size:12px;letter-spacing:.16em;text-transform:uppercase;opacity:.85">URIAGE Eau Thermale</div>
+<div style="font-size:12px;letter-spacing:.16em;text-transform:uppercase;opacity:.85">${escapeHtml(emailMessage.brand)}</div>
 <div style="font-size:24px;font-weight:700;margin-top:6px">${escapeHtml(emailMessage.heading)}</div></td></tr>
 <tr><td style="padding:24px 28px;font-size:15px;line-height:1.6">
 ${lines.map((l) => `<p style="margin:0 0 14px">${escapeHtml(l)}</p>`).join('\n')}
 <p style="margin:18px 0 0;font-size:12px;color:#5b6b82;font-style:italic">${escapeHtml(emailMessage.disclaimer)}</p>
 </td></tr></table></td></tr></table></body></html>`;
-  const text = [emailMessage.heading, '', ...lines, '', emailMessage.disclaimer].join('\n');
+  const text = [emailMessage.brand, '', emailMessage.heading, '', ...lines, '', emailMessage.disclaimer].join(
+    '\n',
+  );
   return { subject: emailMessage.subject, html, text };
 }
 

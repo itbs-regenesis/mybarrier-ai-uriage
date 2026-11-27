@@ -1,214 +1,335 @@
-# Deployment (owner runbook)
+# Deployment (owner runbook): regenesis2
 
-Target: the Regenesis server that already runs Tractivity. Skin Barrier Check runs as a separate Docker Compose project (`skinbarrier`) with its own PostgreSQL container, volume, backups, and port `127.0.0.1:3100` (Tractivity uses 3000). Nothing is shared with Tractivity except, optionally, the front door.
+Target: the server `regenesis2` (Ubuntu 22.04, public IP `103.168.189.123`, 16 GB RAM, about 45 GB free disk), which already runs the vendor's stack (project `app`, Traefik on ports 80 and 443) and Tractivity (project `tractivity`). URIAGE AI-Based Skin Barrier Analysis runs as its own Docker Compose project `skinbarrier` with its own PostgreSQL container, volume, backups, and localhost port `127.0.0.1:3100`. Its front door is the vendor's Traefik, joined through the overlay `docker/compose.traefik.yml` (D097).
 
-All commands run on the server, in the repository folder (examples use `/opt/skinbarrier`). Claude Code never runs anything on the server.
+Every command on the server is run by the owner. Claude Code never connects to the server.
 
-> **Pilot gate.** Do not start the pilot until Legal has approved the consent text and privacy notice (`docs/PRIVACY.md` section 7) and `CONSENT_APPROVED=true` is set. Until then DAs and admins see a "DRAFT" banner.
+> **Launch gate.** Do not open the app to the public until `docs/LAUNCH_CHECKLIST.md` shows every blocking item as done, in particular Legal approval of the consent text and privacy notice, and `CONSENT_APPROVED=true`. Until then the admin pages and the DA outcome form show a "DRAFT" banner.
 
-## 1. Prerequisites
+## 1. What this deployment touches, and what it never touches
 
-- Docker Engine 24 or newer with the Compose plugin (`docker compose version`).
-- A subdomain for the app (placeholder `skin.example.invalid` until decided, OPEN_ITEMS O13) pointing to the server, or a Cloudflare Tunnel.
-- About 2 GB free disk for images, plus backups.
+| Touches | Never touches |
+|---|---|
+| The folder `/home/itbs/skinbarrier` | The vendor's stack (project `app`), its containers, routers, and volumes |
+| A new Compose project `skinbarrier` (containers `skinbarrier-*`, volume `skinbarrier_pgdata`, network `skinbarrier_default`, images `skinbarrier` and `skinbarrier-tools`) | Tractivity (`/home/itbs/tractivity`, project `tractivity`) |
+| Membership of the existing network `app_e2e` (app container only) | The network `app_e2e` itself (declared external: never created or removed here) |
+| New Traefik labels, every name starting with `skinbarrier` | ufw, SSH, Tailscale, system packages, other volumes |
+| One DNS `A` record in cPanel | Any other DNS record |
 
-## 2. First installation
+**Full removal**, if ever needed:
 
 ```bash
-sudo mkdir -p /opt/skinbarrier && sudo chown "$USER" /opt/skinbarrier
-git clone <repository-url> /opt/skinbarrier      # or copy the skin-barrier-app folder
-cd /opt/skinbarrier
-git checkout main
+cd /home/itbs/skinbarrier
+sbdc down            # stops and removes the containers; the data volume stays
+sbdc down -v         # only if the data must be deleted too (take a final backup first)
+sudo docker image rm skinbarrier:latest skinbarrier-tools:latest skinbarrier:prev skinbarrier-tools:prev
+```
 
+Then delete the `A` record in cPanel Zone Editor (section 5) and, when no longer needed, the folder `/home/itbs/skinbarrier`. Traefik drops the routers by itself when the container stops.
+
+## 2. Release archive (on the owner's Windows laptop)
+
+The server is updated by copying an archive, not with git (same as Tractivity). The archive is built from a committed, annotated tag with `git archive`, so it can only contain committed files: never `.env`, secrets, `node_modules`, `.next`, test results, evaluation photos, backups, or untracked files.
+
+```powershell
+cd "C:\01_Workspace\Projects\AI-Based Skin Analyzer and Skincare Recomendation\skin-barrier-app"
+powershell -ExecutionPolicy Bypass -File scripts\make-release.ps1 -Tag v1.0.0-event
+```
+
+The script writes `releases\skinbarrier-<tag>.tar.gz` and `releases\skinbarrier-<tag>.tar.gz.sha256`, checks the contents, and prints the size and the SHA-256. The plain equivalent without the checks:
+
+```bash
+git archive --format=tar.gz -o releases/skinbarrier-v1.0.0-event.tar.gz v1.0.0-event
+```
+
+Copy both files to the server through Tailscale (the key path is a placeholder for your own key):
+
+```powershell
+scp -i C:\path\to\your\ssh-key releases\skinbarrier-v1.0.0-event.tar.gz releases\skinbarrier-v1.0.0-event.tar.gz.sha256 itbs@100.79.93.11:~/
+```
+
+On the server, verify the archive before using it. The output must be `OK`:
+
+```bash
+cd ~ && sha256sum -c skinbarrier-v1.0.0-event.tar.gz.sha256
+```
+
+## 3. First installation
+
+Docker on this server is a snap. Two consequences, already learned for Tractivity (its decision D124): bind mounts only work from inside the home folder, so the app lives in `/home/itbs/skinbarrier` and not in `/opt`; and `no-new-privileges` makes containers fail to start, so the overlay removes that one option for the app (everything else of the hardening stays).
+
+```bash
+mkdir -p /home/itbs/skinbarrier && chmod 700 /home/itbs/skinbarrier
+tar -xzf ~/skinbarrier-v1.0.0-event.tar.gz -C /home/itbs/skinbarrier
+cd /home/itbs/skinbarrier
+```
+
+**Shortcut.** Every Compose command for this app needs the same project name, both Compose files, and the env file. Add this function once to `~/.bashrc`, then run `source ~/.bashrc`:
+
+```bash
+sbdc() { (cd /home/itbs/skinbarrier && sudo docker compose -p skinbarrier -f docker-compose.yml -f docker/compose.traefik.yml --env-file .env "$@"); }
+```
+
+`sbdc ps` then means `sudo docker compose -p skinbarrier -f docker-compose.yml -f docker/compose.traefik.yml --env-file .env ps`, from any folder. Always use `sbdc` (or the full form) on this server: a plain `docker compose` without the overlay would start the app without its Traefik labels and with `no-new-privileges`. The restore script (`docker/ops/restore.sh`) adds the overlay by itself when the network `app_e2e` exists.
+
+## 4. Environment (`.env`)
+
+The production `.env` is created on the server from `.env.example` and never leaves the server (except the encrypted off-server copy in section 9). Never paste a key or password into a chat, an email, or a ticket.
+
+```bash
+cd /home/itbs/skinbarrier
 cp .env.example .env
 chmod 600 .env
-# Generate secrets (run five times, paste each into .env):
-openssl rand -base64 48 | tr -d '\n=/+' | cut -c1-48
+# One random secret per line; run it five times and type each result into .env (next step):
+openssl rand -base64 48 | tr -d '\n=/+' | cut -c1-48; echo
+nano .env
 ```
 
-Edit `.env`:
-
-| Variable | Value |
+| Variable | First start value |
 |---|---|
-| `APP_URL` | `https://<your subdomain>` (exact, no trailing slash) |
-| `DOMAIN` | `<your subdomain>` (Caddy only) |
-| `APP_SECRET`, `POSTGRES_PASSWORD`, `APP_DB_PASSWORD`, `MIGRATOR_DB_PASSWORD` | four different generated secrets |
-| `ADMIN_PASSWORD` | a fifth generated secret: the only password of the admin pages (no user accounts) |
-| `TRUSTED_PROXY` | `caddy` or `cloudflare` (see step 3) |
-| `PRIVACY_CONTACT` | the contact channel approved by Legal |
-| `AI_PROVIDER` | keep `mock` for now (step 8 enables Gemini) |
-| `EMAIL_PROVIDER` | keep `mock` for now (step 8b enables real email) |
-| `CONSENT_APPROVED` | keep `false` until Legal approves |
+| `APP_URL` | `https://skinbarrier.regenesis.co.id` (or the subdomain you choose; exact, no trailing slash) |
+| `DOMAIN` | `skinbarrier.regenesis.co.id` (must equal the host in `APP_URL`) |
+| `APP_SECRET`, `POSTGRES_PASSWORD`, `APP_DB_PASSWORD`, `MIGRATOR_DB_PASSWORD` | four different `openssl` secrets |
+| `ADMIN_PASSWORD` | a fifth `openssl` secret (at least 12 characters, or the app refuses to start on https). Store it in the company password manager |
+| `APP_PORT` | `3100` (Tractivity uses 3000) |
+| `TRUSTED_PROXY` | `caddy` (explained below) |
+| `COMPOSE_PROFILES` | empty (no Caddy and no tunnel: the vendor's Traefik is the front door) |
+| `AI_PROVIDER` | `mock` (section 11 enables Gemini) |
+| `EMAIL_PROVIDER` | `mock` (section 12 enables email) |
+| `CONSENT_APPROVED` | `false` until Legal approves |
+| `PRIVACY_CONTACT` | `regenesis.co.id` (or the contact approved by Legal) |
+| `AI_DAILY_CALL_CAP`, `AI_MONTHLY_BUDGET_USD`, `EMAIL_DAILY_CAP` | see section 13 |
 
-Build and start (migrations and the seed run automatically in the one-shot `migrate` service):
+**`TRUSTED_PROXY=caddy` behind Traefik.** In this mode the app takes the client address from the first entry of `X-Forwarded-For` (`src/server/http/clientAddress.ts`) and uses it only for rate limits, as a salted hash. The vendor's Traefik has no `forwardedHeaders.trustedIPs` and no `forwardedHeaders.insecure` on its entrypoints, so it does not trust any `X-Forwarded-*` header sent by a client. Verified on 2026-11-27:
 
-```bash
-docker compose --env-file .env up -d --build
-docker compose --env-file .env ps                 # db healthy, migrate exited 0, app healthy, backup running
-curl -s http://127.0.0.1:3100/api/health          # {"status":"ok","db":"ok",...}
-docker compose --env-file .env logs migrate       # db.migrate ok, db.seed ok
-```
+- Traefik entrypoints reference (`doc.traefik.io/traefik/reference/install-configuration/entrypoints/`): `forwardedHeaders.insecure` defaults to `false`, `forwardedHeaders.trustedIPs` has no default, and `forwardedHeaders.notAppendXForwardedFor` defaults to `false`, so the client's remote address is appended. The page does not spell out the untrusted case in prose.
+- Traefik source (`pkg/middlewares/forwardedheaders/forwarded_header.go`, master branch): `if !x.insecure && !x.isTrustedIP(r.RemoteAddr) { DeleteXForwardedHeaders(r.Header) }`, and with no trusted IPs configured no address is trusted. A client-supplied `X-Forwarded-For` (also `X-Real-Ip` and the other `X-Forwarded-*` headers) is therefore deleted, and the proxy then appends the real client address.
 
-## 3. Front door (choose one)
+Result: the first (and only) `X-Forwarded-For` entry the app sees is the real client address, and a client cannot spoof it. If the vendor ever adds `trustedIPs` or a CDN in front of Traefik, review this setting.
 
-**A. Cloudflare Tunnel (no open ports).** In the Cloudflare dashboard create a tunnel (or add a public hostname to Tractivity's tunnel). Put the token in `TUNNEL_TOKEN`, set `TRUSTED_PROXY=cloudflare`, and start with the profile:
+**Separate production credentials.** Use a separate Gemini API key for production: in Google Cloud, create a key restricted to the Generative Language API, in the billing-enabled project, and set a budget alert in Cloud Billing. Use a separate password for the production mailbox if the development one was ever typed on another machine. Type both into `.env` on the server with `nano`.
 
-```bash
-docker compose --env-file .env --profile tunnel up -d
-```
+## 5. DNS in cPanel (do this before the first start)
 
-Public hostname service: `http://app:3000` (own tunnel). If you reuse Tractivity's tunnel container instead, connect it to this project's network and use `http://skinbarrier-app-1:3000`:
+Traefik requests the Let's Encrypt certificate (HTTP challenge on port 80) as soon as the app container with its labels starts. The DNS record must already resolve to this server at that moment, or the first request fails and Traefik retries later.
 
-```bash
-docker network connect skinbarrier_default <tractivity cloudflared container name>
-```
+1. Log in to the company cPanel and open **Domains > Zone Editor**.
+2. On the row of `regenesis.co.id`, click **Manage**, then **Add Record** (or **+ Add Record > Add "A" Record**).
+3. **Name**: `skinbarrier.regenesis.co.id.` (cPanel completes the domain), **TTL**: `300`, **Type**: `A`, **Record**: `103.168.189.123`. Click **Save Record**.
+4. Check propagation from the laptop: `nslookup skinbarrier.regenesis.co.id 8.8.8.8` must answer `103.168.189.123`. From the server: `getent hosts skinbarrier.regenesis.co.id` must print the same address.
+5. Only start the app (section 6) when both checks show the address.
 
-**B. Caddy on this project (ports 80 and 443 free).** Set `DOMAIN`, `TRUSTED_PROXY=caddy`, then:
+If you choose another subdomain, use it in the record, in `DOMAIN`, and in `APP_URL`.
 
-```bash
-docker compose --env-file .env --profile caddy up -d
-```
-
-**C. Reuse Tractivity's Caddy (ports 80 and 443 already taken).** Keep `TRUSTED_PROXY=caddy`. Connect Tractivity's Caddy container to this network and add a site block to Tractivity's Caddyfile, then reload Caddy:
+## 6. First start and verification
 
 ```bash
-docker network connect skinbarrier_default <tractivity caddy container name>
+sbdc up -d --build          # builds the images; migrate runs the migrations and the seed, then the app starts
+sbdc ps                     # db healthy, migrate exited 0, app and backup Up (the app has no Docker healthcheck; use the curl below)
+sbdc logs migrate           # db.migrate ok, db.seed ok
+curl -s http://127.0.0.1:3100/api/health     # {"status":"ok","db":"ok",...}
 ```
 
-```
-skin.example.invalid {
-	encode zstd gzip
-	request_body {
-		max_size 20MB
-	}
-	reverse_proxy skinbarrier-app-1:3000 {
-		header_up X-Forwarded-For {remote_host}
-	}
-}
+Read-only checks of the front door:
+
+```bash
+curl -sI https://skinbarrier.regenesis.co.id/ | grep -iE 'HTTP/|strict-transport-security|content-security-policy'
+curl -sI http://skinbarrier.regenesis.co.id/ | grep -iE 'HTTP/|location'        # 301 or 308 to https
+sudo docker logs app-traefik-1 2>&1 | grep -iE 'skinbarrier|acme' | tail -20     # certificate and router messages
+echo | openssl s_client -connect skinbarrier.regenesis.co.id:443 -servername skinbarrier.regenesis.co.id 2>/dev/null | openssl x509 -noout -issuer -dates
 ```
 
-Check from outside: `curl -sI https://<subdomain>/` shows `strict-transport-security` and `content-security-policy`.
+Expected: HTTP 200 with both security headers; the certificate issuer is Let's Encrypt and the dates are current; no `unable to obtain ACME certificate` line for this domain. If the certificate failed because DNS was not ready, fix DNS and run `sbdc up -d --force-recreate app`.
 
-## 4. Admin access
+Then open `https://<domain>/` on a tablet and run one full consultation (mock AI, mock email).
 
-There are no user accounts (event edition). The analysis opens at `https://<subdomain>/` for everyone; the admin pages at `https://<subdomain>/admin` ask for `ADMIN_PASSWORD` from `.env`. Change the password by editing `.env` and running `docker compose --env-file .env up -d app` (every admin is signed out). The Guardian store list and the DA names are in `src/domain/event.ts`; change them there and redeploy (section 9).
+## 7. Admin access
 
-## 5. Store tablets
+There are no user accounts (event edition). The analysis opens at `https://<domain>/` for everyone; the admin pages at `https://<domain>/admin` ask for `ADMIN_PASSWORD`. To change the password, edit `.env` and run `sbdc up -d app`: every open admin session is signed out (D095). The Guardian store list and the DA names are in `src/domain/event.ts`; change them there, then release and update (section 14).
 
-1. Open `https://<subdomain>` in Chrome and add it to the home screen (installs the PWA).
+Test the kill switch once before the event: **Admin > Penggunaan AI**, untick **Analisis foto AI aktif**, run a consultation (the photo step is skipped and the result comes from the questionnaire), then tick it again.
+
+## 8. Store tablets
+
+1. Open `https://<domain>` in Chrome and add it to the home screen.
 2. Check the tablet's internet connection (the app is online only) and run one test consultation.
-3. Allow the camera when asked the first time (it is requested only at the photo step, after both consents).
+3. Allow the camera when asked the first time (requested only at the photo step, after both consents).
 4. Give each DA the one-page guide `docs/RUNBOOK_DA.md`.
 
-## 6. Backups and restore
+## 9. Backups and restore
 
-- The `backup` service writes a `pg_dump` (custom format) at start and daily at `BACKUP_HOUR` (default 02:00 Asia/Jakarta) into `./backups`, keeping `BACKUP_KEEP_DAYS` (default 14) days. Copy `./backups` off the server regularly (for example `rsync` to another machine).
-- Manual backup now: `docker compose --env-file .env restart backup` (writes one at start).
-- Restore (stops the app, restores, re-applies grants and migrations, starts the app):
+The `backup` service writes a `pg_dump` (custom format) right after it starts and then daily at `BACKUP_HOUR` (default 02:00 Asia/Jakarta) into `./backups`, keeping `BACKUP_KEEP_DAYS` (default 14) days.
 
-```bash
-bash docker/ops/restore.sh backups/skinbarrier-YYYYMMDD-HHMMSS.dump
-```
-
-- Restore drill (recommended monthly): restore the latest dump into a scratch project and check the health endpoint:
+**First backup check (once, after the first start):**
 
 ```bash
-cp .env /tmp/drill.env && sed -i 's/^APP_PORT=.*/APP_PORT=3190/' /tmp/drill.env
-docker compose -p skinbarrier-drill --env-file /tmp/drill.env up -d db
-docker compose -p skinbarrier-drill --env-file /tmp/drill.env exec -T db pg_restore -U postgres -d skinbarrier --no-owner --role=skinbarrier_migrator < backups/<latest>.dump
-docker compose -p skinbarrier-drill --env-file /tmp/drill.env exec -T db psql -U postgres -d skinbarrier -c "select count(*) from consultations"
-docker compose -p skinbarrier-drill --env-file /tmp/drill.env down -v && rm /tmp/drill.env
+ls -lh /home/itbs/skinbarrier/backups/          # one skinbarrier-YYYYMMDD-HHMMSS.dump from the start
+sbdc logs backup | tail -5                      # "backup ok /backups/skinbarrier-..."
 ```
 
-## 7. Retention purge (monthly)
+The next morning, after `BACKUP_HOUR`, run `ls -lh` again: a second dump with that night's time must be there. Tractivity's scheduled backup still needs the same next-morning check.
+
+**Manual backup now:** `sbdc restart backup` (writes one dump at start).
+
+**Weekly off-server copy (laptop).** A backup on the same disk does not help if the disk fails. Once a week, copy the backups and the `.env` to the laptop folder `C:\SecureBackup\skinbarrier`, as for Tractivity. On the server, make a readable copy first (the folder is private to `itbs`):
 
 ```bash
-docker compose --env-file .env --profile tools run --rm tools node_modules/.bin/tsx scripts/purge.ts            # dry run: shows counts
-docker compose --env-file .env --profile tools run --rm tools node_modules/.bin/tsx scripts/purge.ts --apply    # deletes
+sudo tar -czf ~/skinbarrier-offsite.tgz -C /home/itbs/skinbarrier .env backups && sudo chown itbs ~/skinbarrier-offsite.tgz
 ```
 
-Cron example (03:00 on the first day of each month):
+On the laptop:
 
+```powershell
+scp -i C:\path\to\your\ssh-key itbs@100.79.93.11:~/skinbarrier-offsite.tgz C:\SecureBackup\skinbarrier\skinbarrier-offsite-$(Get-Date -Format yyyyMMdd).tgz
 ```
-0 3 1 * * cd /opt/skinbarrier && docker compose --env-file .env --profile tools run --rm tools node_modules/.bin/tsx scripts/purge.ts --apply >> /var/log/skinbarrier-purge.log 2>&1
-```
 
-## 8. Enabling real photo analysis (Gemini), only when you decide
+Then delete `~/skinbarrier-offsite.tgz` on the server. The file holds secrets and consultation data: keep `C:\SecureBackup` on an encrypted disk (BitLocker).
 
-1. Create or choose a Google Cloud project **with billing enabled** (paid tier; the free tier allows Google to use the data, which is not acceptable here). Create an API key restricted to the Generative Language API.
-2. In `.env`: `GEMINI_API_KEY=<key>`, `GEMINI_PAID_TIER_CONFIRMED=true`, `AI_PROVIDER=gemini`. Keep `GEMINI_MEDIA_RESOLUTION=HIGH` (precise finding locations, D092; MEDIUM is the minimum, D085). Check `GEMINI_MODEL` (default `gemini-3.5-flash-lite`) and the prices `AI_PRICE_INPUT_PER_MTOK_USD` and `AI_PRICE_OUTPUT_PER_MTOK_USD` against the official pricing page. Set `AI_DAILY_CALL_CAP` and `AI_MONTHLY_BUDGET_USD` for the expected volume: one consultation is 3 calls (up to 6 with retakes) and about 0.008 USD (measured 2026-11-27). For example 1000 consultations a day need `AI_DAILY_CALL_CAP=3000` or more; 10000 consultations a month need about 80 USD plus a margin. The admin page can lower these caps but never raise them above `.env`. When a cap is reached the photo step is skipped and the result comes from the questionnaire (D094).
-3. Apply: `docker compose --env-file .env up -d app` (a restart does not re-read `.env`).
-4. Check the key and the model with one real call (paid) on a photo of a consenting colleague (JPEG, at most 1024 px), copied into `./eval/smoke.jpg`:
+**Restore** (stops the app, restores, re-applies grants and migrations, starts the app with the overlay):
 
 ```bash
-docker compose --env-file .env --profile tools run --rm tools node_modules/.bin/tsx scripts/ai-smoke.ts --image eval/smoke.jpg --confirm-paid
+cd /home/itbs/skinbarrier
+sudo bash docker/ops/restore.sh backups/skinbarrier-YYYYMMDD-HHMMSS.dump
 ```
 
-   It prints the validated observation per region, tokens, latency, and the estimated cost. Delete the photo afterwards.
-5. Run one test consultation with photos; check **Admin > Penggunaan AI** for tokens, latency, and estimated cost.
-6. Kill switch: **Admin > Penggunaan AI > Analisis foto AI aktif** (immediate), or `AI_PROVIDER=mock` plus step 3.
-7. Run the evaluation (`eval/README.md`, `docs/EVALUATION.md`) before the pilot to tune thresholds.
-
-## 8b. Enabling email ("Kirim Analisis ke Email")
-
-The PDF is made in the customer's browser and forwarded by the server. Choose one provider:
-
-- **Resend** (simplest): create an account at resend.com, verify a sender domain (DNS records), create an API key, then set `EMAIL_PROVIDER=resend`, `RESEND_API_KEY=<key>`, and `EMAIL_FROM="URIAGE AI-Based Skin Barrier Analysis <no-reply@your-verified-domain>"`.
-- **SMTP** (for example Google Workspace or Microsoft 365): set `EMAIL_PROVIDER=smtp`, `SMTP_HOST`, `SMTP_PORT` (587 with `SMTP_SECURE=false`, or 465 with `SMTP_SECURE=true`), `SMTP_USER`, `SMTP_PASS` (an app password), and `EMAIL_FROM` with that mailbox.
-- **SMTP on cPanel hosting** (company mailbox): in cPanel open Email Accounts, create a dedicated mailbox (for example `skincheck@company-domain`), then Connect Devices: "Secure SSL/TLS Settings" lists the outgoing server and port. Set `SMTP_HOST` to that server (usually `mail.company-domain`, or the hosting server name when the certificate does not cover `mail.`), `SMTP_PORT=465` with `SMTP_SECURE=true` (or 587 with `SMTP_SECURE=false`), `SMTP_USER` to the full address, `SMTP_PASS` to the mailbox password, and `EMAIL_FROM="URIAGE AI-Based Skin Barrier Analysis <skincheck@company-domain>"`. In cPanel Email Deliverability, make sure SPF and DKIM show "Valid" so the PDF does not land in spam. Check the host's hourly sending limit (often 100 to 500 per hour); `EMAIL_DAILY_CAP` should stay below it.
-
-Apply with `docker compose --env-file .env up -d app`, then send one test email:
+**Restore drill** (recommended once before the event, then monthly): restore the latest dump into a scratch project and count rows. It never touches the live database.
 
 ```bash
-docker compose --env-file .env --profile tools run --rm tools node_modules/.bin/tsx scripts/email-test.ts --to you@example.com
+cd /home/itbs/skinbarrier
+cp .env ~/drill.env && sed -i 's/^APP_PORT=.*/APP_PORT=3190/' ~/drill.env
+sudo docker compose -p skinbarrier-drill -f docker-compose.yml --env-file ~/drill.env up -d db
+sleep 15
+sudo docker compose -p skinbarrier-drill -f docker-compose.yml --env-file ~/drill.env exec -T db pg_restore -U postgres -d skinbarrier --no-owner --role=skinbarrier_migrator < backups/<latest>.dump
+sudo docker compose -p skinbarrier-drill -f docker-compose.yml --env-file ~/drill.env exec -T db psql -U postgres -d skinbarrier -c "select count(*) from consultations"
+sudo docker compose -p skinbarrier-drill -f docker-compose.yml --env-file ~/drill.env down -v && rm ~/drill.env
 ```
 
-Caps: `EMAIL_MAX_PER_CONSULTATION` (3) and `EMAIL_DAILY_CAP` (300). The address and the PDF are never stored or logged.
+## 10. Monitoring
 
-## 9. Update
+- **UptimeRobot:** add an HTTP(S) monitor for `https://<domain>/api/health`, interval 5 minutes, keyword `"ok"` (or status 200), alerts to the on-call person's email and phone.
+- `sbdc ps` and `df -h /` once a day during the event.
+- Errors of the last hour: `sbdc logs --since 1h app | grep '"level":50'` (JSON logs, no personal data).
+- AI use and cost: **Admin > Penggunaan AI**.
+
+## 11. Enabling real photo analysis (Gemini)
+
+1. Use the production key (section 4) in a Google Cloud project **with billing enabled** (paid tier; the free tier allows Google to use the data, which is not acceptable here).
+2. In `.env`: `GEMINI_API_KEY=<key>` (typed on the server), `GEMINI_PAID_TIER_CONFIRMED=true`, `AI_PROVIDER=gemini`. Keep `GEMINI_MEDIA_RESOLUTION=HIGH` (D092). Check `GEMINI_MODEL` (default `gemini-3.5-flash-lite`) and `AI_PRICE_INPUT_PER_MTOK_USD` and `AI_PRICE_OUTPUT_PER_MTOK_USD` against the official pricing page. Set the caps from section 13.
+3. Apply: `sbdc up -d app` (a restart does not re-read `.env`).
+4. Optional single paid check on a photo of a consenting colleague (JPEG, at most 1024 px) copied to `./eval/smoke.jpg`; delete the photo afterwards:
 
 ```bash
-cd /opt/skinbarrier
-docker compose --env-file .env restart backup          # fresh backup before the update
-docker tag skinbarrier:latest skinbarrier:prev
-docker tag skinbarrier-tools:latest skinbarrier-tools:prev
-git pull
-docker compose --env-file .env up -d --build            # migrate runs before the new app starts
+sbdc --profile tools run --rm tools node_modules/.bin/tsx scripts/ai-smoke.ts --image eval/smoke.jpg --confirm-paid
+```
+
+5. Run one consultation with photos; check **Admin > Penggunaan AI** for tokens, latency, and estimated cost. After the first event day, compare that cost with the Google billing page.
+6. Kill switch: **Admin > Penggunaan AI > Analisis foto AI aktif** (immediate), or `AI_PROVIDER=mock` and `sbdc up -d app`.
+7. When a cap is reached or Gemini fails, the photo step is skipped or the failed photo is left out, and the result comes from the questionnaire; customers never see a technical error (D094).
+
+## 12. Enabling email ("Kirim Analisis ke Email")
+
+The PDF is made in the customer's browser and forwarded by the server. The company mailbox is on the cPanel hosting:
+
+1. cPanel **Email Accounts**: create a dedicated mailbox (for example `skincheck@regenesis.co.id`). **Connect Devices** next to it shows the outgoing server and port under "Secure SSL/TLS Settings".
+2. In `.env`: `EMAIL_PROVIDER=smtp`, `SMTP_HOST=<outgoing server>` (usually `mail.regenesis.co.id`, or the hosting server name when its certificate does not cover `mail.`), `SMTP_PORT=465` with `SMTP_SECURE=true` (or 587 with `false`), `SMTP_USER=<full address>`, `SMTP_PASS=<mailbox password>` (typed on the server), `EMAIL_FROM="URIAGE AI-Based Skin Barrier Analysis <skincheck@regenesis.co.id>"`.
+3. cPanel **Email Deliverability**: SPF and DKIM must show "Valid", so the PDF does not land in spam.
+4. Apply with `sbdc up -d app`, then send one test email:
+
+```bash
+sbdc --profile tools run --rm tools node_modules/.bin/tsx scripts/email-test.ts --to you@regenesis.co.id
+```
+
+Resend is also supported (`EMAIL_PROVIDER=resend`, `RESEND_API_KEY`, a verified sender domain). The address and the PDF are never stored or logged.
+
+## 13. Capacity and caps
+
+One consultation makes 3 AI calls (up to 6 with retakes, `AI_MAX_ATTEMPTS_PER_CONSULTATION`). Measured on 2026-11-27: about USD 0.0026 per call, about USD 0.008 per consultation. The defaults in `.env.example` and `docker-compose.yml` are sized for the four-day event with the remaining credit (D096): `AI_DAILY_CALL_CAP=480` (about 160 consultations a day) and `AI_MONTHLY_BUDGET_USD=5`. Note that the generic default of 500 calls a day allowed only about 166 consultations a day.
+
+| Consultations a day | `AI_DAILY_CALL_CAP` | AI cost a day (USD) | `AI_MONTHLY_BUDGET_USD` (30 days, plus about 15 percent margin) | `EMAIL_DAILY_CAP` |
+|---|---|---|---|---|
+| 160 (event default) | 480 | 1.25 | 5 for a 4-day event | 300 |
+| 300 | 1000 | 2.40 | 85 | 300 |
+| 500 | 1600 | 4.00 | 140 | 500 |
+| 1000 | 3200 | 8.00 | 280 | 1000 |
+
+- `AI_DAILY_CALL_CAP` = consultations a day times 3, plus about 5 to 10 percent for retakes and retries.
+- `AI_MONTHLY_BUDGET_USD` is a soft stop on the estimated cost of the calendar month (Asia/Jakarta); it resets on the 1st. For a short event, size it to the credit, not to 30 days.
+- `EMAIL_DAILY_CAP` counts every report email of the day across all customers (`EMAIL_MAX_PER_CONSULTATION`, default 3, is per customer). Keep it below the hosting's sending limit: cPanel hosting usually allows 100 to 500 emails an hour per domain; ask the hosting provider for the exact figure.
+- The admin page can lower the AI caps but never raise them above `.env`.
+- Per-address limits (`src/server/http/rateLimit.ts`): 60 photo analyses a minute and 150 an hour, 200 new consultations and 60 emails an hour. A whole venue on one Wi-Fi shares these.
+
+## 14. Update and rollback by archive
+
+Build a new archive from a new tag (section 2), copy it, and verify its SHA-256. Then:
+
+```bash
+cd /home/itbs/skinbarrier
+sbdc restart backup && sleep 20 && ls -lh backups | tail -2     # fresh backup before the update
+sudo docker tag skinbarrier:latest skinbarrier:prev
+sudo docker tag skinbarrier-tools:latest skinbarrier-tools:prev
+tar -xzf ~/skinbarrier-<new-tag>.tar.gz -C /home/itbs/skinbarrier   # never contains .env or backups
+sbdc up -d --build                                                 # migrate runs before the new app starts
 curl -s http://127.0.0.1:3100/api/health
 ```
 
-## 10. Rollback
+Extracting over the folder keeps `.env` and `backups` untouched. A file deleted in the new release stays on disk unused; that is harmless.
+
+**Rollback:**
 
 ```bash
-docker tag skinbarrier:prev skinbarrier:latest
-docker tag skinbarrier-tools:prev skinbarrier-tools:latest
-docker compose --env-file .env up -d --no-build app
+sudo docker tag skinbarrier:prev skinbarrier:latest
+sudo docker tag skinbarrier-tools:prev skinbarrier-tools:latest
+sbdc up -d --no-build app
 ```
 
-Migrations only move forward. If the failed update included a new migration that the previous version cannot work with, restore the backup taken before the update (section 6) after rolling back the images.
+Migrations only move forward. If the failed update included a new migration that the previous version cannot work with, also restore the backup taken before the update (section 9).
 
-## 11. Operations
+## 15. Retention purge (monthly)
+
+```bash
+sbdc --profile tools run --rm tools node_modules/.bin/tsx scripts/purge.ts            # dry run: shows counts
+sbdc --profile tools run --rm tools node_modules/.bin/tsx scripts/purge.ts --apply    # deletes
+```
+
+Cron example in the root crontab (`sudo crontab -e`), 03:00 on the first day of each month. Docker is a snap, so cron needs the full path `/snap/bin/docker`:
+
+```
+0 3 1 * * cd /home/itbs/skinbarrier && /snap/bin/docker compose -p skinbarrier -f docker-compose.yml -f docker/compose.traefik.yml --env-file .env --profile tools run --rm tools node_modules/.bin/tsx scripts/purge.ts --apply >> /var/log/skinbarrier-purge.log 2>&1
+```
+
+## 16. Operations
 
 | Task | Command |
 |---|---|
-| Logs | `docker compose --env-file .env logs -f app` (JSON, no personal data) |
-| Status | `docker compose --env-file .env ps` |
-| Restart app after `.env` change | `docker compose --env-file .env up -d app` |
-| Change the admin password | Edit `ADMIN_PASSWORD` in `.env`, then `docker compose --env-file .env up -d app` |
-| Approve consent after Legal sign-off | Update the text in `src/copy/id.ts` with a new `consent.version` if it changed, deploy, then set `CONSENT_APPROVED=true` and `up -d app` |
-| Resource use | `docker stats --no-stream` (app about 60 MB at idle, limit 512 MB) |
+| Status | `sbdc ps` |
+| Logs | `sbdc logs -f app` (JSON, no personal data) |
+| Apply a `.env` change | `sbdc up -d app` |
+| Change the admin password | Edit `ADMIN_PASSWORD` in `.env`, then `sbdc up -d app` |
+| Approve consent after Legal sign-off | If the text changed: update `src/copy/id.ts` with a new `consent.version`, release, update. Then `CONSENT_APPROVED=true` and `sbdc up -d app` |
+| Resource use | `sudo docker stats --no-stream` (app about 60 MB at idle, limit 512 MB) |
 
-## 12. Troubleshooting
+## 17. Troubleshooting
 
 | Symptom | Check |
 |---|---|
-| `migrate` exits non-zero | `docker compose logs migrate`; a changed consent text without a new version stops the seed on purpose |
-| Login works but every write says "Permintaan ditolak demi keamanan" | `APP_URL` must equal the exact public origin the browser uses |
-| Everyone shares one rate limit | `TRUSTED_PROXY` must match the front door (caddy or cloudflare) |
+| App container does not start, `operation not permitted` | The overlay was not used; always run `sbdc` (section 3) |
+| Browser shows a Traefik 404 for the domain | The app container is not on `app_e2e` or has no labels: `sbdc ps`, then `sbdc up -d app` |
+| Certificate error in the browser | DNS did not resolve when the app started: check section 5, then `sbdc up -d --force-recreate app` and read the Traefik log |
+| `migrate` exits non-zero | `sbdc logs migrate`; a changed consent text without a new version stops the seed on purpose |
+| Every write says "Permintaan ditolak demi keamanan" | `APP_URL` must equal the exact public origin the browser uses |
+| Everyone shares one rate limit | `TRUSTED_PROXY` must be `caddy` behind Traefik (section 4) |
+| App refuses to start: `ADMIN_PASSWORD must be at least 12 characters` | Use a longer admin password (D095) |
 | Result says photo analysis is unavailable | Admin > Penggunaan AI: kill switch off, daily cap, or monthly budget reached |
 | "Koneksi internet terputus" or "Sebentar, ada kendala" | The tablet lost internet, or the app is not reachable (`/api/health`); fix and tap "Coba Lagi" |
-| Analyses always look the same, with "Mode simulasi" on the result | `AI_PROVIDER` is still `mock`; enable Gemini (section 8) |
-| Animations look static | The device has reduced motion on (Windows: Settings > Accessibility > Visual effects > Animation effects; Android: Remove animations). The app then runs a gentle mode (D082) |
-| Email not arriving | `EMAIL_PROVIDER` still `mock`, sender domain not verified, or the mail is in spam; run `scripts/email-test.ts` and check `docker compose logs app` for `email.failed` |
+| "Mode simulasi" on the result | `AI_PROVIDER` is still `mock`; enable Gemini (section 11) |
+| Email not arriving | `EMAIL_PROVIDER` still `mock`, SPF or DKIM not valid, or the mail is in spam; run the test email and check `sbdc logs app` for `email.failed` |
 | Admin page says it is not enabled | `ADMIN_PASSWORD` is empty in `.env` |
-| Camera does not start | The site must be HTTPS; check the browser camera permission; the upload fallback still works |
+| Camera does not start | The site must be HTTPS; check the browser camera permission |
+
+## Appendix A. Other servers
+
+These front doors stay in `docker-compose.yml` as profiles for a server where ports 80 and 443 are free or a Cloudflare Tunnel is preferred. They are not used on regenesis2. On such a server, omit `-f docker/compose.traefik.yml`.
+
+- **Caddy on this project** (ports 80 and 443 free): `COMPOSE_PROFILES=caddy`, `DOMAIN`, `TRUSTED_PROXY=caddy`, then `docker compose -p skinbarrier --env-file .env up -d`. Caddy (`docker/caddy/Caddyfile`) gets the certificate and overwrites `X-Forwarded-For` with the client address.
+- **Cloudflare Tunnel** (no open ports): create a tunnel with a public hostname pointing to `http://app:3000`, set `TUNNEL_TOKEN`, `COMPOSE_PROFILES=tunnel`, `TRUSTED_PROXY=cloudflare`.
+- **An existing Caddy of another stack**: connect that Caddy container to `skinbarrier_default` and add a site block that proxies to `skinbarrier-app-1:3000` with `header_up X-Forwarded-For {remote_host}` and `request_body { max_size 20MB }`.

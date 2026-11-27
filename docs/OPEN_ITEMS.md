@@ -16,7 +16,7 @@ Items that need the owner, CMP, Brand, or Legal. Each item has a working default
 | O10 | **Profile naming.** "A. Stable / B. Stressed / C. Fragile" plus the prototype's Indonesian headlines (D031). | CMP, Brand | Both shown | Phase 2 |
 | O11 | **Sun protection.** No URIAGE sun product is in the prototype map, so routines have no sun step (D039). Bariésun SPF50+ exists in the Guardian range; add it to the map if CMP wants a morning sun step. | CMP | No sun step | Phase 2 |
 | O12 | **Retention period.** 24 months, adults only (18+). | Legal | 24 months | Phase 6 |
-| O13 | **Hosting.** Subdomain on the Regenesis server next to Tractivity; front door (Cloudflare Tunnel or Caddy). | Owner | `skin.example.invalid` placeholder, port 3100 | Phase 7 |
+| O13 | **Hosting.** Subdomain on the Regenesis server next to Tractivity; front door (Cloudflare Tunnel or Caddy). 2026-11-27: server `regenesis2`, behind the vendor's Traefik through `docker/compose.traefik.yml` (D097); proposed subdomain `skinbarrier.regenesis.co.id`. | Owner | `skin.example.invalid` placeholder, port 3100 | Deployment |
 | O14 | **Master data.** Resolved for the event: 34 Guardian stores and 5 DA names supplied by the owner (`src/domain/event.ts`). Reward options still default to None, Sample, GWP, PWP. | Owner | Event lists in code | Done |
 | O15 | **Safety screening question** (pain, bleeding, swelling, rapidly spreading rash), behind `SAFETY_QUESTION_ENABLED`. | CMP | Off | Phase 2 (built, off) |
 | O16 | **QR self-scan mode** (customer's own phone). Out of scope for Phases 0 to 7; the API is designed so a short-lived single-use token could open a customer session later. | Owner | Not built | After Phase 7 |

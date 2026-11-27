@@ -39,3 +39,6 @@ public/vendor/mediapipe/wasm/
 # Server-side data folders
 backups/
 import/
+
+# Release archives (scripts/make-release.ps1)
+releases/

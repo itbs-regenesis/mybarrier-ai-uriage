@@ -15,7 +15,10 @@ export const LIMITS = {
   writesPerAddress: { name: 'write', limit: 240, windowMs: 60_000 },
   consultationsPerAddress: { name: 'consult', limit: 200, windowMs: 60 * 60_000 },
   analyzePerAddress: { name: 'analyze', limit: 60, windowMs: 60_000 },
-  emailPerAddress: { name: 'email', limit: 60, windowMs: 60 * 60_000 },
+  // About 50 customers an hour from one address (one store's Wi-Fi): far above a real counter, but a
+  // script cannot drain the daily AI cap or the AI credit from one address in minutes (D095).
+  analyzeHourlyPerAddress: { name: 'analyze-hour', limit: 150, windowMs: 60 * 60_000 },
+  emailPerAddress: { name: 'email', limit: 30, windowMs: 60 * 60_000 },
   adminLoginPerAddress: { name: 'admin-login', limit: 10, windowMs: 15 * 60_000 },
   exportPerAddress: { name: 'export', limit: 30, windowMs: 60 * 60_000 },
 } as const satisfies Record<string, Limit>;

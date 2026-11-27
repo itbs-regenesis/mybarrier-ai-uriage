@@ -23,6 +23,11 @@ function escapeHtml(s: string): string {
   );
 }
 
+/** Replaces every email address in a text (for logs: an address is never stored or logged). */
+export function maskEmails(text: string): string {
+  return text.replace(/[^\s<>"'(),;:]+@[^\s<>"'(),;:]+/g, '[address]').slice(0, 300);
+}
+
 export function buildEmail(profile: Profile) {
   const p = profiles[profile];
   const lines = emailMessage.body.map((l) => l.replace('{profile}', `${p.badge}: ${p.headline}`));
@@ -93,7 +98,8 @@ export async function sendReport(consultationId: string, to: string, pdf: Buffer
         event: 'email.failed',
         provider: provider.name,
         ms: Date.now() - started,
-        error: err instanceof EmailSendError ? err.message : 'unknown',
+        // SMTP errors can quote the recipient ("550 <name@domain> rejected"): mask any address (D095).
+        error: err instanceof EmailSendError ? maskEmails(err.message) : 'unknown',
       },
       'email failed',
     );

@@ -533,6 +533,44 @@ describe('admin (single password)', () => {
   });
 });
 
+describe('attack payloads (D095)', () => {
+  const SQLI = "x' OR '1'='1'; DROP TABLE consultations;--";
+
+  it('treats SQL injection payloads as data or refuses them, never as SQL', async () => {
+    const before = await count('consultations');
+    expect(
+      (await client().req(`/api/consultations/${encodeURIComponent(SQLI)}/result`, { body: {} })).status,
+    ).toBe(404);
+    const { c, id } = await completed([1, 2, 1, 2, 1, 0]);
+    const r = await c.req(`/api/consultations/${id}/outcome`, {
+      body: outcomeBody({ notes: SQLI }),
+      headers: { 'idempotency-key': uuidv7() },
+    });
+    expect(r.status, r.text).toBe(200);
+    const stored = await sql`select notes from outcomes where consultation_id = ${id}`;
+    expect(stored[0]!.notes).toBe(SQLI);
+    expect(await count('consultations')).toBe(before + 1);
+    const admin = client();
+    await admin.adminLogin();
+    expect((await admin.req(`/api/admin/summary?store=${encodeURIComponent(SQLI)}`)).status).toBe(400);
+    expect(
+      (await admin.req(`/api/admin/consultations/${encodeURIComponent(SQLI)}`, { method: 'DELETE' })).status,
+    ).toBe(404);
+  });
+
+  it('refuses email header injection and a forged admin cookie', async () => {
+    const { c, id } = await completed();
+    const r = await c.req(`/api/consultations/${id}/email`, {
+      form: emailForm({ email: 'a@contoh.co.id' + String.fromCharCode(13, 10) + 'Bcc: korban@contoh.co.id' }),
+    });
+    expect(r.status).toBe(400);
+    const forged = await fetch(`${BASE}/api/admin/summary`, {
+      headers: { cookie: `sb_admin=${Date.now() + 3600_000}.forged-signature` },
+    });
+    expect(forged.status).toBe(401);
+  });
+});
+
 describe('pages and headers', () => {
   it('serves the analysis at the root without login, with strict security headers', async () => {
     const res = await fetch(`${BASE}/`);

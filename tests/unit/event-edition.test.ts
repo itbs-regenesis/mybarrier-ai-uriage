@@ -82,9 +82,36 @@ describe('admin token (no user accounts, D068)', () => {
     expect(a.verifyAdminToken('9999999999999.forged', 0)).toBe(false);
     expect(a.verifyAdminToken(undefined)).toBe(false);
   });
+
+  it('logs every session out when the admin password changes (D095)', async () => {
+    const { resetEnvCacheForTests } = await import('@/server/env');
+    const a = await import('@/server/auth/admin');
+    const before = process.env.ADMIN_PASSWORD;
+    resetEnvCacheForTests();
+    const { token } = a.issueAdminToken(1_000_000_000_000);
+    expect(a.verifyAdminToken(token, 1_000_000_000_000 + 1000)).toBe(true);
+    process.env.ADMIN_PASSWORD = 'a-new-long-admin-password';
+    resetEnvCacheForTests();
+    try {
+      expect(a.verifyAdminToken(token, 1_000_000_000_000 + 1000)).toBe(false);
+    } finally {
+      process.env.ADMIN_PASSWORD = before;
+      resetEnvCacheForTests();
+    }
+  });
 });
 
 describe('email report', () => {
+  it('masks email addresses in provider errors before they reach a log (D095)', async () => {
+    const { maskEmails } = await import('@/server/services/email');
+    expect(maskEmails('550 5.1.1 <budi.santoso@example.co.id>: Recipient address rejected')).toBe(
+      '550 5.1.1 <[address]>: Recipient address rejected',
+    );
+    expect(maskEmails('Invalid login: 535 Authentication failed')).toBe(
+      'Invalid login: 535 Authentication failed',
+    );
+  });
+
   it('recognises a PDF by its magic bytes', async () => {
     const { isPdf } = await import('@/server/services/email');
     expect(isPdf(Buffer.from('%PDF-1.7\n...'))).toBe(true);

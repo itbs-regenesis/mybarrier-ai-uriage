@@ -29,16 +29,24 @@ export function checkAdminPassword(password: string): boolean {
   return equal(sign(`pw:${password}`), sign(`pw:${env().ADMIN_PASSWORD}`));
 }
 
+/**
+ * The session MAC covers the current password, so changing ADMIN_PASSWORD (or APP_SECRET) logs every
+ * open admin session out at once (D095).
+ */
+function sessionMac(exp: string): string {
+  return sign(`session:${exp}:${env().ADMIN_PASSWORD}`);
+}
+
 export function issueAdminToken(now = Date.now()): { token: string; expires: Date } {
   const exp = now + env().ADMIN_SESSION_HOURS * 3600_000;
-  return { token: `${exp}.${sign(String(exp))}`, expires: new Date(exp) };
+  return { token: `${exp}.${sessionMac(String(exp))}`, expires: new Date(exp) };
 }
 
 export function verifyAdminToken(token: string | undefined | null, now = Date.now()): boolean {
   if (!token || !adminEnabled()) return false;
   const [exp, mac] = token.split('.');
   if (!exp || !mac || !/^\d{13}$/.test(exp) || Number(exp) < now) return false;
-  return equal(mac, sign(exp));
+  return equal(mac, sessionMac(exp));
 }
 
 export function adminCookieOptions(expires: Date) {

@@ -103,6 +103,10 @@ export function env(): Env {
   if (e.EMAIL_PROVIDER === 'resend' && !e.RESEND_API_KEY)
     throw new Error('EMAIL_PROVIDER=resend requires RESEND_API_KEY');
   if (e.EMAIL_PROVIDER === 'smtp' && !e.SMTP_HOST) throw new Error('EMAIL_PROVIDER=smtp requires SMTP_HOST');
+  // A live HTTPS deployment needs a strong admin password (D095); local and test runs are exempt.
+  if (e.APP_URL.startsWith('https://') && e.ADMIN_PASSWORD.length > 0 && e.ADMIN_PASSWORD.length < 12) {
+    throw new Error('ADMIN_PASSWORD must be at least 12 characters on an https deployment');
+  }
   if (e.PHOTO_STORAGE_ENABLED) {
     throw new Error(
       'PHOTO_STORAGE_ENABLED is a disabled stub: storing photos needs a new consent and legal review',

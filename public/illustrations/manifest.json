@@ -1,0 +1,38 @@
+{
+  "q1-tight": {
+    "file": "/illustrations/q1-tight.svg",
+    "bytes": 1365
+  },
+  "q2-redness": {
+    "file": "/illustrations/q2-redness.svg",
+    "bytes": 1171
+  },
+  "q3-sting": {
+    "file": "/illustrations/q3-sting.svg",
+    "bytes": 1266
+  },
+  "q4-flaking": {
+    "file": "/illustrations/q4-flaking.svg",
+    "bytes": 1270
+  },
+  "q5-stress": {
+    "file": "/illustrations/q5-stress.svg",
+    "bytes": 1511
+  },
+  "q6-concern": {
+    "file": "/illustrations/q6-concern.svg",
+    "bytes": 1130
+  },
+  "profile-stable": {
+    "file": "/illustrations/profile-stable.svg",
+    "bytes": 2025
+  },
+  "profile-stressed": {
+    "file": "/illustrations/profile-stressed.svg",
+    "bytes": 2002
+  },
+  "profile-fragile": {
+    "file": "/illustrations/profile-fragile.svg",
+    "bytes": 2061
+  }
+}

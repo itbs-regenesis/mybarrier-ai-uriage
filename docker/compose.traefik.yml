@@ -1,0 +1,52 @@
+# Front door on the regenesis2 server: share the vendor's Traefik that already owns ports 80 and 443
+# (DECISIONS.md D097). Modelled on Tractivity's docker/compose.traefik.yml (its decisions D123 and D124).
+#
+# Use it on every Compose command together with the main file:
+#   sudo docker compose -p skinbarrier -f docker-compose.yml -f docker/compose.traefik.yml --env-file .env ...
+# with these values in .env:
+#   COMPOSE_PROFILES=              (empty: no Caddy and no tunnel from docker-compose.yml)
+#   TRUSTED_PROXY=caddy            (the app reads the first X-Forwarded-For entry; see docs/DEPLOY.md)
+#   DOMAIN=<subdomain>             (an A record to this server; must equal the host in APP_URL)
+#
+# What it does: only the app container joins the shared network app_e2e. That network belongs to the
+# vendor's stack, so it is declared external here and this stack never creates or removes it. The
+# database, the backup and the tools stay on this stack's private default network, and the database port
+# is never published. Every Traefik name starts with "skinbarrier", so nothing collides with the routers,
+# services or middlewares of the vendor's stack or of Tractivity. The names match the Traefik on this
+# server: entrypoints http and https, certificate resolver lets.
+services:
+  app:
+    # This server runs Docker as a snap. Its AppArmor profile (snap.docker.dockerd) cannot hand a
+    # container over to docker-default when no-new-privileges is set, so the start fails with
+    # "exec /sbin/docker-init: operation not permitted". Drop only that option; the rest of the hardening
+    # in docker-compose.yml stays (non-root user, all capabilities dropped, memory, CPU and process
+    # limits, and the AppArmor profile docker-default itself). Same finding as Tractivity D124.
+    security_opt: !reset []
+    # Localhost only, for health checks from the server itself. Traefik reaches the app over app_e2e.
+    ports: !override
+      - '127.0.0.1:${APP_PORT:-3100}:3000'
+    networks:
+      default: {}
+      app_e2e:
+        aliases:
+          - skinbarrier-web
+    labels:
+      traefik.enable: 'true'
+      traefik.docker.network: app_e2e
+      # HTTPS router with a certificate from the resolver of that Traefik
+      traefik.http.routers.skinbarrier.rule: 'Host(`${DOMAIN:?set DOMAIN in .env}`)'
+      traefik.http.routers.skinbarrier.entrypoints: https
+      traefik.http.routers.skinbarrier.tls: 'true'
+      traefik.http.routers.skinbarrier.tls.certresolver: lets
+      traefik.http.routers.skinbarrier.service: skinbarrier
+      traefik.http.services.skinbarrier.loadbalancer.server.port: '3000'
+      # Plain HTTP only redirects to HTTPS (Traefik answers the ACME HTTP challenge before any router)
+      traefik.http.routers.skinbarrier-http.rule: 'Host(`${DOMAIN:?set DOMAIN in .env}`)'
+      traefik.http.routers.skinbarrier-http.entrypoints: http
+      traefik.http.routers.skinbarrier-http.middlewares: skinbarrier-https
+      traefik.http.middlewares.skinbarrier-https.redirectscheme.scheme: https
+      traefik.http.middlewares.skinbarrier-https.redirectscheme.permanent: 'true'
+
+networks:
+  app_e2e:
+    external: true

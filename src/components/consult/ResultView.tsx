@@ -15,6 +15,7 @@ import { useCountUp, useReveal, useTilt } from '@/lib/effects';
 import { REGION_COLOR, simulatedMarkerCount } from '@/lib/overlay';
 import { Illustration } from '../Illustration';
 import { PhotoOverlay } from '../PhotoOverlay';
+import { ProductBottle } from '../ProductBottle';
 
 export type ProductInfo = { key: string; name: string; description: string; image: string };
 
@@ -175,7 +176,7 @@ export function ResultView({ docRef, ...p }: Props) {
           <img src={prod.image} alt="" />
         ) : (
           <span className="ph" aria-hidden="true">
-            ✦
+            <ProductBottle step={s.step} />
           </span>
         )}
         <div>
@@ -209,59 +210,31 @@ export function ResultView({ docRef, ...p }: Props) {
         )}
 
         {photoAngles.length > 0 && (
-          <section className="panel reveal" data-pdf-section aria-labelledby="face-h">
-            <div className="panel-head">
-              <h2 id="face-h">
-                <Icon d={ICONS.face} />
-                {copy.result.faceTitle}
-              </h2>
-              <label className="toggle" data-no-export="true">
-                <input
-                  type="checkbox"
-                  checked={showOverlay}
-                  onChange={(e) => setShowOverlay(e.target.checked)}
-                  data-testid="overlay-toggle"
-                />
-                <span className="toggle-ui" aria-hidden="true" />
-                {copy.result.overlayToggle}
-              </label>
-            </div>
-            <p className="panel-intro">{copy.result.faceIntro}</p>
-            {simulated && (
-              <p className="notice sim-notice" role="note" data-testid="simulation-notice">
-                <b>{copy.result.simulationTitle}.</b> {copy.result.simulationBody}
-              </p>
-            )}
-            <ul className="mark-legend" aria-label="Keterangan anotasi">
-              {(
-                [
-                  ['forehead', copy.result.legendGroups.forehead],
-                  ['left_cheek', copy.result.legendGroups.cheeks],
-                  ['under_eye_left', copy.result.legendGroups.underEye],
-                  ['nose', copy.result.legendGroups.nose],
-                  ['perioral', copy.result.legendGroups.perioral],
-                  ['chin', copy.result.legendGroups.chin],
-                ] as const
-              ).map(([key, label]) => (
-                <li key={key}>
-                  <span
-                    className="lg lg-region"
-                    style={{ ['--c' as string]: REGION_COLOR[key] }}
-                    aria-hidden="true"
+          <section className="panel reveal" aria-labelledby="face-h">
+            <div className="face-head" data-pdf-section>
+              <div className="panel-head">
+                <h2 id="face-h">
+                  <Icon d={ICONS.face} />
+                  {copy.result.faceTitle}
+                </h2>
+                <label className="toggle" data-no-export="true">
+                  <input
+                    type="checkbox"
+                    checked={showOverlay}
+                    onChange={(e) => setShowOverlay(e.target.checked)}
+                    data-testid="overlay-toggle"
                   />
-                  {label}
-                </li>
-              ))}
-              <li className="lg-sep" aria-hidden="true" />
-              <li>
-                <span className="lg lg-spot" aria-hidden="true" />
-                {copy.result.legendSpot}
-              </li>
-              <li>
-                <span className="lg lg-patch" aria-hidden="true" />
-                {copy.result.legendPatch}
-              </li>
-            </ul>
+                  <span className="toggle-ui" aria-hidden="true" />
+                  {copy.result.overlayToggle}
+                </label>
+              </div>
+              <p className="panel-intro">{copy.result.faceIntro}</p>
+              {simulated && (
+                <p className="notice sim-notice" role="note" data-testid="simulation-notice">
+                  <b>{copy.result.simulationTitle}.</b> {copy.result.simulationBody}
+                </p>
+              )}
+            </div>
             <div className="face-grid">
               {photoAngles.map((a) => {
                 const c = p.captures[a]!;
@@ -269,7 +242,7 @@ export function ResultView({ docRef, ...p }: Props) {
                 const mine = findings.filter((f) => f.angles.includes(a));
                 const usable = an?.usable && r.photo.used;
                 return (
-                  <article className="face-card" key={a} data-testid={`face-${a}`}>
+                  <article className="face-card" key={a} data-testid={`face-${a}`} data-pdf-section>
                     <PhotoOverlay
                       url={c.url}
                       width={c.width}
@@ -449,7 +422,11 @@ export function ResultView({ docRef, ...p }: Props) {
               return (
                 <div className="product" key={k} data-sku={k} style={{ ['--d' as string]: i }}>
                   <div className="product-img">
-                    <img src={prod.image} alt={prod.name} />
+                    {prod.image ? (
+                      <img src={prod.image} alt={prod.name} />
+                    ) : (
+                      <ProductBottle step={PRODUCT_STEP[k]} />
+                    )}
                   </div>
                   <span className="product-step">{copy.steps[PRODUCT_STEP[k]]}</span>
                   <strong>{prod.name}</strong>

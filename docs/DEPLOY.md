@@ -155,6 +155,7 @@ The PDF is made in the customer's browser and forwarded by the server. Choose on
 
 - **Resend** (simplest): create an account at resend.com, verify a sender domain (DNS records), create an API key, then set `EMAIL_PROVIDER=resend`, `RESEND_API_KEY=<key>`, and `EMAIL_FROM="URIAGE Skin Barrier Analysis <no-reply@your-verified-domain>"`.
 - **SMTP** (for example Google Workspace or Microsoft 365): set `EMAIL_PROVIDER=smtp`, `SMTP_HOST`, `SMTP_PORT` (587 with `SMTP_SECURE=false`, or 465 with `SMTP_SECURE=true`), `SMTP_USER`, `SMTP_PASS` (an app password), and `EMAIL_FROM` with that mailbox.
+- **SMTP on cPanel hosting** (company mailbox): in cPanel open Email Accounts, create a dedicated mailbox (for example `skincheck@company-domain`), then Connect Devices: "Secure SSL/TLS Settings" lists the outgoing server and port. Set `SMTP_HOST` to that server (usually `mail.company-domain`, or the hosting server name when the certificate does not cover `mail.`), `SMTP_PORT=465` with `SMTP_SECURE=true` (or 587 with `SMTP_SECURE=false`), `SMTP_USER` to the full address, `SMTP_PASS` to the mailbox password, and `EMAIL_FROM="URIAGE Skin Barrier Analysis <skincheck@company-domain>"`. In cPanel Email Deliverability, make sure SPF and DKIM show "Valid" so the PDF does not land in spam. Check the host's hourly sending limit (often 100 to 500 per hour); `EMAIL_DAILY_CAP` should stay below it.
 
 Apply with `docker compose --env-file .env up -d app`, then send one test email:
 

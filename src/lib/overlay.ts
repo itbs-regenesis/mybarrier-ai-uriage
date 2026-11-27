@@ -263,7 +263,8 @@ export function drawOverlay(ctx: CanvasRenderingContext2D, input: OverlayInput):
   }
 
   const r = badgeRadius(width);
-  const fontSize = Math.max(12, Math.round(r * 0.78));
+  // Labels must stay legible when the photo is shown at about half the page width (D092).
+  const fontSize = Math.max(13, Math.round(r * 0.86));
   const byNumber = new Map(mine.map((f) => [f.n, f]));
   for (const c of layoutCallouts(input)) {
     const f = byNumber.get(c.n);

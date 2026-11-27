@@ -89,8 +89,8 @@ describe('location boxes (D085)', () => {
     expect(JSON.stringify(observationJsonSchema())).toContain('"boxes"');
   });
 
-  it('prompt v2 is the active prompt and explains the locations', () => {
-    expect(PROMPT_VERSION).toBe('skin_observation.v2');
+  it('prompt v3 is the active prompt and explains the locations', () => {
+    expect(PROMPT_VERSION).toBe('skin_observation.v3');
     const text = readFileSync(`prompts/${PROMPT_VERSION}.md`, 'utf8');
     expect(text).toContain('[ymin, xmin, ymax, xmax]');
     expect(text).toContain('LOCATIONS');

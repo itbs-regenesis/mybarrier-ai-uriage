@@ -41,4 +41,4 @@ export class TransientProviderError extends Error {
 }
 
 /** v2 (D085): adds per-finding location boxes. v1 stays in prompts/ for the record. */
-export const PROMPT_VERSION = 'skin_observation.v2';
+export const PROMPT_VERSION = 'skin_observation.v3';

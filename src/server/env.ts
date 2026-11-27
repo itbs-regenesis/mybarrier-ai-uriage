@@ -25,7 +25,7 @@ const EnvSchema = z.object({
   AI_PROVIDER: z.enum(['mock', 'gemini']).default('mock'),
   GEMINI_API_KEY: z.string().optional(),
   GEMINI_MODEL: z.string().default('gemini-3.5-flash-lite'),
-  GEMINI_MEDIA_RESOLUTION: z.enum(['LOW', 'MEDIUM', 'HIGH']).default('MEDIUM'),
+  GEMINI_MEDIA_RESOLUTION: z.enum(['LOW', 'MEDIUM', 'HIGH']).default('HIGH'),
   GEMINI_THINKING_LEVEL: z.enum(['', 'MINIMAL', 'LOW', 'MEDIUM', 'HIGH']).default('LOW'),
   GEMINI_TEMPERATURE: z
     .string()
@@ -66,7 +66,11 @@ const EnvSchema = z.object({
   EMAIL_DAILY_CAP: num(300),
 
   CONSENT_APPROVED: bool,
-  PRIVACY_CONTACT: z.string().default('privasi@regenesis.example (placeholder)'),
+  /** Contact for privacy requests (owner, 2026-11-27): the PT Regenesis Indonesia website. */
+  PRIVACY_CONTACT: z
+    .string()
+    .optional()
+    .transform((v) => v?.trim() || 'regenesis.co.id'),
   RETENTION_MONTHS: num(24),
   INACTIVITY_TIMEOUT_SECONDS: num(90),
   SAFETY_QUESTION_ENABLED: bool,

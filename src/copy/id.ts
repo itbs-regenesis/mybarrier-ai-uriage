@@ -412,12 +412,12 @@ export const products: Record<ProductKey, { name: string; category: string; desc
   bariedermClean: {
     name: 'Bariéderm Cica Cleansing Gel',
     category: 'Cleanser',
-    description: 'Cleanser gel lembut dari rangkaian Bariéderm',
+    description: 'Gel pembersih lembut dari rangkaian Bariéderm',
   },
   depidermClean: {
     name: 'Dépiderm Cleansing Foam',
     category: 'Cleanser',
-    description: 'Cleanser foam dari rangkaian Dépiderm',
+    description: 'Foam pembersih dari rangkaian Dépiderm',
   },
   xemoseClean: {
     name: 'Xémose C8+ Cleansing Oil',
@@ -440,19 +440,7 @@ export const result = {
   scoreValue: '{score} dari 15',
   faceTitle: 'Analisis Wajah',
   faceIntro:
-    'AI mengamati tiga foto wajahmu area demi area dan menandai lokasi setiap temuan. Angka pada foto terhubung dengan catatan di bawahnya.',
-  legendArea: 'Area yang dinilai',
-  legendAreasTitle: 'Warna area',
-  legendGroups: {
-    forehead: 'Dahi',
-    cheeks: 'Pipi',
-    underEye: 'Bawah mata',
-    nose: 'Hidung',
-    perioral: 'Sekitar mulut',
-    chin: 'Dagu',
-  },
-  legendSpot: 'Titik temuan (jerawat, flek)',
-  legendPatch: 'Area temuan (kemerahan, kering, kilap)',
+    'AI mengamati tiga foto wajahmu area demi area dan menandai lokasi setiap temuan. Setiap angka pada foto terhubung dengan catatan bernomor yang sama.',
   located: '{count} lokasi ditandai di foto',
   locatedNone: 'Lokasi tidak cukup jelas untuk ditandai',
   simulationTitle: 'Mode simulasi',

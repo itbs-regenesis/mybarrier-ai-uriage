@@ -4,7 +4,7 @@ Context: Indonesian Personal Data Protection Law (UU PDP No. 27 of 2022). Facial
 
 ## 1. Roles
 
-- Controller: PT Regenesis Indonesia (contact from `PRIVACY_CONTACT`), in cooperation with URIAGE. **[LEGAL]** Confirm whether URIAGE is a joint controller or a recipient of aggregated reports only.
+- Controller: PT Regenesis Indonesia (contact from `PRIVACY_CONTACT`, default regenesis.co.id), in cooperation with URIAGE. **[LEGAL]** Confirm whether URIAGE is a joint controller or a recipient of aggregated reports only.
 - Processor for photo analysis: Google (Gemini API, Paid Services, Data Processing Addendum). Paid-tier prompts and responses are not used to improve Google products; they are logged for a limited period for abuse detection and may be stored transiently or cached in any country where Google operates (Gemini API Additional Terms, read 2026-11-26). **[LEGAL]** Cross-border transfer basis and DPA acceptance.
 - Hosting: the Regenesis server (self-hosted Docker).
 

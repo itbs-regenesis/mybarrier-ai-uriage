@@ -203,7 +203,7 @@ export function AiUsage() {
               {r
                 ? r.availability.available
                   ? 'Tersedia untuk DA.'
-                  : `Tidak tersedia (${r.availability.reason}).`
+                  : `Tidak tersedia: ${copy.admin.aiReason[r.availability.reason] ?? r.availability.reason}. Pelanggan otomatis mendapat hasil dari kuesioner.`
                 : ''}
             </span>
           </label>

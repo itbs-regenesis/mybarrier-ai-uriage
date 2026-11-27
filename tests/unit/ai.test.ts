@@ -195,11 +195,35 @@ describe('runAnalysis (retry and deadline rules)', () => {
     expect((await runAnalysis(provider(t), input, { deadlineMs: 5000, minRetryBudgetMs: 0 })).status).toBe(
       'ok',
     );
+    expect(t).toHaveBeenCalledTimes(2);
     const u = vi.fn().mockRejectedValue(new Error('boom'));
     expect((await runAnalysis(provider(u), input, { deadlineMs: 5000, minRetryBudgetMs: 0 })).status).toBe(
       'error',
     );
     expect(u).toHaveBeenCalledTimes(1);
+  });
+
+  it('waits before retrying a rate limit, within the deadline', async () => {
+    const t = vi
+      .fn()
+      .mockRejectedValueOnce(new TransientProviderError('429'))
+      .mockResolvedValueOnce({ rawText: ok, usage });
+    const t0 = Date.now();
+    const r = await runAnalysis(provider(t), input, {
+      deadlineMs: 5000,
+      minRetryBudgetMs: 0,
+      retryDelayMs: 200,
+    });
+    expect(r.status).toBe('ok');
+    expect(Date.now() - t0).toBeGreaterThanOrEqual(180);
+    // No room left for a pause: the retry still runs, at once.
+    const q = vi
+      .fn()
+      .mockRejectedValueOnce(new TransientProviderError('429'))
+      .mockResolvedValueOnce({ rawText: ok, usage });
+    const t1 = Date.now();
+    await runAnalysis(provider(q), input, { deadlineMs: 5000, minRetryBudgetMs: 5000, retryDelayMs: 2000 });
+    expect(Date.now() - t1).toBeLessThan(150);
   });
 
   it('stops at the hard deadline (timeout) without retrying', async () => {

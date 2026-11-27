@@ -669,6 +669,11 @@ export const admin = {
   active: 'Aktif',
   inactive: 'Nonaktif',
   aiEnabled: 'Analisis foto AI aktif (kill switch)',
+  aiReason: {
+    disabled: 'dimatikan lewat kill switch',
+    daily_cap: 'batas panggilan harian AI_DAILY_CALL_CAP tercapai, aktif lagi pukul 00.00 WIB',
+    budget: 'anggaran bulanan AI_MONTHLY_BUDGET_USD tercapai, aktif lagi tanggal 1',
+  } as Record<string, string>,
   deleteById: 'ID analisis (lihat kolom ID di Ringkasan)',
   deleteConfirm: 'Hapus data analisis ini',
   deleted: 'Data analisis telah dihapus dan persetujuan ditandai ditarik.',

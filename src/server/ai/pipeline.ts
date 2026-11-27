@@ -65,15 +65,24 @@ export type PipelineResult = {
 export async function runAnalysis(
   provider: SkinVisionProvider,
   input: Omit<AnalyzeInput, 'signal'> & { angle: Angle },
-  opts: { deadlineMs: number; minRetryBudgetMs?: number; now?: () => number },
+  opts: { deadlineMs: number; minRetryBudgetMs?: number; retryDelayMs?: number; now?: () => number },
 ): Promise<PipelineResult> {
   const now = opts.now ?? Date.now;
   const start = now();
   const attempts: AttemptLog[] = [];
   const zero: TokenUsage = { inputTokens: 0, outputTokens: 0, thinkingTokens: 0 };
+  const minRetryBudget = opts.minRetryBudgetMs ?? 4000;
+  let backoff = false;
   for (let attempt = 0; attempt < 2; attempt++) {
+    if (backoff) {
+      // A rate limit (429) or server error at the provider: wait briefly before the one retry, without
+      // eating into the time the retry itself needs (D094).
+      const room = opts.deadlineMs - (now() - start) - minRetryBudget;
+      const wait = Math.min(opts.retryDelayMs ?? 1500, room);
+      if (wait > 0) await new Promise((r) => setTimeout(r, wait));
+    }
     const remaining = opts.deadlineMs - (now() - start);
-    if (attempt > 0 && remaining < (opts.minRetryBudgetMs ?? 4000)) break;
+    if (attempt > 0 && remaining < minRetryBudget) break;
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), Math.max(1, remaining));
     const t0 = now();
@@ -92,6 +101,7 @@ export async function runAnalysis(
       attempts.push({ status: aborted ? 'timeout' : 'error', usage: zero, latencyMs: now() - t0 });
       if (aborted) break;
       if (!(err instanceof TransientProviderError)) break;
+      backoff = true;
     } finally {
       clearTimeout(timer);
     }

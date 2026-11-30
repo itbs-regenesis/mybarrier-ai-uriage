@@ -32,7 +32,7 @@ Status values: **Done**, **Partly**, **Open**.
 | N3 | Restore drill once before the event | Owner | Open | `docs/DEPLOY.md` section 9 | No |
 | N4 | DA runbook (`docs/RUNBOOK_DA.md`) handed out and one practice consultation per DA | Owner, DA | Open | | No |
 | N5 | A named person on call during the four event days, with the admin password, server access, and the kill switch | Owner | Open | | No |
-| N6 | Cleanser packshots `product-bariederm-clean.png`, `product-depiderm-clean.png`, `product-xemose-clean.png` (a bottle illustration shows until then) | Brand | Open | O31; add to `public/assets`, release, run the seed | No |
+| N6 | Packshots for the three cleansers, Hyséac Serum, and the two Bariésun sunscreens | Brand | Done 2026-11-30 | D109; the `migrate` service seeds the image paths on update | No |
 | N7 | After day 1: compare the cost in Admin > Penggunaan AI with the Google billing page, and adjust the prices or caps | Owner | Open | D096 | No |
 | N8 | DA notes field: keep or remove (personal data risk) | Legal, CMP | Open | O25; kept, with an on-screen instruction | No |
 

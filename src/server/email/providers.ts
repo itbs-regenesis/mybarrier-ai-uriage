@@ -83,9 +83,14 @@ class SmtpEmailProvider implements EmailProvider {
   }
   async send(m: OutgoingEmail): Promise<void> {
     try {
+      const login = env().SMTP_USER;
       await this.transport.sendMail({
         from: this.from,
         to: m.to,
+        // The envelope sender is the mailbox we log in with (D106): cPanel (Exim) verifies the envelope
+        // sender and refuses with "550 Sender verify failed" when EMAIL_FROM names an address that has
+        // no mailbox. The visible From header stays EMAIL_FROM.
+        ...(login.includes('@') ? { envelope: { from: login, to: m.to } } : {}),
         replyTo: this.replyTo || undefined,
         subject: m.subject,
         html: m.html,

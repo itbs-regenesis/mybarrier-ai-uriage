@@ -23,9 +23,21 @@ function escapeHtml(s: string): string {
   );
 }
 
-/** Replaces every email address in a text (for logs: an address is never stored or logged). */
-export function maskEmails(text: string): string {
-  return text.replace(/[^\s<>"'(),;:]+@[^\s<>"'(),;:]+/g, '[address]').slice(0, 300);
+/**
+ * Replaces every email address in a text (for logs: a customer address is never stored or logged).
+ * Our own sender addresses (`keep`) stay readable, so a sender problem can be diagnosed (D106).
+ */
+export function maskEmails(text: string, keep: readonly string[] = []): string {
+  const own = new Set(keep.map((k) => k.trim().toLowerCase()).filter(Boolean));
+  return text
+    .replace(/[^\s<>"'(),;:]+@[^\s<>"'(),;:]+/g, (a) => (own.has(a.toLowerCase()) ? a : '[address]'))
+    .slice(0, 300);
+}
+
+/** The address part of EMAIL_FROM ("Name <a@b>" or "a@b"). */
+function senderAddress(from: string): string {
+  const m = /<([^<>]+)>/.exec(from);
+  return (m ? m[1]! : from).replace(/["']/g, '').trim();
 }
 
 export function buildEmail(profile: Profile) {
@@ -99,7 +111,10 @@ export async function sendReport(consultationId: string, to: string, pdf: Buffer
         provider: provider.name,
         ms: Date.now() - started,
         // SMTP errors can quote the recipient ("550 <name@domain> rejected"): mask any address (D095).
-        error: err instanceof EmailSendError ? maskEmails(err.message) : 'unknown',
+        error:
+          err instanceof EmailSendError
+            ? maskEmails(err.message, [senderAddress(e.EMAIL_FROM), e.SMTP_USER])
+            : 'unknown',
       },
       'email failed',
     );

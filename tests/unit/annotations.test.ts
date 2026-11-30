@@ -89,13 +89,14 @@ describe('location boxes (D085)', () => {
     expect(JSON.stringify(observationJsonSchema())).toContain('"boxes"');
   });
 
-  it('prompt v5 is the active prompt, explains the locations, bans diagnostic words, and asks for every instance', () => {
-    expect(PROMPT_VERSION).toBe('skin_observation.v5');
+  it('prompt v6 is the active prompt, explains the locations, bans diagnostic words, and asks for every instance', () => {
+    expect(PROMPT_VERSION).toBe('skin_observation.v6');
     const text = readFileSync(`prompts/${PROMPT_VERSION}.md`, 'utf8');
     expect(text).toContain('[ymin, xmin, ymax, xmax]');
     expect(text).toContain('LOCATIONS');
     expect(text).toContain('Words never to use');
     expect(text).toContain('Report EVERY visible instance');
+    expect(text).toContain('examine the near cheek');
   });
 });
 

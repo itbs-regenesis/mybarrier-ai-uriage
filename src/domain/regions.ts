@@ -34,8 +34,10 @@ export const REGIONS_BY_ANGLE: Record<Angle, readonly RegionKey[]> = {
     'under_eye_left',
     'under_eye_right',
   ],
-  left: ['left_cheek', 'under_eye_left'],
-  right: ['right_cheek', 'under_eye_right'],
+  // A side photo also shows the forehead, nose, chin, and the skin around the mouth (D107); only the
+  // far cheek and the far under-eye are hidden. A region still counts only when the model marks it visible.
+  left: ['forehead', 'left_cheek', 'nose', 'chin', 'perioral', 'under_eye_left'],
+  right: ['forehead', 'right_cheek', 'nose', 'chin', 'perioral', 'under_eye_right'],
 };
 
 export type Pt = { x: number; y: number };

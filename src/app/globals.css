@@ -3664,3 +3664,38 @@ footer.site {
     padding-bottom: 8px;
   }
 }
+
+/* ---------- Lighter hover (D108) ----------
+ * The pointer-following gradient border (a masked pseudo-element) and the spotlight on large cards were
+ * repainted on every frame while scrolling under a resting mouse. Now: a spotlight on the choices only,
+ * a plain border colour and a soft shadow on hover, and no hover at all while the page scrolls. */
+.consent-items li::before,
+.face-card::before,
+.product::before,
+.next-list li::before,
+.signal-list li::before,
+.panel::before,
+.answer::after,
+.check::after,
+.consent-items li::after,
+.face-card::after,
+.product::after,
+.choice-pair button::after,
+.next-list li::after {
+  content: none;
+}
+@media (hover: hover) {
+  .answer:hover,
+  .check:hover,
+  .choice-pair button:hover {
+    border-color: var(--blue2);
+    box-shadow: 0 8px 20px rgba(0, 84, 184, 0.12);
+  }
+  .face-card:hover,
+  .product:hover {
+    box-shadow: 0 12px 28px rgba(0, 58, 140, 0.12);
+  }
+  .is-scrolling body {
+    pointer-events: none;
+  }
+}

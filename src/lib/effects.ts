@@ -125,9 +125,8 @@ export function useCountUp(target: number, ms = 1100): number {
   return v;
 }
 
-/** Elements that get the pointer spotlight and the gradient border on hover (CSS `.fx` rules). */
-export const FX_SELECTOR =
-  '.answer, .check, .consent-items li, .face-card, .product, .choice-pair button, .next-list li, .signal-list li, .panel';
+/** Elements that get the pointer spotlight on hover: the choices only, since D108 (lighter scrolling). */
+export const FX_SELECTOR = '.answer, .check, .choice-pair button';
 /** Elements that show a ripple where they are pressed (mouse and touch). */
 export const RIPPLE_SELECTOR =
   '.btn:not([disabled]), .answer, .check, .choice-pair button, .quick-chips button:not([disabled]), .reward-chips button, .stepper button:not([disabled])';
@@ -141,7 +140,10 @@ export function usePremiumEffects(): void {
   useEffect(() => {
     // Light and press feedback stay on in reduced-motion mode: nothing here moves content (D082).
     let frame = 0;
+    let scrollTimer: ReturnType<typeof setTimeout> | undefined;
+    const root = document.documentElement;
     const move = (e: PointerEvent) => {
+      if (e.pointerType === 'touch' || root.classList.contains('is-scrolling')) return;
       const el = (e.target as Element | null)?.closest<HTMLElement>(FX_SELECTOR);
       if (!el) return;
       cancelAnimationFrame(frame);
@@ -166,13 +168,22 @@ export function usePremiumEffects(): void {
       dot.addEventListener('animationend', () => dot.remove(), { once: true });
       setTimeout(() => dot.remove(), 1200);
     };
-    const scroll = () => document.documentElement.classList.toggle('is-scrolled', window.scrollY > 8);
+    const scroll = () => {
+      root.classList.toggle('is-scrolled', window.scrollY > 8);
+      // While the page scrolls, hover effects pause (CSS `.is-scrolling`), so cards passing under a
+      // resting mouse are not repainted on every frame (D108).
+      if (!root.classList.contains('is-scrolling')) root.classList.add('is-scrolling');
+      clearTimeout(scrollTimer);
+      scrollTimer = setTimeout(() => root.classList.remove('is-scrolling'), 160);
+    };
     document.addEventListener('pointermove', move, { passive: true });
     document.addEventListener('pointerdown', press, { passive: true });
     window.addEventListener('scroll', scroll, { passive: true });
     scroll();
     return () => {
       cancelAnimationFrame(frame);
+      clearTimeout(scrollTimer);
+      root.classList.remove('is-scrolling');
       document.removeEventListener('pointermove', move);
       document.removeEventListener('pointerdown', press);
       window.removeEventListener('scroll', scroll);

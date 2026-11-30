@@ -36,8 +36,8 @@ const VISIBLE: Record<Angle, RegionKey[]> = {
     'under_eye_left',
     'under_eye_right',
   ],
-  left: ['left_cheek', 'under_eye_left', 'forehead', 'chin'],
-  right: ['right_cheek', 'under_eye_right', 'forehead', 'chin'],
+  left: ['left_cheek', 'under_eye_left', 'forehead', 'nose', 'chin', 'perioral'],
+  right: ['right_cheek', 'under_eye_right', 'forehead', 'nose', 'chin', 'perioral'],
 };
 
 const ALL_REGIONS: RegionKey[] = [

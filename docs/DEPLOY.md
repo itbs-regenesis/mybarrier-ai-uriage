@@ -323,6 +323,7 @@ Cron example in the root crontab (`sudo crontab -e`), 03:00 on the first day of 
 | "Koneksi internet terputus" or "Sebentar, ada kendala" | The tablet lost internet, or the app is not reachable (`/api/health`); fix and tap "Coba Lagi" |
 | "Mode simulasi" on the result | `AI_PROVIDER` is still `mock`; enable Gemini (section 11) |
 | Email not arriving | `EMAIL_PROVIDER` still `mock`, SPF or DKIM not valid, or the mail is in spam; run the test email and check `sbdc logs app` for `email.failed` |
+| `email.failed` with "550 Sender verify failed" | The address in `EMAIL_FROM` has no mailbox. Since D106 the envelope sender is `SMTP_USER`, so this should not recur; best practice is to use the same address in `EMAIL_FROM` and `SMTP_USER` (or create that address as a mailbox in cPanel) |
 | Admin page says it is not enabled | `ADMIN_PASSWORD` is empty in `.env` |
 | Camera does not start | The site must be HTTPS; check the browser camera permission |
 

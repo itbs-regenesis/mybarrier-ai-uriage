@@ -107,6 +107,12 @@ describe('email report', () => {
     expect(maskEmails('550 5.1.1 <budi.santoso@example.co.id>: Recipient address rejected')).toBe(
       '550 5.1.1 <[address]>: Recipient address rejected',
     );
+    // Our own sender stays readable; the customer does not (D106).
+    expect(
+      maskEmails('550-Verification failed for <no-reply@contoh.co.id> to <budi@contoh.co.id>', [
+        'No-Reply@contoh.co.id',
+      ]),
+    ).toBe('550-Verification failed for <no-reply@contoh.co.id> to <[address]>');
     expect(maskEmails('Invalid login: 535 Authentication failed')).toBe(
       'Invalid login: 535 Authentication failed',
     );

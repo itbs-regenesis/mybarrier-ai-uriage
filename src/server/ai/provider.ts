@@ -43,6 +43,7 @@ export class TransientProviderError extends Error {
 /**
  * v2 (D085): per-finding location boxes. v3 (D092): skin-only and type rules. v4 (D093): banned words and
  * positive notes for clean regions. v5 (D102): thorough scan, every instance with its own box, mild
- * findings included. Older versions stay in prompts/ for the record.
+ * findings included. v6 (D107): side photos assess every visible region, the near cheek with extra care.
+ * Older versions stay in prompts/ for the record.
  */
-export const PROMPT_VERSION = 'skin_observation.v5';
+export const PROMPT_VERSION = 'skin_observation.v6';

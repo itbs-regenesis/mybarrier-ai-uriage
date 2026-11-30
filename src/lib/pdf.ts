@@ -18,11 +18,59 @@ function within<T>(p: Promise<T>, ms: number, fallback: T): Promise<T> {
   return Promise.race([p, new Promise<T>((r) => setTimeout(() => r(fallback), ms))]);
 }
 
-async function renderSection(el: HTMLElement, fontEmbedCSS: string): Promise<Rendered> {
-  const { toJpeg } = await import('html-to-image');
+type BrandedNavigator = Navigator & { userAgentData?: unknown };
+
+/** WebKit (Safari and every iPhone browser): no User-Agent Client Hints, an AppleWebKit user agent. */
+function isWebKit(): boolean {
+  return !(navigator as BrandedNavigator).userAgentData && /AppleWebKit/i.test(navigator.userAgent);
+}
+
+function blobToDataUrl(b: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const r = new FileReader();
+    r.onload = () => resolve(String(r.result));
+    r.onerror = () => reject(r.error);
+    r.readAsDataURL(b);
+  });
+}
+
+/**
+ * Makes every picture of the result self-contained and decoded before the capture (D104): each <img>
+ * gets its bytes as a data URL and is decoded, so html-to-image never has to fetch it while drawing.
+ * WebKit draws the capture before late images are decoded, which dropped packshots and photos from the
+ * emailed PDF on iPhones. Returns a function that restores the original sources.
+ */
+async function inlineImages(root: HTMLElement): Promise<() => void> {
+  const imgs = [...root.querySelectorAll<HTMLImageElement>('[data-pdf-section] img')];
+  const restore: (() => void)[] = [];
+  await Promise.all(
+    imgs.map(async (img) => {
+      const src = img.currentSrc || img.src;
+      if (!src) return;
+      try {
+        if (!src.startsWith('data:')) {
+          const data = await blobToDataUrl(await (await fetch(src)).blob());
+          const original = img.getAttribute('src');
+          img.removeAttribute('srcset');
+          img.src = data;
+          restore.push(() => {
+            if (original !== null) img.setAttribute('src', original);
+          });
+        }
+        await img.decode();
+      } catch {
+        // A picture that cannot be read stays as it is; the capture still goes ahead.
+      }
+    }),
+  );
+  return () => restore.forEach((r) => r());
+}
+
+async function renderSection(el: HTMLElement, fontEmbedCSS: string, warmUp: boolean): Promise<Rendered> {
+  const { toJpeg, toCanvas } = await import('html-to-image');
   const w = el.offsetWidth;
   const h = el.offsetHeight;
-  const dataUrl = await toJpeg(el, {
+  const options = {
     // Web fonts are embedded once for all sections (embedding them per section is slow on tablets).
     fontEmbedCSS,
     skipFonts: !fontEmbedCSS,
@@ -30,8 +78,12 @@ async function renderSection(el: HTMLElement, fontEmbedCSS: string): Promise<Ren
     pixelRatio: Math.min(2, 1400 / Math.max(w, 1)),
     backgroundColor: '#ffffff',
     cacheBust: false,
-    filter: (n) => !(n instanceof HTMLElement && n.dataset.noExport === 'true'),
-  });
+    filter: (n: Node) => !(n instanceof HTMLElement && n.dataset.noExport === 'true'),
+  };
+  // WebKit decodes the pictures inside the capture's SVG on the first draw only after drawing it: one
+  // throw-away draw first makes the real one complete (D104).
+  if (warmUp) await toCanvas(el, { ...options, pixelRatio: 0.5 }).catch(() => null);
+  const dataUrl = await toJpeg(el, options);
   const bytes = await (await fetch(dataUrl)).arrayBuffer();
   return { bytes, w, h };
 }
@@ -45,6 +97,7 @@ export async function buildAnalysisPdf(
   // Reveal animations must not leave sections half transparent in the capture.
   root.classList.add('pdf-capture');
   const rendered: Rendered[] = [];
+  const restoreImages = await within(inlineImages(root), 15000, () => {});
   try {
     const { getFontEmbedCSS } = await import('html-to-image');
     const fontEmbedCSS = await within(
@@ -52,8 +105,10 @@ export async function buildAnalysisPdf(
       8000,
       '',
     );
-    for (const s of sections) rendered.push(await renderSection(s, fontEmbedCSS));
+    const warmUp = isWebKit();
+    for (const s of sections) rendered.push(await renderSection(s, fontEmbedCSS, warmUp));
   } finally {
+    restoreImages();
     root.classList.remove('pdf-capture');
   }
 

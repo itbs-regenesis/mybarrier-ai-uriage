@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import * as copy from '@/copy/id';
 import { fill } from '@/copy/id';
@@ -120,8 +120,13 @@ export function ConsultationApp(props: ConsultationProps) {
       setS(stateRef.current);
       return;
     }
-    // A new screen: cross-fade with depth (View Transitions). The callback commits the latest state.
-    withViewTransition(() => flushSync(() => setS(stateRef.current)));
+    // A new screen: a short cross-fade (D103). The callback commits the latest state and jumps to the top
+    // at once, so the new screen is captured and shown from its top; a smooth scroll running during the
+    // fade made the screen jump twice.
+    withViewTransition(() => {
+      flushSync(() => setS(stateRef.current));
+      window.scrollTo(0, 0);
+    });
   }, []);
   const productMap = useMemo(
     () => Object.fromEntries(props.products.map((p) => [p.key, p])),
@@ -146,10 +151,6 @@ export function ConsultationApp(props: ConsultationProps) {
     strict ? props.config.inactivitySeconds : props.config.inactivitySeconds * 2,
     wipe,
   );
-
-  useEffect(() => {
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  }, [s.step, s.qIndex]);
 
   /** A lost connection (as opposed to an error answered by the server). */
   const isNetworkError = (e: unknown) =>

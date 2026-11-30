@@ -16,6 +16,8 @@ export function useTilt<T extends HTMLElement>(maxDeg = 6): RefObject<T | null> 
     if (!el || prefersReducedMotion()) return;
     let frame = 0;
     const move = (e: PointerEvent) => {
+      // Touch has no hover: a tap would leave the card tilted (D105). Mouse and pen only.
+      if (e.pointerType === 'touch') return;
       const r = el.getBoundingClientRect();
       const x = (e.clientX - r.left) / r.width - 0.5;
       const y = (e.clientY - r.top) / r.height - 0.5;
@@ -51,6 +53,8 @@ export function useParallax<T extends HTMLElement>(): RefObject<T | null> {
     if (!el || prefersReducedMotion()) return;
     let frame = 0;
     const move = (e: PointerEvent) => {
+      // Touch has no hover: a tap left the hero art shifted off centre on phones (D105). Mouse and pen only.
+      if (e.pointerType === 'touch') return;
       const r = el.getBoundingClientRect();
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(() => {
@@ -58,10 +62,17 @@ export function useParallax<T extends HTMLElement>(): RefObject<T | null> {
         el.style.setProperty('--py', (((e.clientY - r.top) / r.height) * 2 - 1).toFixed(3));
       });
     };
+    const leave = () => {
+      cancelAnimationFrame(frame);
+      el.style.setProperty('--px', '0');
+      el.style.setProperty('--py', '0');
+    };
     el.addEventListener('pointermove', move);
+    el.addEventListener('pointerleave', leave);
     return () => {
       cancelAnimationFrame(frame);
       el.removeEventListener('pointermove', move);
+      el.removeEventListener('pointerleave', leave);
     };
   }, []);
   return ref;
@@ -170,15 +181,27 @@ export function usePremiumEffects(): void {
 }
 
 type ViewTransitionDocument = Document & { startViewTransition?: (cb: () => void) => unknown };
+type BrandedNavigator = Navigator & { userAgentData?: { brands?: { brand: string }[] } };
 
 /**
- * Runs a DOM update inside a View Transition when the browser supports it (Chrome, Samsung Internet),
- * so screens cross-fade with depth instead of switching abruptly. Falls back to a plain update.
+ * View Transitions only on Chromium engines (Chrome on Android and desktop, Samsung Internet, Edge),
+ * detected by User-Agent Client Hints, which only Chromium has. WebKit (Safari and every iPhone
+ * browser) crashed the page on the consent to age transition in testing (D103), so it gets the plain
+ * update with the CSS entrance of the new screen.
+ */
+function viewTransitionsSafe(d: ViewTransitionDocument): boolean {
+  if (typeof d.startViewTransition !== 'function' || d.hidden) return false;
+  const brands = (navigator as BrandedNavigator).userAgentData?.brands ?? [];
+  return brands.some((b) => /Chromium/i.test(b.brand));
+}
+
+/**
+ * Runs a DOM update inside a short cross-fade (View Transition) where it is safe, otherwise as a plain
+ * update; either way the new screen's parts rise in with the CSS entrance (D103).
  */
 export function withViewTransition(update: () => void): void {
   const d = document as ViewTransitionDocument;
-  // In reduced-motion mode the CSS turns the transition into a plain cross-fade (D082).
-  if (typeof d.startViewTransition !== 'function' || document.hidden) {
+  if (!viewTransitionsSafe(d)) {
     update();
     return;
   }

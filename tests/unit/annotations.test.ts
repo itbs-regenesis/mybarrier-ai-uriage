@@ -89,12 +89,13 @@ describe('location boxes (D085)', () => {
     expect(JSON.stringify(observationJsonSchema())).toContain('"boxes"');
   });
 
-  it('prompt v4 is the active prompt, explains the locations, and bans diagnostic words', () => {
-    expect(PROMPT_VERSION).toBe('skin_observation.v4');
+  it('prompt v5 is the active prompt, explains the locations, bans diagnostic words, and asks for every instance', () => {
+    expect(PROMPT_VERSION).toBe('skin_observation.v5');
     const text = readFileSync(`prompts/${PROMPT_VERSION}.md`, 'utf8');
     expect(text).toContain('[ymin, xmin, ymax, xmax]');
     expect(text).toContain('LOCATIONS');
     expect(text).toContain('Words never to use');
+    expect(text).toContain('Report EVERY visible instance');
   });
 });
 
@@ -110,13 +111,18 @@ describe('evidence markers on the photo', () => {
     return [Math.round(by - 12), Math.round(bx - 12), Math.round(by + 12), Math.round(bx + 12)];
   };
 
-  it('keeps a box inside the finding region and drops one outside it', () => {
+  it('keeps every box on the face skin, one marker each, and drops a box off the face (D102)', () => {
     const cheek = centroid(regionPolygon(lm, 'left_cheek', W, H)!);
     const chin = centroid(regionPolygon(lm, 'chin', W, H)!);
-    const f = finding({ boxes: { front: [boxAt(cheek.x, cheek.y, false), boxAt(chin.x, chin.y, false)] } });
+    const f = finding({
+      boxes: {
+        front: [boxAt(cheek.x, cheek.y, false), boxAt(chin.x, chin.y, false), boxAt(8, 8, false)],
+      },
+    });
     const marks = findingMarkers({ ...base, mirrored: false }, f);
-    expect(marks).toHaveLength(1);
+    expect(marks).toHaveLength(2);
     expect(Math.abs(marks[0]!.cx - cheek.x)).toBeLessThan(3);
+    expect(Math.abs(marks[1]!.cx - chin.x)).toBeLessThan(3);
   });
 
   it('draws no invented markers outside simulation mode', () => {

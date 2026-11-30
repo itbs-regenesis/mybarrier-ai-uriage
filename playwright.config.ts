@@ -37,6 +37,7 @@ export default defineConfig({
     // Samsung Galaxy Tab class screens (about 1280x800 CSS px) in both orientations, and a small phone.
     {
       name: 'tablet-landscape',
+      testIgnore: /(pdf|responsive)\.spec\.ts/,
       use: {
         ...devices['Desktop Chrome'],
         channel: 'chromium',
@@ -46,6 +47,7 @@ export default defineConfig({
     },
     {
       name: 'tablet-portrait',
+      testIgnore: /(pdf|responsive)\.spec\.ts/,
       use: {
         ...devices['Desktop Chrome'],
         channel: 'chromium',
@@ -56,6 +58,12 @@ export default defineConfig({
     {
       name: 'phone',
       use: { ...devices['Pixel 7'], channel: 'chromium', viewport: { width: 360, height: 780 } },
+    },
+    // iPhone (every iPhone browser is WebKit): no fake camera, so only the PDF check runs here.
+    {
+      name: 'iphone-webkit',
+      testMatch: /pdf\.spec\.ts/,
+      use: { ...devices['iPhone 13'], permissions: [], launchOptions: { args: [] } },
     },
   ],
   webServer: {

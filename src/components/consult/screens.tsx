@@ -187,11 +187,12 @@ export function EndScreen({
       <div className={`end-icon end-icon-${icon}`} aria-hidden="true">
         <svg viewBox="0 0 24 24">
           {icon === 'check' ? (
-            <path d="M20 6L9 17l-5-5" />
+            <path pathLength={1} d="M20 6L9 17l-5-5" />
           ) : (
             <>
-              <circle cx="12" cy="12" r="9" />
-              <path d="M12 8v5M12 16.5v.5" />
+              <circle pathLength={1} cx="12" cy="12" r="9" />
+              <path pathLength={1} d="M12 8v5" />
+              <path pathLength={1} d="M12 16.5v.5" />
             </>
           )}
         </svg>

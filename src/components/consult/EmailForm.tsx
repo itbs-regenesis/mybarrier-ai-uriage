@@ -69,7 +69,8 @@ export function EmailForm({
       <section className="card email-card end-card page-enter" aria-live="polite">
         <div className="end-icon sent" aria-hidden="true">
           <svg viewBox="0 0 24 24">
-            <path d="M22 2L11 13M22 2l-7 20-4-9-9-4z" />
+            <path pathLength={1} d="M21.5 2.5L2.8 10.1l7.4 3.2 3.2 7.4z" />
+            <path pathLength={1} d="M21.5 2.5L10.2 13.3" />
           </svg>
         </div>
         <h1 className="title-lg" ref={h} tabIndex={-1} data-testid="email-sent">
@@ -92,14 +93,30 @@ export function EmailForm({
       data-testid="email-form"
       noValidate
     >
-      <div className="email-art" aria-hidden="true">
-        <span className="env" />
-        <span className="paper" />
+      <div className="email-head">
+        <div className="email-badge" aria-hidden="true">
+          <svg viewBox="0 0 48 48" fill="none" strokeLinecap="round" strokeLinejoin="round">
+            {/* The report sheet in the envelope, with text lines. */}
+            <rect x="12" y="6" width="24" height="22" rx="2.5" fill="#ffffff" />
+            <path d="M16.5 12h15M16.5 16.5h15M16.5 21h9" stroke="#3dbbee" strokeWidth="2" />
+            {/* Envelope: body, open flap folds, and the bottom seams. */}
+            <path
+              d="M5 20.5l19 12.5 19-12.5V39a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3z"
+              fill="rgba(255,255,255,0.18)"
+              stroke="#ffffff"
+              strokeWidth="2.4"
+            />
+            <path d="M5 20.5l7-5M43 20.5l-7-5" stroke="#ffffff" strokeWidth="2.4" />
+            <path d="M5.8 41l14.7-10.3M42.2 41L27.5 30.7" stroke="#ffffff" strokeWidth="2" />
+          </svg>
+        </div>
+        <div>
+          <div className="eyebrow">{copy.emailPage.eyebrow}</div>
+          <h1 id="em-title" className="title-lg" ref={h} tabIndex={-1}>
+            {copy.emailPage.title}
+          </h1>
+        </div>
       </div>
-      <div className="eyebrow">{copy.emailPage.eyebrow}</div>
-      <h1 id="em-title" className="title-lg" ref={h} tabIndex={-1}>
-        {copy.emailPage.title}
-      </h1>
       <p className="muted">{copy.emailPage.subtitle}</p>
       <div className="field" style={{ marginTop: 16 }}>
         <label htmlFor="em-input">{copy.emailPage.label}</label>

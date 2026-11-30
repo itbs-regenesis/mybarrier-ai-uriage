@@ -27,6 +27,9 @@ export const PRODUCT_SKUS: Record<(typeof PRODUCT_KEYS)[number], { sku: string; 
   bariedermClean: { sku: 'BARIEDERM CICA CLEANSING GEL T', image: '/assets/product-bariederm-clean.png' },
   depidermClean: { sku: 'DEPIDERM CLEANSING FOAM T', image: '/assets/product-depiderm-clean.png' },
   xemoseClean: { sku: 'XEMOSE C8+ CLEANSING OIL T', image: '/assets/product-xemose-clean.png' },
+  hyseacSerum: { sku: 'HYSEAC SERUM B', image: '/assets/product-hyseac-serum.png' },
+  bariesunMat: { sku: 'BARIESUN SPF50+ MATIF FLUID T', image: '/assets/product-bariesun-mat.png' },
+  bariesunAqua: { sku: 'BARIESUN SPF50+ AQUA FLUID', image: '/assets/product-bariesun-aqua.png' },
 };
 
 /** The image path when the asset ships with the app, else '' (the UI then shows a neutral mark). */

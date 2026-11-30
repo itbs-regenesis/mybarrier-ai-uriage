@@ -74,7 +74,7 @@ describe('scoreQuestionnaire', () => {
   });
 });
 
-describe('recommend follows the prototype renderReco mapping (photo prioritises since D089)', () => {
+describe('recommend follows the prototype renderReco mapping (photo prioritises since D089, Hyséac Serum since D101)', () => {
   it('for every answer combination and every photo finding', () => {
     const findingsList = [null, 'none', 'unclear', 'flakes', 'redness'] as const;
     let compared = 0;
@@ -88,8 +88,11 @@ describe('recommend follows the prototype renderReco mapping (photo prioritises 
           photoFinding: f,
         });
         const state = { result: proto.level, concern: proto.concern, answers: a };
-        const protoKeys = prototypeRecoKeys(state, f ?? '');
-        const protoBase = prototypeRecoKeys(state, '');
+        // D101: for blemish without a Fragile profile, Hyséac Serum replaces Cica Daily Serum, before 3-Regul+.
+        const d101 = (keys: string[]) =>
+          keys.join() === 'hyseacClean,hyseac3,serum' ? ['hyseacClean', 'hyseacSerum', 'hyseac3'] : keys;
+        const protoKeys = d101(prototypeRecoKeys(state, f ?? ''));
+        const protoBase = d101(prototypeRecoKeys(state, ''));
         // The prototype override returns one priority product; D089 keeps the base routine behind it.
         const expected =
           protoKeys.length === 1 && protoBase.length > 1

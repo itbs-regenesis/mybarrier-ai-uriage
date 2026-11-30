@@ -424,6 +424,21 @@ export const products: Record<ProductKey, { name: string; category: string; desc
     category: 'Cleanser',
     description: 'Cleansing oil untuk kulit kering',
   },
+  hyseacSerum: {
+    name: 'Hyséac Serum',
+    category: 'Serum',
+    description: 'Serum untuk kulit rentan blemish',
+  },
+  bariesunMat: {
+    name: 'Bariésun SPF50+ Mat Fluid',
+    category: 'Sunscreen',
+    description: 'Perlindungan UV dengan hasil akhir matte',
+  },
+  bariesunAqua: {
+    name: 'Bariésun SPF50+ Aqua Fluid',
+    category: 'Sunscreen',
+    description: 'Perlindungan UV harian yang ringan',
+  },
 };
 
 export const steps: Record<StepType, string> = {
@@ -432,6 +447,7 @@ export const steps: Record<StepType, string> = {
   treat: 'Serum atau treatment',
   moisturize: 'Moisturizer',
   repair: 'Perawatan intensif',
+  protect: 'Sunscreen',
 };
 
 export const result = {

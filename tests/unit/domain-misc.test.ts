@@ -10,7 +10,8 @@ import { canStartConsultation, canUsePhoto, resolveConsentChoice } from '@/domai
 import { AnswersSchema, CreateConsultationSchema, EmailFieldsSchema, OutcomeSchema } from '@/domain/api';
 import { DA_NAMES, GUARDIAN_STORES } from '@/domain/event';
 import { ObservationSchema, observationJsonSchema } from '@/domain/observation';
-import { buildRoutine, routineCleanser } from '@/domain/routine';
+import { buildRoutine, routineCleanser, routineSunscreen } from '@/domain/routine';
+import { recommend } from '@/domain/recommendation';
 import { uuidv7, UUID_RE } from '@/domain/uuid';
 import { makeObservation } from './fixtures';
 
@@ -254,5 +255,28 @@ describe('uuidv7', () => {
     expect(a).toMatch(UUID_RE);
     expect(a[14]).toBe('7');
     expect(a < b).toBe(true);
+  });
+});
+
+describe('blemish serum and morning sunscreen (D101)', () => {
+  it('recommends Hyséac Serum for blemish unless the profile is Fragile', () => {
+    const ctx = { q2Score: 0, q3Score: 0, photoFinding: null };
+    expect(recommend('stable', 'blemish', ctx).keys).toEqual(['hyseacClean', 'hyseacSerum', 'hyseac3']);
+    expect(recommend('stressed', 'blemish', ctx).keys).toEqual(['hyseacClean', 'hyseacSerum', 'hyseac3']);
+    expect(recommend('fragile', 'blemish', ctx).keys).toEqual(['hyseacClean', 'hyseac3', 'bariederm']);
+  });
+
+  it('ends every morning routine with the Bariésun sunscreen of the concern, never in the evening', () => {
+    const r = buildRoutine(['hyseacClean', 'hyseacSerum', 'hyseac3'], 'stable', 'blemish');
+    expect(r.morning.map((s) => s.product)).toEqual(['hyseacClean', 'hyseacSerum', 'hyseac3', 'bariesunMat']);
+    expect(r.evening.map((s) => s.product)).toEqual(['hyseacClean', 'hyseacSerum', 'hyseac3']);
+    expect(routineSunscreen('darkspot')).toBe('bariesunAqua');
+    expect(buildRoutine(['depiderm', 'thermal', 'gel'], 'stressed', 'darkspot').morning.at(-1)).toEqual({
+      step: 'protect',
+      product: 'bariesunAqua',
+    });
+    // An inactive sunscreen is left out, never replaced.
+    const noSun = buildRoutine(['thermal', 'gel', 'serum'], 'stable', 'barrier', new Set(['bariedermClean']));
+    expect(noSun.morning.some((s) => s.step === 'protect')).toBe(false);
   });
 });

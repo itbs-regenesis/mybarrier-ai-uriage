@@ -5,10 +5,12 @@ import type { ProductKey } from './recommendation';
  * Routine builder: lays out the recommended products as morning and evening steps.
  * When the recommendation has no cleanser, the cleanser step uses the URIAGE cleanser of the same
  * concern (D091); when that product is inactive, a generic, product-free "gentle cleanser" step is
- * shown. No sun step: the prototype map has no URIAGE sun product (DECISIONS.md D039).
+ * shown. Every morning routine ends with a Bariésun SPF50+ sunscreen (D101, replacing D039): daily
+ * broad-spectrum sun protection is the standard dermatology advice, and essential for dark spots and
+ * blemish-prone skin. The sunscreen is a routine step only, never one of the three product cards.
  */
 
-export type StepType = 'cleanse' | 'mist' | 'treat' | 'moisturize' | 'repair';
+export type StepType = 'cleanse' | 'mist' | 'treat' | 'moisturize' | 'repair' | 'protect';
 
 export const PRODUCT_STEP: Record<ProductKey, StepType> = {
   hyseacClean: 'cleanse',
@@ -17,14 +19,17 @@ export const PRODUCT_STEP: Record<ProductKey, StepType> = {
   xemoseClean: 'cleanse',
   thermal: 'mist',
   serum: 'treat',
+  hyseacSerum: 'treat',
   hyseac3: 'treat',
   depiderm: 'treat',
   gel: 'moisturize',
   xemose: 'moisturize',
   bariederm: 'repair',
+  bariesunMat: 'protect',
+  bariesunAqua: 'protect',
 };
 
-const STEP_ORDER: StepType[] = ['cleanse', 'mist', 'treat', 'moisturize', 'repair'];
+const STEP_ORDER: StepType[] = ['cleanse', 'mist', 'treat', 'moisturize', 'repair', 'protect'];
 
 export type RoutineStep = { step: StepType; product: ProductKey | null };
 
@@ -49,6 +54,11 @@ export function routineCleanser(concern: Concern, profile: Profile): ProductKey 
   return 'bariedermClean';
 }
 
+/** The morning sunscreen (D101): the mattifying fluid for blemish-prone skin, the light fluid otherwise. */
+export function routineSunscreen(concern: Concern): ProductKey {
+  return concern === 'blemish' ? 'bariesunMat' : 'bariesunAqua';
+}
+
 function orderSteps(keys: readonly ProductKey[], cleanser: ProductKey | null): RoutineStep[] {
   const steps: RoutineStep[] = keys.map((k) => ({ step: PRODUCT_STEP[k], product: k }));
   if (!steps.some((s) => s.step === 'cleanse')) steps.push({ step: 'cleanse', product: cleanser });
@@ -67,6 +77,8 @@ export function buildRoutine(
   // Intensive repair care is an evening step when another moisturizer is available in the morning.
   const hasDayMoisturizer = keys.some((k) => PRODUCT_STEP[k] === 'moisturize');
   const morning = all.filter((s) => !(s.step === 'repair' && hasDayMoisturizer));
+  const sun = concern ? routineSunscreen(concern) : null;
+  if (sun && (!active || active.has(sun))) morning.push({ step: 'protect', product: sun });
   return {
     morning,
     evening: all,

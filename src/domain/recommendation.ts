@@ -15,6 +15,11 @@ export const PRODUCT_KEYS = [
   'bariedermClean',
   'depidermClean',
   'xemoseClean',
+  // Hyséac Serum replaces Cica Daily Serum for blemish (D101).
+  'hyseacSerum',
+  // Morning sunscreen of the routine (D101); never one of the three product cards.
+  'bariesunMat',
+  'bariesunAqua',
 ] as const;
 export type ProductKey = (typeof PRODUCT_KEYS)[number];
 
@@ -44,11 +49,19 @@ export type Recommendation = {
   baseVariant: Exclude<RecommendationVariant, 'photo_override'>;
 };
 
-/** Exact port of the base mapping in the prototype's renderReco(). First match wins. */
+/**
+ * Port of the base mapping in the prototype's renderReco(). First match wins. One deliberate change
+ * (D101): for blemish without a Fragile profile, Hyséac Serum (the anti-blemish serum of the same
+ * range, listed at Guardian) replaces Cica Daily Serum and is applied before Hyséac 3-Regul+; a Fragile
+ * profile keeps Bariéderm Cica-Cream instead of an active serum, as in the prototype.
+ */
 export function baseRecommendation(profile: Profile, concern: Concern): Omit<Recommendation, 'baseVariant'> {
   const fragile = profile === 'fragile';
   if (concern === 'blemish')
-    return { keys: ['hyseacClean', 'hyseac3', fragile ? 'bariederm' : 'serum'], variant: 'blemish' };
+    return {
+      keys: fragile ? ['hyseacClean', 'hyseac3', 'bariederm'] : ['hyseacClean', 'hyseacSerum', 'hyseac3'],
+      variant: 'blemish',
+    };
   if (concern === 'darkspot')
     return { keys: ['depiderm', 'thermal', fragile ? 'bariederm' : 'gel'], variant: 'darkspot' };
   if (concern === 'dry')

@@ -67,7 +67,7 @@ async function inlineImages(root: HTMLElement): Promise<() => void> {
 }
 
 async function renderSection(el: HTMLElement, fontEmbedCSS: string, warmUp: boolean): Promise<Rendered> {
-  const { toJpeg, toCanvas } = await import('html-to-image');
+  const { toJpeg } = await import('html-to-image');
   const w = el.offsetWidth;
   const h = el.offsetHeight;
   const options = {
@@ -80,10 +80,18 @@ async function renderSection(el: HTMLElement, fontEmbedCSS: string, warmUp: bool
     cacheBust: false,
     filter: (n: Node) => !(n instanceof HTMLElement && n.dataset.noExport === 'true'),
   };
-  // WebKit decodes the pictures inside the capture's SVG on the first draw only after drawing it: one
-  // throw-away draw first makes the real one complete (D104).
-  if (warmUp) await toCanvas(el, { ...options, pixelRatio: 0.5 }).catch(() => null);
-  const dataUrl = await toJpeg(el, options);
+  // WebKit decodes the pictures inside the capture's SVG only after drawing it, so a draw can miss
+  // pictures (D104). On WebKit the section is drawn until two draws in a row match (at most four
+  // draws): a picture that appears only once in a section needed more than one throw-away draw (D110).
+  let dataUrl = await toJpeg(el, options);
+  if (warmUp) {
+    for (let i = 0; i < 3; i++) {
+      await new Promise((r) => setTimeout(r, 120));
+      const again = await toJpeg(el, options);
+      if (again.length === dataUrl.length && again === dataUrl) break;
+      dataUrl = again;
+    }
+  }
   const bytes = await (await fetch(dataUrl)).arrayBuffer();
   return { bytes, w, h };
 }

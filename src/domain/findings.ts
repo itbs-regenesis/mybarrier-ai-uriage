@@ -1,4 +1,3 @@
-import { SCORING_CONFIG } from './config';
 import { REGIONS, type Angle, type ObservationType, type RegionKey } from './taxonomy';
 import type { Box, Observation } from './observation';
 import { REGIONS_BY_ANGLE } from './regions';
@@ -26,12 +25,18 @@ export type Finding = {
   boxes: Partial<Record<Angle, Box[]>>;
 };
 
-export const MAX_KEY_FINDINGS = 5;
+export const MAX_KEY_FINDINGS = 6;
+/**
+ * Findings shown on the photos and in the cards from this confidence on (D102). Lower than the scoring
+ * threshold (SCORING_CONFIG.photo.minConfidence, 0.6), which alone decides whether a photo can raise the
+ * profile: a subtle but visible spot is worth showing to the customer, not worth changing the result.
+ */
+export const DISPLAY_MIN_CONFIDENCE = 0.5;
 const ANGLE_PREFERENCE: Angle[] = ['front', 'left', 'right'];
 
 export function buildKeyFindings(
   analyses: readonly DisplayAnalysis[],
-  minConfidence: number = SCORING_CONFIG.photo.minConfidence,
+  minConfidence: number = DISPLAY_MIN_CONFIDENCE,
 ): Finding[] {
   const best = new Map<string, Omit<Finding, 'n'>>();
   for (const a of [...analyses].sort(
@@ -89,7 +94,7 @@ export type AreaRow = {
 /** One row per region with the strongest confident observation across usable angles. */
 export function buildAreaRows(
   analyses: readonly DisplayAnalysis[],
-  minConfidence: number = SCORING_CONFIG.photo.minConfidence,
+  minConfidence: number = DISPLAY_MIN_CONFIDENCE,
 ): AreaRow[] {
   return REGIONS.map((region) => {
     let row: AreaRow = { region, type: null, severity: null, confidence: null, note: '' };

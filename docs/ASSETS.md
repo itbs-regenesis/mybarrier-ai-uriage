@@ -15,7 +15,14 @@ Source: `../URIAGE_Skin_Barrier_Check_Standalone.html` (embedded base64 `data:` 
 | `product-gel.png` | `products.gel` and hero image | PNG 176x550, 58,216 B | `1834b374e2c01462` |
 | `product-bariederm.png` | `products.bariederm` | PNG 190x550, 95,514 B | `28817f9f6200bab6` |
 | `product-hyseac-clean.png` | `products.hyseacClean` | PNG 294x550, 138,967 B | `6177be215556747e` |
-| `product-bariederm-clean.png`, `product-depiderm-clean.png`, `product-xemose-clean.png` | routine cleansers (D091) | To be supplied by the brand (O31) | |
+| `product-bariederm-clean.png` | `products.bariedermClean`, routine cleanser (D091) | To be supplied (O31): transparent PNG, portrait, about 300x550 | |
+| `product-depiderm-clean.png` | `products.depidermClean`, routine cleanser (D091) | To be supplied (O31) | |
+| `product-xemose-clean.png` | `products.xemoseClean`, routine cleanser (D091) | To be supplied (O31) | |
+| `product-hyseac-serum.png` | `products.hyseacSerum`, blemish serum (D101) | To be supplied (O32) | |
+| `product-bariesun-mat.png` | `products.bariesunMat`, morning sunscreen for blemish (D101) | To be supplied (O32) | |
+| `product-bariesun-aqua.png` | `products.bariesunAqua`, morning sunscreen otherwise (D101) | To be supplied (O32) | |
+
+Until a file exists, the app shows a drawn bottle for that step. To add one: put the PNG in `public/assets/` with exactly this name, then run the seed (`npm run db:seed` locally, or the `migrate` service on the server by updating the release); the seed stores the image path only when the file is there.
 | `product-hyseac3.jpg` | Source of `product-hyseac3.png` (D084); also the JPEG fixture of the API tests | JPEG 378x529, 13,391 B | `4b9db302787ee653` |
 | `product-hyseac3.png` | `products.hyseac3`, background removed (D084) | PNG, transparent | see git |
 | `product-depiderm.jpg` | Source of `product-depiderm.png` (D084) | JPEG 365x547, 21,526 B | `de3859e405b7a831` |

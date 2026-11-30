@@ -38,7 +38,7 @@ Event edition (Revision 1, DECISIONS D067 onward): a public landing-style web ap
 | `npm run dev` | Next dev server on port 3100 (needs env vars, see README) |
 | `npm run check` | Lint, typecheck, unit tests, dependency audit (the quality gate) |
 | `npm run build` then `npm run test:integration` | API tests against the production build and the test database |
-| `npm run test:e2e` | Playwright on tablet and phone viewports (builds `.next-e2e` with the MediaPipe stub hook) |
+| `npm run test:e2e` | Playwright on tablet and phone viewports, the responsive audit on seven sizes (`responsive.spec.ts`), and the PDF check on Chromium and WebKit (`pdf.spec.ts`); builds `.next-e2e` with the MediaPipe stub hook. WebKit needs `npx playwright install webkit` once |
 | `npm run db:generate` | New migration from schema changes (`-- --custom` for hand-written SQL) |
 | `npm run db:migrate` / `db:seed` | Apply migrations as the migrator role / seed products, consent draft, settings |
 | `npm run db:reset -- --yes` | Drop and recreate the local schema (local databases only) |
@@ -48,7 +48,7 @@ Event edition (Revision 1, DECISIONS D067 onward): a public landing-style web ap
 | `npm run eval -- --models a,b --confirm-paid` | Real-model evaluation (refuses without paid flags) |
 | `npm run regions:derive` | Re-derive region polygons from the canonical face model |
 
-On this Windows machine: stop any server running from `.next/standalone` before `next build` (Windows locks the files). Git Bash rewrites leading `/` in arguments; use `MSYS_NO_PATHCONV=1` with `docker compose exec`.
+On this Windows machine: stop any server running from `.next/standalone` before `next build` (Windows locks the files). If another project holds port 5433, start the dev database with `DEV_DB_PORT=5434` and run the tests with `TEST_DB_HOST=127.0.0.1:5434`. Git Bash rewrites leading `/` in arguments; use `MSYS_NO_PATHCONV=1` with `docker compose exec`.
 
 ## 5. Never do
 

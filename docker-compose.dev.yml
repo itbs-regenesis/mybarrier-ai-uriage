@@ -1,5 +1,6 @@
 # Development database only (the app runs with `npm run dev` on the host).
-# Port 5433 on localhost, so it never collides with another local PostgreSQL.
+# Port 5433 on localhost (DEV_DB_PORT overrides it when another project uses 5433; then set
+# TEST_DB_HOST=127.0.0.1:<port> for the tests).
 name: skinbarrier-dev
 services:
   db:
@@ -13,7 +14,7 @@ services:
       MIGRATOR_DB_PASSWORD: devmigrator
       EXTRA_DATABASES: skinbarrier_test skinbarrier_e2e
     ports:
-      - '127.0.0.1:5433:5432'
+      - '127.0.0.1:${DEV_DB_PORT:-5433}:5432'
     volumes:
       - pgdata_dev:/var/lib/postgresql
       - ./db/init:/docker-entrypoint-initdb.d:ro

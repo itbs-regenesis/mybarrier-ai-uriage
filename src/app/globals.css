@@ -235,11 +235,13 @@ main.screen {
   pointer-events: none;
 }
 footer.site {
-  height: var(--footer-h);
+  min-height: var(--footer-h);
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 0 24px;
+  text-align: center;
+  text-wrap: balance;
+  padding: 4px 16px;
   color: var(--muted);
   font-size: 12.5px;
   letter-spacing: 0.02em;
@@ -251,11 +253,31 @@ footer.site {
   transform: translateX(-50%);
   z-index: 50;
   display: flex;
-  gap: 12px;
+  gap: 12px 16px;
   align-items: center;
+  justify-content: center;
   box-shadow: var(--shadow);
   animation: toastIn 0.3s var(--ease);
-  max-width: calc(100% - 32px);
+  width: max-content;
+  max-width: min(620px, calc(100% - 32px));
+}
+.toast > span {
+  min-width: 0;
+}
+/* The button keeps its words on one line; the message wraps beside it, or above it on phones (D105). */
+.toast .btn {
+  flex: none;
+  white-space: nowrap;
+}
+@media (max-width: 520px) {
+  .toast {
+    flex-direction: column;
+    text-align: center;
+    width: calc(100% - 32px);
+  }
+  .toast .btn {
+    width: 100%;
+  }
 }
 @keyframes toastIn {
   from {
@@ -281,7 +303,11 @@ footer.site {
   align-items: center;
   justify-content: center;
   text-decoration: none;
-  white-space: nowrap;
+  /* Long labels wrap onto balanced lines instead of running out of the button (D105). */
+  white-space: normal;
+  text-wrap: balance;
+  text-align: center;
+  line-height: 1.2;
   transition:
     transform 0.2s var(--ease),
     box-shadow 0.2s var(--ease),
@@ -435,8 +461,9 @@ h3 {
   background: #e8f0fb;
   color: var(--blue);
 }
+/* The screen itself does not move: only its parts rise in (below), so nothing animates twice (D103). */
 .page-enter {
-  animation: pageIn 0.55s var(--ease) both;
+  animation: none;
 }
 @keyframes pageIn {
   from {
@@ -842,9 +869,10 @@ h3 {
   stroke-width: 2.4;
   stroke-linecap: round;
   stroke-linejoin: round;
-  stroke-dasharray: 40;
-  stroke-dashoffset: 40;
-  animation: draw 0.6s 0.3s var(--ease) forwards;
+  /* Every path has pathLength="1", so the whole icon is drawn whatever its real length (D105). */
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: draw 0.7s 0.3s var(--ease) forwards;
 }
 @keyframes pop {
   from {
@@ -888,8 +916,8 @@ h3 {
     background 0.2s,
     transform 0.25s var(--ease),
     box-shadow 0.25s var(--ease);
-  animation: pageIn 0.5s var(--ease) both;
-  animation-delay: calc(var(--d, 0) * 60ms);
+  animation: partIn 0.4s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: calc(var(--d, 0) * 45ms + 60ms);
 }
 .answer:hover {
   border-color: var(--blue2);
@@ -2084,8 +2112,8 @@ h3 {
   transition:
     transform 0.35s var(--ease),
     box-shadow 0.35s var(--ease);
-  animation: pageIn 0.6s var(--ease) both;
-  animation-delay: calc(var(--d, 0) * 90ms);
+  animation: partIn 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: calc(var(--d, 0) * 70ms);
 }
 .product:hover {
   transform: translateY(-6px) rotate(-0.5deg);
@@ -2429,37 +2457,40 @@ h3 {
   position: relative;
   overflow: hidden;
 }
-.email-art {
-  position: absolute;
-  right: -10px;
-  top: -10px;
-  width: 150px;
-  height: 120px;
-  opacity: 0.9;
-  pointer-events: none;
+/* Header of the email form: an envelope badge beside the title, in the flow (it never covers text). */
+.email-head {
+  display: flex;
+  align-items: center;
+  gap: 16px;
 }
-.email-art .env {
-  position: absolute;
-  right: 24px;
-  top: 34px;
-  width: 92px;
-  height: 62px;
-  border-radius: 12px;
+.email-head > div {
+  min-width: 0;
+}
+.email-badge {
+  flex: none;
+  width: 68px;
+  height: 68px;
+  border-radius: 20px;
+  display: grid;
+  place-items: center;
   background: linear-gradient(135deg, var(--blue), var(--aqua));
-  transform: rotate(-8deg);
+  box-shadow: 0 12px 26px rgba(0, 84, 184, 0.28);
+}
+.email-badge svg {
+  width: 44px;
+  height: 44px;
   animation: floatA 4s ease-in-out infinite;
 }
-.email-art .paper {
-  position: absolute;
-  right: 44px;
-  top: 18px;
-  width: 54px;
-  height: 64px;
-  border-radius: 8px;
-  background: #fff;
-  box-shadow: var(--shadow-sm);
-  transform: rotate(-8deg);
-  animation: floatA 4s -1s ease-in-out infinite;
+@media (max-width: 420px) {
+  .email-badge {
+    width: 56px;
+    height: 56px;
+    border-radius: 16px;
+  }
+  .email-badge svg {
+    width: 36px;
+    height: 36px;
+  }
 }
 
 /* ---------- Admin ---------- */
@@ -2760,11 +2791,17 @@ h3 {
   }
 }
 @media (max-width: 420px) {
-  .btn {
-    white-space: normal;
-  }
   .topbar-logo {
     height: 28px;
+  }
+}
+@media (max-width: 520px) {
+  .capture-actions .btn {
+    font-size: 15px;
+    min-height: 52px;
+  }
+  .capture-actions .btn-primary {
+    flex: 1.6;
   }
 }
 /* Short landscape screens (tablet with browser bars): tighten the consent and the capture panel. */
@@ -2992,23 +3029,23 @@ footer.site {
   }
 }
 
-/* ---------- Screen transitions (View Transitions API) ---------- */
+/* ---------- Screen transitions (View Transitions API, Chromium only, D103) ----------
+ * A plain, short cross-fade of the whole page: no transform on the page snapshot (scaling a full-screen
+ * snapshot is what made the change feel heavy on phones). The motion comes from the new screen's parts. */
 ::view-transition-old(root) {
-  animation: vtOut 0.32s var(--ease) both;
+  animation: vtOut 0.18s ease-out both;
 }
 ::view-transition-new(root) {
-  animation: vtIn 0.5s var(--ease) both;
+  animation: vtIn 0.26s ease-out both;
 }
 @keyframes vtOut {
   to {
     opacity: 0;
-    transform: translateY(-14px) scale(0.985);
   }
 }
 @keyframes vtIn {
   from {
     opacity: 0;
-    transform: translateY(22px) scale(0.985);
   }
 }
 ::view-transition-group(topbar),
@@ -3030,25 +3067,30 @@ footer.site {
   }
 }
 :where(.page-enter, .quiz-card) > * {
-  animation: partIn 0.6s var(--ease) both;
+  animation: partIn 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 :where(.page-enter, .quiz-card) > :nth-child(2) {
-  animation-delay: 70ms;
+  animation-delay: 40ms;
 }
 :where(.page-enter, .quiz-card) > :nth-child(3) {
-  animation-delay: 140ms;
+  animation-delay: 80ms;
 }
 :where(.page-enter, .quiz-card) > :nth-child(4) {
-  animation-delay: 210ms;
+  animation-delay: 120ms;
 }
 :where(.page-enter, .quiz-card) > :nth-child(n + 5) {
-  animation-delay: 280ms;
+  animation-delay: 160ms;
 }
 @keyframes partIn {
   from {
     opacity: 0;
-    transform: translateY(12px);
+    transform: translate3d(0, 10px, 0);
   }
+}
+/* Lists whose items rise in one by one do not move as a whole as well. */
+.quiz-card > .answers,
+.page-enter > .choices {
+  animation: none;
 }
 
 /* ---------- Spotlight and gradient border on interactive cards ---------- */
@@ -3475,5 +3517,150 @@ footer.site {
   * {
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
+  }
+}
+
+/* ---------- Narrow phones (D105): placed last so it wins over the premium layer above ---------- */
+@media (max-width: 420px) {
+  footer.site {
+    font-size: 11px;
+    letter-spacing: 0.03em;
+  }
+}
+
+/* Area table on phones: one card per area, each value with its column name (D105). */
+@media (max-width: 640px) {
+  .table-wrap {
+    border: 0;
+    overflow: visible;
+  }
+  .area-table,
+  .area-table tbody,
+  .area-table tr,
+  .area-table th,
+  .area-table td {
+    display: block;
+    width: auto;
+  }
+  .area-table thead {
+    display: none;
+  }
+  .area-table {
+    background: transparent;
+  }
+  .area-table tbody {
+    display: grid;
+    gap: 10px;
+  }
+  .area-table tbody tr {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 6px 12px;
+    align-items: center;
+    padding: 12px 14px;
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    background: #fff;
+  }
+  .area-table tbody th {
+    grid-column: 1 / -1;
+    padding: 0 0 4px;
+    border: 0;
+    font-size: 15px;
+  }
+  .area-table td {
+    display: contents;
+  }
+  .area-table td::before {
+    content: attr(data-label);
+    font-size: 11.5px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .area-table .num-cell {
+    text-align: left;
+  }
+  .area-table .lvl-cell {
+    min-width: 0;
+  }
+  .area-table .lvl {
+    align-self: flex-start;
+    justify-self: start;
+  }
+  .area-table .note-cell {
+    min-width: 0;
+  }
+}
+
+/* The pin beside "N lokasi ditandai di foto" is an inline glyph, not a section badge (D105). */
+.finding-located .ig-icon {
+  width: 22px;
+  height: 22px;
+  border-radius: 7px;
+  box-shadow: none;
+}
+.finding-located .ig-icon svg {
+  width: 14px;
+  height: 14px;
+}
+
+/* Email and outcome forms on phones: the main action first and full width, the way back below (D105). */
+@media (max-width: 520px) {
+  .form-actions {
+    flex-direction: column-reverse;
+    align-items: stretch;
+  }
+  .form-actions .btn {
+    width: 100%;
+  }
+}
+
+/* Welcome on one-column screens (tablet portrait, phones): the copy on top, the products fill the rest
+   of the card, larger and centred, so there is no empty band between them (D105). */
+@media (max-width: 900px) {
+  .hero {
+    grid-template-rows: auto 1fr;
+  }
+  .hero-products {
+    align-items: center;
+  }
+  .hp {
+    max-height: min(420px, 34dvh);
+  }
+}
+
+/* Short landscape screens (a phone on its side): compact capture panel, actions always in view (D105). */
+@media (orientation: landscape) and (max-height: 520px) {
+  .capture-panel {
+    gap: 8px;
+    padding: 12px 14px;
+  }
+  .capture-steps .thumb {
+    width: 34px;
+    height: 44px;
+  }
+  .capture-text h1 {
+    font-size: 18px;
+    margin: 0;
+  }
+  .capture-text p {
+    font-size: 13px;
+    margin: 2px 0 0;
+  }
+  .tips {
+    display: none;
+  }
+  .capture-actions {
+    position: sticky;
+    bottom: 0;
+    background: #fff;
+    padding-top: 6px;
+  }
+  .capture-actions .btn {
+    min-height: 46px;
+    padding-top: 8px;
+    padding-bottom: 8px;
   }
 }

@@ -343,8 +343,10 @@ export function ResultView({ docRef, ...p }: Props) {
                         />
                         {copy.regions[row.region]}
                       </th>
-                      <td>{row.type ? copy.observationTypes[row.type] : copy.result.areaNotSeen}</td>
-                      <td>
+                      <td data-label={copy.result.areaCols.observation}>
+                        {row.type ? copy.observationTypes[row.type] : copy.result.areaNotSeen}
+                      </td>
+                      <td data-label={copy.result.areaCols.level}>
                         {typeof row.severity === 'number' ? (
                           <span className="lvl-cell">
                             <span className={`lvl l${row.severity}`}>{levelName(row.severity)}</span>
@@ -356,10 +358,12 @@ export function ResultView({ docRef, ...p }: Props) {
                           </span>
                         )}
                       </td>
-                      <td className="num-cell">
+                      <td className="num-cell" data-label={copy.result.areaCols.confidence}>
                         {row.confidence !== null ? `${Math.round(row.confidence * 100)}%` : '-'}
                       </td>
-                      <td className="note-cell">{row.note}</td>
+                      <td className="note-cell" data-label={copy.result.areaCols.note}>
+                        {row.note}
+                      </td>
                     </tr>
                   ))}
                 </tbody>

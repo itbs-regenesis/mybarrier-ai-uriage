@@ -112,20 +112,25 @@ export function simulatedMarkerCount(severity: number): number {
 }
 
 /**
- * Markers of one finding on one angle, in display pixels. Real boxes are kept only when their centre
- * lies in the finding's region (grown by 25 percent for landmark tolerance): a box elsewhere is not
- * evidence for this region and is dropped. Pure, unit tested.
+ * Markers of one finding on one angle, in display pixels: one per box, so every spot the model located
+ * gets its own marker and leader line (D102). A box is kept when its centre lies on the assessed face
+ * skin, that is inside any region of this angle grown by 30 percent for landmark tolerance; the model's
+ * region label may differ slightly from the drawn polygons at their borders. A box off the face (hair,
+ * background) is dropped. Pure, unit tested.
  */
 export function findingMarkers(input: OverlayInput, f: Finding): Marker[] {
   const { width, height } = input;
   const poly = regionPolygon(input.landmarks, f.region, width, height);
   if (!poly) return [];
   const minR = Math.max(6, width * 0.018);
-  const area = grow(poly, 1.25);
+  const skin = REGIONS_BY_ANGLE[input.angle]
+    .map((r) => regionPolygon(input.landmarks, r, width, height))
+    .filter((p): p is Pt[] => p !== null)
+    .map((p) => grow(p, 1.3));
   const boxes = f.boxes?.[input.angle] ?? [];
   const real = boxes
     .map((b) => boxToDisplay(b, width, height, input.mirrored ?? true))
-    .filter((m) => inside({ x: m.cx, y: m.cy }, area))
+    .filter((m) => skin.some((area) => inside({ x: m.cx, y: m.cy }, area)))
     .map((m) => ({ ...m, rx: Math.max(minR, m.rx), ry: Math.max(minR, m.ry) }));
   if (real.length || !input.simulated) return real;
   // Simulation: deterministic points inside the region (seeded by finding number and angle).
@@ -288,25 +293,32 @@ export function drawOverlay(ctx: CanvasRenderingContext2D, input: OverlayInput):
         ? c.badge.x + r
         : c.badge.x - r;
 
-    // Leader line with a white halo, ending in a dot on the region.
-    ctx.beginPath();
-    ctx.moveTo(lineStartX, c.badge.y);
-    ctx.lineTo(c.anchor.x, c.anchor.y);
-    ctx.lineCap = 'round';
-    ctx.strokeStyle = 'rgba(255,255,255,0.95)';
-    ctx.lineWidth = lw * 2.6;
-    ctx.stroke();
-    ctx.strokeStyle = '#003A8C';
-    ctx.lineWidth = lw * 1.2;
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.arc(c.anchor.x, c.anchor.y, lw * 2.6, 0, Math.PI * 2);
-    ctx.fillStyle = '#FFFFFF';
-    ctx.fill();
-    ctx.beginPath();
-    ctx.arc(c.anchor.x, c.anchor.y, lw * 1.6, 0, Math.PI * 2);
-    ctx.fillStyle = '#003A8C';
-    ctx.fill();
+    // Leader lines with a white halo: one to every located spot of this finding (D102), so each spot
+    // is pinned, or one to the region when the finding has no location. Each line ends in a pin dot.
+    const own = markers.get(c.n) ?? [];
+    const targets = own.length ? own.map((m) => ({ x: m.cx, y: m.cy })) : [c.anchor];
+    for (const t of targets) {
+      ctx.beginPath();
+      ctx.moveTo(lineStartX, c.badge.y);
+      ctx.lineTo(t.x, t.y);
+      ctx.lineCap = 'round';
+      ctx.strokeStyle = 'rgba(255,255,255,0.95)';
+      ctx.lineWidth = lw * 2.4;
+      ctx.stroke();
+      ctx.strokeStyle = '#003A8C';
+      ctx.lineWidth = lw * 1.1;
+      ctx.stroke();
+    }
+    for (const t of targets) {
+      ctx.beginPath();
+      ctx.arc(t.x, t.y, lw * 2.6, 0, Math.PI * 2);
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(t.x, t.y, lw * 1.6, 0, Math.PI * 2);
+      ctx.fillStyle = '#003A8C';
+      ctx.fill();
+    }
 
     // Label box behind the badge.
     if (label) {

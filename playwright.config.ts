@@ -37,7 +37,7 @@ export default defineConfig({
     // Samsung Galaxy Tab class screens (about 1280x800 CSS px) in both orientations, and a small phone.
     {
       name: 'tablet-landscape',
-      testIgnore: /(pdf|responsive)\.spec\.ts/,
+      testIgnore: /(pdf|responsive|ipad)\.spec\.ts/,
       use: {
         ...devices['Desktop Chrome'],
         channel: 'chromium',
@@ -47,7 +47,7 @@ export default defineConfig({
     },
     {
       name: 'tablet-portrait',
-      testIgnore: /(pdf|responsive)\.spec\.ts/,
+      testIgnore: /(pdf|responsive|ipad)\.spec\.ts/,
       use: {
         ...devices['Desktop Chrome'],
         channel: 'chromium',
@@ -57,6 +57,7 @@ export default defineConfig({
     },
     {
       name: 'phone',
+      testIgnore: /ipad\.spec\.ts/,
       use: { ...devices['Pixel 7'], channel: 'chromium', viewport: { width: 360, height: 780 } },
     },
     // iPhone (every iPhone browser is WebKit): no fake camera, so only the PDF check runs here.
@@ -64,6 +65,17 @@ export default defineConfig({
       name: 'iphone-webkit',
       testMatch: /pdf\.spec\.ts/,
       use: { ...devices['iPhone 13'], permissions: [], launchOptions: { args: [] } },
+    },
+    // iPad (Safari is WebKit) in both orientations, with a synthetic canvas camera (ipad.spec.ts).
+    {
+      name: 'ipad-webkit',
+      testMatch: /ipad\.spec\.ts/,
+      use: { ...devices['iPad (gen 7)'], permissions: [], launchOptions: { args: [] } },
+    },
+    {
+      name: 'ipad-webkit-landscape',
+      testMatch: /ipad\.spec\.ts/,
+      use: { ...devices['iPad Pro 11 landscape'], permissions: [], launchOptions: { args: [] } },
     },
   ],
   webServer: {

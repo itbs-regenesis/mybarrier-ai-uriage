@@ -25,6 +25,7 @@
 
 - **Jangan pernah** menyebut nama penyakit, mendiagnosis, atau menjanjikan hasil pengobatan.
 - **Kamera tidak bisa dibuka:** periksa izin kamera di Chrome, lalu tekan **Coba Lagi**. Bila tetap gagal, gunakan **Lanjutkan tanpa foto**; hasil disusun dari kuesioner.
+- **Kamera tiba-tiba zoom sendiri ke wajah:** itu fitur bawaan perangkat, bukan aplikasi: **Center Stage** di iPad, **Auto framing** di Samsung Galaxy Tab. Aplikasi tidak pernah zoom sendiri. Matikan fitur itu sebelum event agar foto konsisten: iPad, buka Control Center saat kamera aktif, tekan **Video Effects**, matikan **Center Stage**; Galaxy Tab, matikan **Auto framing** (letaknya berbeda per model: biasanya di panel cepat saat kamera aktif atau di Settings > Advanced features).
 - **Internet wajib:** aplikasi hanya berjalan online. Bila koneksi terputus, muncul layar "Koneksi internet terputus"; sambungkan internet lalu ketuk **Coba Lagi** (jawaban pelanggan tidak hilang). Bila gagal menyimpan Catat Hasil Konsultasi, isian tetap ada, cukup simpan ulang.
 - **Banner "DRAFT"** di form Catat Hasil berarti teks persetujuan belum disetujui Legal: konsultasi dengan pelanggan sungguhan belum boleh dimulai.
 - **Permintaan hapus data:** catat tanggal, jam, dan toko konsultasi, lalu teruskan ke admin Regenesis.

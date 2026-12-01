@@ -324,6 +324,7 @@ Cron example in the root crontab (`sudo crontab -e`), 03:00 on the first day of 
 | "Mode simulasi" on the result | `AI_PROVIDER` is still `mock`; enable Gemini (section 11) |
 | Email not arriving | `EMAIL_PROVIDER` still `mock`, SPF or DKIM not valid, or the mail is in spam; run the test email and check `sbdc logs app` for `email.failed` |
 | `email.failed` with "550 Sender verify failed" | The address in `EMAIL_FROM` has no mailbox. Since D106 the envelope sender is `SMTP_USER`, so this should not recur; best practice is to use the same address in `EMAIL_FROM` and `SMTP_USER` (or create that address as a mailbox in cPanel) |
+| A browser shows a broken or partial page (for example only the profile on a result) | `sbdc logs app 2>&1 \| grep client.error`: since D112 the browser reports its errors there with the screen size and the browser name (no personal data). Send the lines to the developer |
 | Admin page says it is not enabled | `ADMIN_PASSWORD` is empty in `.env` |
 | Camera does not start | The site must be HTTPS; check the browser camera permission |
 

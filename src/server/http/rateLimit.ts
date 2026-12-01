@@ -22,6 +22,8 @@ export const LIMITS = {
   emailPerAddress: { name: 'email', limit: 60, windowMs: 60 * 60_000 },
   adminLoginPerAddress: { name: 'admin-login', limit: 10, windowMs: 15 * 60_000 },
   exportPerAddress: { name: 'export', limit: 30, windowMs: 60 * 60_000 },
+  // Browser error reports (D112): each page sends at most five; this bounds a misbehaving client.
+  clientErrorsPerAddress: { name: 'client-error', limit: 60, windowMs: 10 * 60_000 },
 } as const satisfies Record<string, Limit>;
 
 /** Counts one hit; returns false when the limit is exceeded. */

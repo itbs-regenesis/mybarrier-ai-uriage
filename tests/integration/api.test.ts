@@ -571,6 +571,38 @@ describe('attack payloads (D095)', () => {
   });
 });
 
+describe('browser error reports (D112)', () => {
+  const report = {
+    kind: 'render',
+    message: 'TypeError: x is undefined (pelanggan@contoh.co.id)',
+    stack: 'at a (page.js:1:2)\nat b (page.js:3:4)',
+    where: 'section:face',
+    path: '/',
+    viewport: '810x1080@2',
+    ua: 'Mozilla/5.0 (iPad; CPU OS 18_1 like Mac OS X)',
+  };
+
+  it('accepts a report with the CSRF header and stores nothing in the database', async () => {
+    const before = await count('consultations');
+    const r = await client().req('/api/client-errors', { body: report });
+    expect(r.status, r.text).toBe(204);
+    expect(await count('consultations')).toBe(before);
+  });
+
+  it('refuses a report without the CSRF header, with unknown fields, or too long', async () => {
+    const plain = await fetch(`${BASE}/api/client-errors`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', origin: BASE },
+      body: JSON.stringify(report),
+    });
+    expect(plain.status).toBe(403);
+    expect((await client().req('/api/client-errors', { body: { ...report, photo: 'x' } })).status).toBe(400);
+    expect(
+      (await client().req('/api/client-errors', { body: { ...report, message: 'x'.repeat(5000) } })).status,
+    ).toBe(400);
+  });
+});
+
 describe('pages and headers', () => {
   it('serves the analysis at the root without login, with strict security headers', async () => {
     const res = await fetch(`${BASE}/`);

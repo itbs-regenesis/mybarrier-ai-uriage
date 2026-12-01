@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import * as copy from '@/copy/id';
 import { fill } from '@/copy/id';
@@ -15,6 +15,7 @@ import { api, ApiClientError } from '@/lib/api';
 import type { Capture } from '@/lib/image';
 import { buildAnalysisPdf } from '@/lib/pdf';
 import { withViewTransition } from '@/lib/effects';
+import { installClientErrorReporting } from '@/lib/clientErrors';
 import { useInactivity } from '../useInactivity';
 import { AgeStep, Analyzing, Consent, EndScreen, Quiz, SafetyStep, Welcome } from './screens';
 import { CaptureFlow } from './CaptureFlow';
@@ -111,6 +112,8 @@ export function ConsultationApp(props: ConsultationProps) {
   const stateRef = useRef(s);
   const createRef = useRef<Promise<void> | null>(null);
   const docRef = useRef<HTMLDivElement>(null);
+  // Browser faults reach the server log (D112): a device-only fault is otherwise invisible.
+  useEffect(() => installClientErrorReporting(), []);
   const patch = useCallback((p: Partial<State>) => {
     const prev = stateRef.current;
     stateRef.current = { ...prev, ...p };

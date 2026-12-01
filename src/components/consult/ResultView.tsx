@@ -16,6 +16,7 @@ import { REGION_COLOR, simulatedMarkerCount } from '@/lib/overlay';
 import { Illustration } from '../Illustration';
 import { PhotoOverlay } from '../PhotoOverlay';
 import { ProductBottle } from '../ProductBottle';
+import { SectionBoundary } from './SectionBoundary';
 
 export type ProductInfo = { key: string; name: string; description: string; image: string };
 
@@ -192,7 +193,9 @@ export function ResultView({ docRef, ...p }: Props) {
   return (
     <div className="result" ref={reveal}>
       <div className="result-doc" ref={docRef} data-testid="result">
-        <ProfileCard r={r} />
+        <SectionBoundary name="profile">
+          <ProfileCard r={r} />
+        </SectionBoundary>
 
         {r.doctorSuggested && (
           <p className="notice reveal" data-pdf-section role="note" data-testid="doctor-notice">
@@ -209,248 +212,258 @@ export function ResultView({ docRef, ...p }: Props) {
           </p>
         )}
 
-        {photoAngles.length > 0 && (
-          <section className="panel reveal" aria-labelledby="face-h">
-            <div className="face-head" data-pdf-section>
-              <div className="panel-head">
-                <h2 id="face-h">
-                  <Icon d={ICONS.face} />
-                  {copy.result.faceTitle}
-                </h2>
-                <label className="toggle" data-no-export="true">
-                  <input
-                    type="checkbox"
-                    checked={showOverlay}
-                    onChange={(e) => setShowOverlay(e.target.checked)}
-                    data-testid="overlay-toggle"
-                  />
-                  <span className="toggle-ui" aria-hidden="true" />
-                  {copy.result.overlayToggle}
-                </label>
-              </div>
-              <p className="panel-intro">{copy.result.faceIntro}</p>
-              {simulated && (
-                <p className="notice sim-notice" role="note" data-testid="simulation-notice">
-                  <b>{copy.result.simulationTitle}.</b> {copy.result.simulationBody}
-                </p>
-              )}
-            </div>
-            <div className="face-grid">
-              {photoAngles.map((a) => {
-                const c = p.captures[a]!;
-                const an = p.analyses[a];
-                const mine = findings.filter((f) => f.angles.includes(a));
-                const usable = an?.usable && r.photo.used;
-                return (
-                  <article className="face-card" key={a} data-testid={`face-${a}`} data-pdf-section>
-                    <PhotoOverlay
-                      url={c.url}
-                      width={c.width}
-                      height={c.height}
-                      angle={a}
-                      landmarks={c.landmarks}
-                      findings={usable ? findings : []}
-                      show={showOverlay}
-                      alt={`Foto ${copy.photo.angles[a]}`}
-                      labelFor={labelFor}
-                      simulated={an?.simulated ?? false}
+        <SectionBoundary name="face">
+          {photoAngles.length > 0 && (
+            <section className="panel reveal" aria-labelledby="face-h">
+              <div className="face-head" data-pdf-section>
+                <div className="panel-head">
+                  <h2 id="face-h">
+                    <Icon d={ICONS.face} />
+                    {copy.result.faceTitle}
+                  </h2>
+                  <label className="toggle" data-no-export="true">
+                    <input
+                      type="checkbox"
+                      checked={showOverlay}
+                      onChange={(e) => setShowOverlay(e.target.checked)}
+                      data-testid="overlay-toggle"
                     />
-                    <div className="face-body">
-                      <h3>{copy.photo.angles[a]}</h3>
-                      {!an || !usable ? (
-                        <p className="muted small">
-                          {an ? copy.result.angleQualityLow : copy.analyzing.fallback}
-                        </p>
-                      ) : mine.length === 0 ? (
-                        <p className="muted small">{copy.result.noFindingsAngle}</p>
-                      ) : (
-                        <ol className="finding-list" data-testid="key-findings">
-                          {mine.map((f) => {
-                            const note =
-                              an.observation.regions.find((x) => x.region === f.region)?.note_id || f.note;
-                            return (
-                              <li key={f.n} className={`sev-${f.severity}`}>
-                                <span className="num">{f.n}</span>
-                                <div>
-                                  <div className="finding-title">
-                                    <strong>
-                                      <span
-                                        className="region-dot"
-                                        style={{ ['--c' as string]: REGION_COLOR[f.region] }}
-                                        aria-hidden="true"
-                                      />
-                                      {copy.regions[f.region]} · {copy.observationTypes[f.type]}
-                                    </strong>
-                                    <span className={`lvl l${f.severity}`}>{levelName(f.severity)}</span>
+                    <span className="toggle-ui" aria-hidden="true" />
+                    {copy.result.overlayToggle}
+                  </label>
+                </div>
+                <p className="panel-intro">{copy.result.faceIntro}</p>
+                {simulated && (
+                  <p className="notice sim-notice" role="note" data-testid="simulation-notice">
+                    <b>{copy.result.simulationTitle}.</b> {copy.result.simulationBody}
+                  </p>
+                )}
+              </div>
+              <div className="face-grid">
+                {photoAngles.map((a) => {
+                  const c = p.captures[a]!;
+                  const an = p.analyses[a];
+                  const mine = findings.filter((f) => f.angles.includes(a));
+                  const usable = an?.usable && r.photo.used;
+                  return (
+                    <article className="face-card" key={a} data-testid={`face-${a}`} data-pdf-section>
+                      <PhotoOverlay
+                        url={c.url}
+                        width={c.width}
+                        height={c.height}
+                        angle={a}
+                        landmarks={c.landmarks}
+                        findings={usable ? findings : []}
+                        show={showOverlay}
+                        alt={`Foto ${copy.photo.angles[a]}`}
+                        labelFor={labelFor}
+                        simulated={an?.simulated ?? false}
+                      />
+                      <div className="face-body">
+                        <h3>{copy.photo.angles[a]}</h3>
+                        {!an || !usable ? (
+                          <p className="muted small">
+                            {an ? copy.result.angleQualityLow : copy.analyzing.fallback}
+                          </p>
+                        ) : mine.length === 0 ? (
+                          <p className="muted small">{copy.result.noFindingsAngle}</p>
+                        ) : (
+                          <ol className="finding-list" data-testid="key-findings">
+                            {mine.map((f) => {
+                              const note =
+                                an.observation.regions.find((x) => x.region === f.region)?.note_id || f.note;
+                              return (
+                                <li key={f.n} className={`sev-${f.severity}`}>
+                                  <span className="num">{f.n}</span>
+                                  <div>
+                                    <div className="finding-title">
+                                      <strong>
+                                        <span
+                                          className="region-dot"
+                                          style={{ ['--c' as string]: REGION_COLOR[f.region] }}
+                                          aria-hidden="true"
+                                        />
+                                        {copy.regions[f.region]} · {copy.observationTypes[f.type]}
+                                      </strong>
+                                      <span className={`lvl l${f.severity}`}>{levelName(f.severity)}</span>
+                                    </div>
+                                    <SeverityBar value={f.severity} />
+                                    <p className="finding-note">“{note}”</p>
+                                    <p className="finding-located" data-testid="finding-located">
+                                      <Icon d={ICONS.pin} />
+                                      {locatedCount(f, a) > 0
+                                        ? fill(copy.result.located, { count: locatedCount(f, a) })
+                                        : copy.result.locatedNone}
+                                    </p>
+                                    <p className="finding-insight">{copy.typeInsights[f.type]}</p>
+                                    <span className="finding-conf">
+                                      {fill(copy.result.confidence, { pct: Math.round(f.confidence * 100) })}
+                                    </span>
                                   </div>
-                                  <SeverityBar value={f.severity} />
-                                  <p className="finding-note">“{note}”</p>
-                                  <p className="finding-located" data-testid="finding-located">
-                                    <Icon d={ICONS.pin} />
-                                    {locatedCount(f, a) > 0
-                                      ? fill(copy.result.located, { count: locatedCount(f, a) })
-                                      : copy.result.locatedNone}
-                                  </p>
-                                  <p className="finding-insight">{copy.typeInsights[f.type]}</p>
-                                  <span className="finding-conf">
-                                    {fill(copy.result.confidence, { pct: Math.round(f.confidence * 100) })}
-                                  </span>
-                                </div>
-                              </li>
-                            );
-                          })}
-                        </ol>
-                      )}
-                      {usable && a === 'front' && an.observation.overall.summary_id && (
-                        <p className="ai-note">
-                          <b>{copy.result.aiNoteLabel}:</b> {an.observation.overall.summary_id}
-                        </p>
+                                </li>
+                              );
+                            })}
+                          </ol>
+                        )}
+                        {usable && a === 'front' && an.observation.overall.summary_id && (
+                          <p className="ai-note">
+                            <b>{copy.result.aiNoteLabel}:</b> {an.observation.overall.summary_id}
+                          </p>
+                        )}
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+            </section>
+          )}
+        </SectionBoundary>
+
+        <SectionBoundary name="area">
+          <section className="panel reveal" data-pdf-section aria-labelledby="area-h">
+            <h2 id="area-h">
+              <Icon d={ICONS.chart} />
+              {copy.result.areaTitle}
+            </h2>
+            <p className="panel-intro">{copy.result.areaIntro}</p>
+            {r.photo.used && (
+              <div className="table-wrap" tabIndex={0} role="region" aria-label="Tabel analisis per area">
+                <table className="table area-table" data-testid="area-table">
+                  <thead>
+                    <tr>
+                      <th scope="col">{copy.result.areaCols.region}</th>
+                      <th scope="col">{copy.result.areaCols.observation}</th>
+                      <th scope="col">{copy.result.areaCols.level}</th>
+                      <th scope="col">{copy.result.areaCols.confidence}</th>
+                      <th scope="col">{copy.result.areaCols.note}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {areaRows.map((row) => (
+                      <tr key={row.region}>
+                        <th scope="row">
+                          <span
+                            className="region-dot"
+                            style={{ ['--c' as string]: REGION_COLOR[row.region] }}
+                            aria-hidden="true"
+                          />
+                          {copy.regions[row.region]}
+                        </th>
+                        <td data-label={copy.result.areaCols.observation}>
+                          {row.type ? copy.observationTypes[row.type] : copy.result.areaNotSeen}
+                        </td>
+                        <td data-label={copy.result.areaCols.level}>
+                          {typeof row.severity === 'number' ? (
+                            <span className="lvl-cell">
+                              <span className={`lvl l${row.severity}`}>{levelName(row.severity)}</span>
+                              <SeverityBar value={row.severity} />
+                            </span>
+                          ) : (
+                            <span className="lvl">
+                              {row.severity === 'unclear' ? copy.levels.unclear : '-'}
+                            </span>
+                          )}
+                        </td>
+                        <td className="num-cell" data-label={copy.result.areaCols.confidence}>
+                          {row.confidence !== null ? `${Math.round(row.confidence * 100)}%` : '-'}
+                        </td>
+                        <td className="note-cell" data-label={copy.result.areaCols.note}>
+                          {row.note}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+            <h3 className="sub-h">{copy.result.areaFromAnswers}</h3>
+            <ul className="signal-list">
+              {copy.questionSignals.map((label, i) => {
+                const score = p.answers[i] ?? 0;
+                return (
+                  <li key={label}>
+                    <span className="signal-label">{label.charAt(0).toUpperCase() + label.slice(1)}</span>
+                    <SeverityBar value={score} />
+                    <span className={`lvl l${score === 0 ? 0 : score}`}>
+                      {copy.questionnaireLevels[score]}
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        </SectionBoundary>
+
+        <SectionBoundary name="summary">
+          <div className="split">
+            <section className="panel summary-panel reveal" data-pdf-section aria-labelledby="sum-h">
+              <h2 id="sum-h">
+                <Icon d={ICONS.spark} />
+                {copy.result.summaryTitle}
+              </h2>
+              <div className="summary-text" data-testid="summary">
+                {summaryParagraphs.map((t, i) => (
+                  <p key={i}>{t}</p>
+                ))}
+              </div>
+            </section>
+            <section className="panel reveal" data-pdf-section aria-labelledby="next-h">
+              <h2 id="next-h">
+                <Icon d={ICONS.steps} />
+                {copy.result.nextStepsTitle}
+              </h2>
+              <ol className="next-list">
+                {copy.result.nextSteps.map((s, i) => (
+                  <li key={i}>
+                    <span className="num">{i + 1}</span>
+                    <span>{s}</span>
+                  </li>
+                ))}
+              </ol>
+            </section>
+          </div>
+        </SectionBoundary>
+
+        <SectionBoundary name="products">
+          <section className="panel reveal" data-pdf-section aria-labelledby="reco-h">
+            <h2 id="reco-h">
+              <Icon d={ICONS.drop} />
+              {copy.result.routineTitle}
+            </h2>
+            <p className="panel-intro">{fill(rec.sub, { product: firstProduct })}</p>
+            <div className="products" data-testid="products">
+              {r.recommendation.keys.map((k, i) => {
+                const prod = p.products[k];
+                if (!prod) return null;
+                return (
+                  <div className="product" key={k} data-sku={k} style={{ ['--d' as string]: i }}>
+                    <div className="product-img">
+                      {prod.image ? (
+                        <img src={prod.image} alt={prod.name} />
+                      ) : (
+                        <ProductBottle step={PRODUCT_STEP[k]} />
                       )}
                     </div>
-                  </article>
+                    <span className="product-step">{copy.steps[PRODUCT_STEP[k]]}</span>
+                    <strong>{prod.name}</strong>
+                    <span>{prod.description}</span>
+                  </div>
                 );
               })}
             </div>
+            <div className="routine">
+              <div className="routine-col am">
+                <h3>☀ {copy.result.morning}</h3>
+                <ol className="steps">{r.routine.morning.map(stepRow)}</ol>
+              </div>
+              <div className="routine-col pm">
+                <h3>☾ {copy.result.evening}</h3>
+                <ol className="steps">{r.routine.evening.map(stepRow)}</ol>
+              </div>
+            </div>
+            {r.routine.keepShort && <p className="small muted">{copy.result.keepShort}</p>}
           </section>
-        )}
-
-        <section className="panel reveal" data-pdf-section aria-labelledby="area-h">
-          <h2 id="area-h">
-            <Icon d={ICONS.chart} />
-            {copy.result.areaTitle}
-          </h2>
-          <p className="panel-intro">{copy.result.areaIntro}</p>
-          {r.photo.used && (
-            <div className="table-wrap" tabIndex={0} role="region" aria-label="Tabel analisis per area">
-              <table className="table area-table" data-testid="area-table">
-                <thead>
-                  <tr>
-                    <th scope="col">{copy.result.areaCols.region}</th>
-                    <th scope="col">{copy.result.areaCols.observation}</th>
-                    <th scope="col">{copy.result.areaCols.level}</th>
-                    <th scope="col">{copy.result.areaCols.confidence}</th>
-                    <th scope="col">{copy.result.areaCols.note}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {areaRows.map((row) => (
-                    <tr key={row.region}>
-                      <th scope="row">
-                        <span
-                          className="region-dot"
-                          style={{ ['--c' as string]: REGION_COLOR[row.region] }}
-                          aria-hidden="true"
-                        />
-                        {copy.regions[row.region]}
-                      </th>
-                      <td data-label={copy.result.areaCols.observation}>
-                        {row.type ? copy.observationTypes[row.type] : copy.result.areaNotSeen}
-                      </td>
-                      <td data-label={copy.result.areaCols.level}>
-                        {typeof row.severity === 'number' ? (
-                          <span className="lvl-cell">
-                            <span className={`lvl l${row.severity}`}>{levelName(row.severity)}</span>
-                            <SeverityBar value={row.severity} />
-                          </span>
-                        ) : (
-                          <span className="lvl">
-                            {row.severity === 'unclear' ? copy.levels.unclear : '-'}
-                          </span>
-                        )}
-                      </td>
-                      <td className="num-cell" data-label={copy.result.areaCols.confidence}>
-                        {row.confidence !== null ? `${Math.round(row.confidence * 100)}%` : '-'}
-                      </td>
-                      <td className="note-cell" data-label={copy.result.areaCols.note}>
-                        {row.note}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-          <h3 className="sub-h">{copy.result.areaFromAnswers}</h3>
-          <ul className="signal-list">
-            {copy.questionSignals.map((label, i) => {
-              const score = p.answers[i] ?? 0;
-              return (
-                <li key={label}>
-                  <span className="signal-label">{label.charAt(0).toUpperCase() + label.slice(1)}</span>
-                  <SeverityBar value={score} />
-                  <span className={`lvl l${score === 0 ? 0 : score}`}>{copy.questionnaireLevels[score]}</span>
-                </li>
-              );
-            })}
-          </ul>
-        </section>
-
-        <div className="split">
-          <section className="panel summary-panel reveal" data-pdf-section aria-labelledby="sum-h">
-            <h2 id="sum-h">
-              <Icon d={ICONS.spark} />
-              {copy.result.summaryTitle}
-            </h2>
-            <div className="summary-text" data-testid="summary">
-              {summaryParagraphs.map((t, i) => (
-                <p key={i}>{t}</p>
-              ))}
-            </div>
-          </section>
-          <section className="panel reveal" data-pdf-section aria-labelledby="next-h">
-            <h2 id="next-h">
-              <Icon d={ICONS.steps} />
-              {copy.result.nextStepsTitle}
-            </h2>
-            <ol className="next-list">
-              {copy.result.nextSteps.map((s, i) => (
-                <li key={i}>
-                  <span className="num">{i + 1}</span>
-                  <span>{s}</span>
-                </li>
-              ))}
-            </ol>
-          </section>
-        </div>
-
-        <section className="panel reveal" data-pdf-section aria-labelledby="reco-h">
-          <h2 id="reco-h">
-            <Icon d={ICONS.drop} />
-            {copy.result.routineTitle}
-          </h2>
-          <p className="panel-intro">{fill(rec.sub, { product: firstProduct })}</p>
-          <div className="products" data-testid="products">
-            {r.recommendation.keys.map((k, i) => {
-              const prod = p.products[k];
-              if (!prod) return null;
-              return (
-                <div className="product" key={k} data-sku={k} style={{ ['--d' as string]: i }}>
-                  <div className="product-img">
-                    {prod.image ? (
-                      <img src={prod.image} alt={prod.name} />
-                    ) : (
-                      <ProductBottle step={PRODUCT_STEP[k]} />
-                    )}
-                  </div>
-                  <span className="product-step">{copy.steps[PRODUCT_STEP[k]]}</span>
-                  <strong>{prod.name}</strong>
-                  <span>{prod.description}</span>
-                </div>
-              );
-            })}
-          </div>
-          <div className="routine">
-            <div className="routine-col am">
-              <h3>☀ {copy.result.morning}</h3>
-              <ol className="steps">{r.routine.morning.map(stepRow)}</ol>
-            </div>
-            <div className="routine-col pm">
-              <h3>☾ {copy.result.evening}</h3>
-              <ol className="steps">{r.routine.evening.map(stepRow)}</ol>
-            </div>
-          </div>
-          {r.routine.keepShort && <p className="small muted">{copy.result.keepShort}</p>}
-        </section>
+        </SectionBoundary>
 
         <p className="disclaimer-note" data-pdf-section data-testid="disclaimer">
           <em>{copy.result.disclaimer}</em>

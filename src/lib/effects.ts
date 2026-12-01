@@ -78,7 +78,14 @@ export function useParallax<T extends HTMLElement>(): RefObject<T | null> {
   return ref;
 }
 
-/** Adds `.in` to every `.reveal` element inside the container when it scrolls into view. */
+/**
+ * Adds `.in` to every `.reveal` element inside the container when it scrolls into view.
+ *
+ * A section must never stay hidden (iPad report, D111): besides the IntersectionObserver, a plain
+ * geometry check reveals every section that is in or above the viewport, at once on mount, on any
+ * scroll (capture phase, so a scrolling container counts too) or resize, and once more after a short
+ * delay. If the observer never fires on a device, scrolling still reveals everything.
+ */
 export function useReveal<T extends HTMLElement>(deps: unknown[] = []): RefObject<T | null> {
   const ref = useRef<T>(null);
   useEffect(() => {
@@ -102,7 +109,33 @@ export function useReveal<T extends HTMLElement>(deps: unknown[] = []): RefObjec
       { threshold: 0.12, rootMargin: '0px 0px -40px 0px' },
     );
     items.forEach((i) => io.observe(i));
-    return () => io.disconnect();
+
+    let frame = 0;
+    const check = () => {
+      frame = 0;
+      const limit = window.innerHeight * 0.92;
+      for (const i of items) {
+        if (i.classList.contains('in')) continue;
+        if (i.getBoundingClientRect().top < limit) {
+          i.classList.add('in');
+          io.unobserve(i);
+        }
+      }
+    };
+    const schedule = () => {
+      if (!frame) frame = requestAnimationFrame(check);
+    };
+    check();
+    const late = window.setTimeout(check, 900);
+    document.addEventListener('scroll', schedule, { capture: true, passive: true });
+    window.addEventListener('resize', schedule, { passive: true });
+    return () => {
+      io.disconnect();
+      window.clearTimeout(late);
+      if (frame) cancelAnimationFrame(frame);
+      document.removeEventListener('scroll', schedule, { capture: true });
+      window.removeEventListener('resize', schedule);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, deps);
   return ref;

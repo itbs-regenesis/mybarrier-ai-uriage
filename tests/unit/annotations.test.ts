@@ -89,14 +89,28 @@ describe('location boxes (D085)', () => {
     expect(JSON.stringify(observationJsonSchema())).toContain('"boxes"');
   });
 
-  it('prompt v6 is the active prompt, explains the locations, bans diagnostic words, and asks for every instance', () => {
-    expect(PROMPT_VERSION).toBe('skin_observation.v6');
+  it('prompt v7 is the active prompt, explains the locations, bans diagnostic words, and asks for every instance', () => {
+    expect(PROMPT_VERSION).toBe('skin_observation.v7');
     const text = readFileSync(`prompts/${PROMPT_VERSION}.md`, 'utf8');
     expect(text).toContain('[ymin, xmin, ymax, xmax]');
     expect(text).toContain('LOCATIONS');
     expect(text).toContain('Words never to use');
     expect(text).toContain('Report EVERY visible instance');
     expect(text).toContain('examine the near cheek');
+  });
+
+  it('prompt v7 separates active blemishes from marks and checks every type per region (D114)', () => {
+    const text = readFileSync(`prompts/${PROMPT_VERSION}.md`, 'utf8');
+    expect(text).toContain('SPOT DECISION');
+    expect(text).toContain('choose "blemish"');
+    expect(text).toContain('has no red or pink tone at all');
+    expect(text).toContain('CHECKLIST');
+    expect(text).toContain('FINAL CHECK');
+    expect(text).toContain('also report "redness"');
+    expect(text).toContain('Up to 12 boxes per observation');
+    // Diagnostic words stay banned in the customer text, and no dash punctuation slipped in.
+    expect(text).toContain('jerawat, acne');
+    expect(text).not.toMatch(/[–—]/);
   });
 });
 

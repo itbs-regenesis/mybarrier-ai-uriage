@@ -26,6 +26,9 @@ describe('diagnostic blocklist', () => {
     'Sebaiknya gunakan produk Uriage',
     'Skin barrier rusak pada pipi',
     'Tanda alergi',
+    'Tampak pustula di pipi',
+    'Beberapa papula kecil',
+    'Ada kista di dagu',
   ])('blocks: %s', (text) => {
     expect(findBlockedTerm(text)).not.toBeNull();
   });
@@ -35,6 +38,7 @@ describe('diagnostic blocklist', () => {
     'Area dahi tampak berkilap.',
     'Tekstur kulit tampak sedikit kering di dagu.',
     'Pencahayaan membuat area ini kurang jelas.',
+    'Tampak beberapa komedo dan bekas bintik di hidung.',
   ])('allows descriptive text: %s', (text) => {
     expect(findBlockedTerm(text)).toBeNull();
   });

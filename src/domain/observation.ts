@@ -14,7 +14,7 @@ const confidence = z.number().min(0).max(1);
  * overlay draws a marker on each box, so the annotation shows the evidence, not only the region.
  */
 export const BoxSchema = z.array(z.int().min(0).max(1000)).min(4).max(4);
-export const MAX_BOXES_PER_FINDING = 8;
+export const MAX_BOXES_PER_FINDING = 12;
 
 export const ObservationItemSchema = z.object({
   type: z.enum(OBSERVATION_TYPES),

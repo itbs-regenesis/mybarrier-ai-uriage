@@ -44,6 +44,9 @@ export class TransientProviderError extends Error {
  * v2 (D085): per-finding location boxes. v3 (D092): skin-only and type rules. v4 (D093): banned words and
  * positive notes for clean regions. v5 (D102): thorough scan, every instance with its own box, mild
  * findings included. v6 (D107): side photos assess every visible region, the near cheek with extra care.
+ * v7 (D114): spot decision rules (red, pink, raised, or white-centred spots are blemishes; dark_spot only
+ * for flat brown or grey), redness around clustered blemishes, a seven-item checklist per region, blemish
+ * severity by count, and a final self-check.
  * Older versions stay in prompts/ for the record.
  */
-export const PROMPT_VERSION = 'skin_observation.v6';
+export const PROMPT_VERSION = 'skin_observation.v7';

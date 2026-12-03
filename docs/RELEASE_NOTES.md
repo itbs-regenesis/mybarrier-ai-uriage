@@ -16,6 +16,13 @@ Keep the repository private: the archives contain URIAGE brand assets.
 
 ---
 
+## v1.2.2-event: higher event caps
+
+Date: 2026-12-03. Archive SHA-256: `f70344cddf4cd683e5ca8cd601adce050b980f474450da7a0f54f54507282af2`
+
+- Default caps raised to 700 AI calls a day (about 233 consultations) and a USD 12 budget (D122). Cost figures updated for prompt v8: about USD 0.0035 per call.
+- Update notes: a value in the server's `.env` overrides these defaults, so check `AI_DAILY_CALL_CAP` and `AI_MONTHLY_BUDGET_USD` there. The Google account needs the credit (or active billing) and a request quota of at least 700 a day. No code or database change since v1.2.1-event; this archive includes v1.2.0 and v1.2.1, so read their notes too.
+
 ## v1.2.1-event: more Dermo Advisors and email validation fix
 
 Date: 2026-12-03. Archive SHA-256: `8d333dcd38507699fc96305aa96158b4002e4b7da6c3b66f4cb027caf66a55a4`

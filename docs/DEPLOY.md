@@ -243,14 +243,16 @@ Resend is also supported (`EMAIL_PROVIDER=resend`, `RESEND_API_KEY`, a verified 
 
 ## 13. Capacity and caps
 
-One consultation makes 3 AI calls (up to 6 with retakes, `AI_MAX_ATTEMPTS_PER_CONSULTATION`). Measured on 2026-11-27: about USD 0.0026 per call, about USD 0.008 per consultation. The defaults in `.env.example` and `docker-compose.yml` are sized for the four-day event with the remaining credit (D096): `AI_DAILY_CALL_CAP=480` (about 160 consultations a day) and `AI_MONTHLY_BUDGET_USD=5`. Note that the generic default of 500 calls a day allowed only about 166 consultations a day.
+One consultation makes 3 AI calls (up to 6 with retakes, `AI_MAX_ATTEMPTS_PER_CONSULTATION`). Measured on 2026-12-03 with prompt `skin_observation.v8` (3 calls, so an estimate): about USD 0.0035 per call, about USD 0.0105 per consultation. The defaults in `.env.example` and `docker-compose.yml` are sized for the four-day event (D122): `AI_DAILY_CALL_CAP=700` (about 233 consultations a day) and `AI_MONTHLY_BUDGET_USD=12`. Used in full, four days cost about USD 9.75 (about IDR 179,000 at IDR 18,366.25 per USD).
 
-| Consultations a day | `AI_DAILY_CALL_CAP` | AI cost a day (USD) | `AI_MONTHLY_BUDGET_USD` (30 days, plus about 15 percent margin) | `EMAIL_DAILY_CAP` |
+A value in the server's `.env` overrides the default in `docker-compose.yml`, so check `.env` and change it there too, then run `sbdc up -d`. Failed calls and retries also count toward the daily cap. The Google account must have enough credit (or active billing) and a request quota at least as high as the cap.
+
+| Consultations a day | `AI_DAILY_CALL_CAP` | AI cost a day (USD) | `AI_MONTHLY_BUDGET_USD` (plus about 15 percent margin) | `EMAIL_DAILY_CAP` |
 |---|---|---|---|---|
-| 160 (event default) | 480 | 1.25 | 5 for a 4-day event | 300 |
-| 300 | 1000 | 2.40 | 85 | 300 |
-| 500 | 1600 | 4.00 | 140 | 500 |
-| 1000 | 3200 | 8.00 | 280 | 1000 |
+| 233 (event default) | 700 | 2.44 | 12 for a 4-day event | 300 |
+| 300 | 1000 | 3.13 | 110 for 30 days | 300 |
+| 500 | 1600 | 5.22 | 180 for 30 days | 500 |
+| 1000 | 3200 | 10.44 | 360 for 30 days | 1000 |
 
 - `AI_DAILY_CALL_CAP` = consultations a day times 3, plus about 5 to 10 percent for retakes and retries.
 - `AI_MONTHLY_BUDGET_USD` is a soft stop on the estimated cost of the calendar month (Asia/Jakarta); it resets on the 1st. For a short event, size it to the credit, not to 30 days.

@@ -19,7 +19,7 @@ Status values: **Done**, **Partly**, **Open**.
 | B9 | First backup verified: the dump at start, and the scheduled dump the next morning | Owner | Open | `docs/DEPLOY.md` section 9 | Yes |
 | B10 | Kill switch tested on the server: AI off gives a questionnaire result, AI on again | Owner | Open | `docs/DEPLOY.md` section 7 | Yes |
 | B11 | Admin password set and stored in the company password manager, shared only with the people who need the CSV export | Owner | Open | O27 | Yes |
-| B12 | Event caps set for the remaining credit: `AI_DAILY_CALL_CAP=480`, `AI_MONTHLY_BUDGET_USD=5`, `EMAIL_DAILY_CAP` below the hosting's hourly limit | Owner | Open | Defaults already in `.env.example` (D096); `docs/DEPLOY.md` section 13 | Yes |
+| B12 | Event caps set: `AI_DAILY_CALL_CAP=700`, `AI_MONTHLY_BUDGET_USD=12`, `EMAIL_DAILY_CAP` below the hosting's hourly limit; Google credit of at least USD 12 (or active billing) and a request quota of at least 700 a day | Owner | Open | Defaults in `.env.example` (D122); check the server's `.env`; `docs/DEPLOY.md` section 13 | Yes |
 | B13 | Real email works from the server: SPF and DKIM "Valid", one test email received | Owner | Partly | Works from the development laptop (O26 done); repeat on the server, `docs/DEPLOY.md` section 12 | Yes |
 | B15 | One real photo analysis with prompt v8 succeeds (`ai:smoke`, one paid call) and Admin > Penggunaan AI shows status ok | Owner | Open | D118: the response schema changed | Yes |
 | B14 | Release built from the tag `v1.2.0-event`, SHA-256 verified on the server | Owner | Open | `docs/DEPLOY.md` sections 2 and 3 | Yes |

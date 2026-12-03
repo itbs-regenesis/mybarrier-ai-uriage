@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { ANGLES, ObservationSchema } from './observation';
 import { AGE_RANGES, OPTIONS_PER_QUESTION, QUESTION_COUNT } from './questionnaire';
 import { DA_NAMES, GUARDIAN_STORES } from './event';
+import { cleanName, EMAIL_MAX, NAME_MAX, normalizePhone, PHONE_MAX } from './contact';
 
 /** Request and response schemas shared by client and server (DECISIONS.md D008). */
 
@@ -46,6 +47,37 @@ export const AnalyzeFieldsSchema = z.object({
   clientQualityPassed: z.enum(['true', 'false']).transform((v) => v === 'true'),
 });
 
+const nameField = z.string().max(NAME_MAX).default('').transform(cleanName);
+const phoneField = z
+  .string()
+  .max(PHONE_MAX)
+  .default('')
+  .transform((v, ctx) => {
+    const phone = normalizePhone(v);
+    if (phone === null) {
+      ctx.addIssue({ code: 'custom', message: 'Invalid phone number' });
+      return z.NEVER;
+    }
+    return phone;
+  });
+
+/** Optional customer data (D115). Sent only when at least one field is filled and consent was given. */
+export const LeadSchema = z
+  .object({
+    name: nameField,
+    phone: phoneField,
+    email: z.union([z.literal(''), z.email().max(EMAIL_MAX)]).default(''),
+    /** The customer agreed that this contact data is stored. */
+    consent: z.literal(true),
+    marketing: z.boolean().default(false),
+  })
+  .strict()
+  .refine((l) => Boolean(l.name || l.phone || l.email), {
+    message: 'At least one contact field is required',
+    path: ['name'],
+  });
+export type LeadBody = z.infer<typeof LeadSchema>;
+
 export const OutcomeSchema = z
   .object({
     storeName: z.enum(GUARDIAN_STORES),
@@ -59,6 +91,7 @@ export const OutcomeSchema = z
       .max(32)
       .regex(/^[A-Z0-9_]+$/),
     notes: z.string().max(500).default(''),
+    lead: LeadSchema.optional(),
   })
   .strict()
   .refine((o) => o.purchase || (o.skuCount === 0 && o.basketIdr === 0), {
@@ -69,9 +102,12 @@ export type OutcomeBody = z.infer<typeof OutcomeSchema>;
 
 /** Fields of the multipart "send my analysis by email" request (the PDF travels as a file part). */
 export const EmailFieldsSchema = z.object({
-  email: z.email().max(254),
-  /** The customer ticked the specific consent for sending the report (with photos) by email. */
+  email: z.email().max(EMAIL_MAX),
+  /** The customer agreed that the contact data is stored and the report (with photos) is emailed. */
   consent: z.literal('true'),
+  name: nameField,
+  phone: phoneField,
+  marketing: z.enum(['true', 'false']).default('false'),
 });
 
 export const AdminLoginSchema = z.object({ password: z.string().min(1).max(200) }).strict();

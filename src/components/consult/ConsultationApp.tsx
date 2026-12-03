@@ -10,6 +10,7 @@ import type { Observation } from '@/domain/observation';
 import { QUESTION_COUNT, type AgeRange } from '@/domain/questionnaire';
 import type { ResultPayload } from '@/domain/result';
 import { uuidv7 } from '@/domain/uuid';
+import { EMPTY_CUSTOMER, type CustomerDraft } from '@/domain/contact';
 import type { AnalyzeResponse, OutcomeBody } from '@/domain/api';
 import { api, ApiClientError } from '@/lib/api';
 import type { Capture } from '@/lib/image';
@@ -21,7 +22,6 @@ import { AgeStep, Analyzing, Consent, EndScreen, Quiz, SafetyStep, Welcome } fro
 import { CaptureFlow } from './CaptureFlow';
 import { ResultView, type ProductInfo } from './ResultView';
 import { OutcomeForm } from './OutcomeForm';
-import { EmailForm } from './EmailForm';
 
 type Step =
   | 'welcome'
@@ -36,7 +36,6 @@ type Step =
   | 'capture'
   | 'analyzing'
   | 'result'
-  | 'email'
   | 'outcome'
   | 'saved';
 
@@ -112,6 +111,9 @@ export function ConsultationApp(props: ConsultationProps) {
   const stateRef = useRef(s);
   const createRef = useRef<Promise<void> | null>(null);
   const docRef = useRef<HTMLDivElement>(null);
+  /** Customer data typed on the outcome page: memory only, wiped with everything else. A ref, so typing
+   * does not render the off-screen result again. */
+  const customerRef = useRef<CustomerDraft>(EMPTY_CUSTOMER);
   // Browser faults reach the server log (D112): a device-only fault is otherwise invisible.
   useEffect(() => installClientErrorReporting(), []);
   const patch = useCallback((p: Partial<State>) => {
@@ -140,6 +142,7 @@ export function ConsultationApp(props: ConsultationProps) {
   const wipe = useCallback(() => {
     for (const c of Object.values(stateRef.current.captures)) if (c) URL.revokeObjectURL(c.url);
     createRef.current = null;
+    customerRef.current = EMPTY_CUSTOMER;
     const f = fresh();
     stateRef.current = f;
     setS(f);
@@ -307,7 +310,8 @@ export function ConsultationApp(props: ConsultationProps) {
         ? 'capture'
         : s.step,
   );
-  const showResult = (s.step === 'result' || s.step === 'email') && s.result;
+  // The result stays mounted off screen on the outcome page: the emailed PDF is built from it.
+  const showResult = (s.step === 'result' || s.step === 'outcome') && s.result;
 
   return (
     <div className="flow" data-step={s.step}>
@@ -423,8 +427,9 @@ export function ConsultationApp(props: ConsultationProps) {
       )}
       {showResult && (
         <div
-          className={`shell ${s.step === 'email' ? 'is-offscreen' : ''}`}
-          aria-hidden={s.step === 'email' || undefined}
+          className={`shell ${s.step === 'outcome' ? 'is-offscreen' : ''}`}
+          aria-hidden={s.step === 'outcome' || undefined}
+          inert={s.step === 'outcome'}
         >
           <ResultView
             result={s.result!}
@@ -435,18 +440,18 @@ export function ConsultationApp(props: ConsultationProps) {
             photoNotice={s.photoNotice}
             docRef={docRef}
             onRecord={() => patch({ step: 'outcome' })}
-            onEmail={() => patch({ step: 'email' })}
           />
-        </div>
-      )}
-      {s.step === 'email' && (
-        <div className="shell narrow">
-          <EmailForm consultationId={s.id} makePdf={makePdf} onBack={() => patch({ step: 'result' })} />
         </div>
       )}
       {s.step === 'outcome' && (
         <div className="shell mid">
           <OutcomeForm
+            consultationId={s.id}
+            readCustomer={() => customerRef.current}
+            onCustomerChange={(c) => {
+              customerRef.current = c;
+            }}
+            makePdf={makePdf}
             rewardOptions={props.config.rewardOptions}
             draft={!props.config.consentApproved}
             onSubmit={onOutcome}

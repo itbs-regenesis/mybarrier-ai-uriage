@@ -155,21 +155,35 @@ test('full flow: consent, questions, three frozen photos, analysis, email PDF, o
   await page.evaluate(() => document.querySelectorAll('.reveal').forEach((e) => e.classList.add('in')));
   await shot(page, info, '06-result');
 
-  // Email: the analysis becomes a PDF in the browser and goes through the (mock) email provider.
-  await page.getByTestId('send-email').click();
-  await expect(page.getByTestId('email-form')).toBeVisible();
-  await page.getByTestId('email-input').fill('pelanggan@contoh.co.id');
-  await expect(page.getByTestId('email-send')).toBeDisabled();
-  await page.getByTestId('email-consent').check();
-  await shot(page, info, '07-email', false);
-  await page.getByTestId('email-send').click();
-  await expect(page.getByTestId('email-sent')).toBeVisible({ timeout: 60_000 });
-  await page.getByRole('button', { name: /Kembali ke Hasil/ }).click();
-  await expect(page.getByTestId('result')).toBeVisible();
+  // The categories are broken down on the result.
+  await expect(page.getByTestId('breakdown')).toBeVisible();
+  // There is no email button on the result any more: it is on the outcome page (D115).
+  await expect(page.getByTestId('send-email')).toHaveCount(0);
 
-  // Outcome with the Guardian store and DA dropdowns and the SKU stepper.
+  // Outcome page: optional customer data, and the emailed PDF (mock provider).
   await page.getByTestId('record-outcome').click();
   await expect(page.getByTestId('outcome-form')).toBeVisible();
+  await expect(page.getByTestId('email-send')).toBeDisabled();
+  await expect(page.getByTestId('customer-consent')).toHaveCount(0);
+  await page.getByTestId('customer-name').fill('Sari Contoh');
+  await page.getByTestId('customer-phone').fill('0812 3456 7890');
+  await page.getByTestId('customer-consent').check();
+  await expect(page.getByTestId('email-send')).toBeDisabled();
+  await page.getByTestId('customer-email').fill('pelanggan@contoh');
+  await expect(page.getByTestId('email-send')).toBeDisabled();
+  await page.getByTestId('customer-email').fill('pelanggan@contoh.co.id');
+  await expect(page.getByTestId('email-send')).toBeEnabled();
+  await page.getByTestId('email-send').click();
+  await expect(page.getByTestId('email-sent')).toBeVisible({ timeout: 60_000 });
+  await shot(page, info, '07-email');
+  // The entries survive a look back at the result.
+  await page.getByRole('button', { name: /Kembali ke hasil/ }).click();
+  await expect(page.getByTestId('result')).toBeVisible();
+  await page.getByTestId('record-outcome').click();
+  await expect(page.getByTestId('customer-name')).toHaveValue('Sari Contoh');
+  await expect(page.getByTestId('email-sent')).toBeVisible();
+
+  // Then the Guardian store and DA dropdowns and the SKU stepper.
   await expect(page.getByTestId('store').locator('option')).toHaveCount(35);
   await page.getByTestId('store').selectOption('GUARD KOTA KASABLANKA');
   await page.getByTestId('da').selectOption('SYAFIKA');
@@ -196,6 +210,15 @@ test('full flow: consent, questions, three frozen photos, analysis, email PDF, o
     basket_idr: 455000,
     email_sends: 1,
   });
+
+  const lead =
+    await sql`select name, phone, email, email_sent_at from leads order by created_at desc limit 1`;
+  expect(lead[0]).toMatchObject({
+    name: 'Sari Contoh',
+    phone: '081234567890',
+    email: 'pelanggan@contoh.co.id',
+  });
+  expect(lead[0]!.email_sent_at).not.toBeNull();
 
   await page.getByTestId('back-to-start').click();
   await expect(page.getByTestId('start')).toBeVisible();
@@ -339,6 +362,12 @@ test('admin: password login, dashboard, CSV export, kill switch', async ({ page 
   const dl = page.waitForEvent('download');
   await page.getByTestId('export-csv').click();
   expect((await dl).suggestedFilename()).toMatch(/\.csv$/);
+  await page.goto('/admin/leads');
+  await expect(page.getByTestId('leads-table').locator('tbody tr').first()).toBeVisible();
+  await shot(page, info, '10-leads');
+  const leads = page.waitForEvent('download');
+  await page.getByTestId('export-leads').click();
+  expect((await leads).suggestedFilename()).toMatch(/Leads_.*\.csv$/);
   await page.goto('/admin/ai');
   await expect(page.getByTestId('ai-usage-table')).toBeVisible();
   await page.getByTestId('ai-kill-switch').uncheck();

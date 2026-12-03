@@ -5,7 +5,16 @@ import {
   NEUTRAL_SUMMARY,
   sanitizeObservation,
 } from '@/domain/blocklist';
-import { BOM, csvField, EXPORT_COLUMNS, toCsv } from '@/domain/csv';
+import {
+  BOM,
+  csvField,
+  EXPORT_COLUMNS,
+  LEAD_COLUMNS,
+  toCsv,
+  toLeadCsv,
+  type LeadExportRow,
+} from '@/domain/csv';
+import { formatPhone } from '@/domain/contact';
 import { canStartConsultation, canUsePhoto, resolveConsentChoice } from '@/domain/consent';
 import { AnswersSchema, CreateConsultationSchema, EmailFieldsSchema, OutcomeSchema } from '@/domain/api';
 import { DA_NAMES, GUARDIAN_STORES } from '@/domain/event';
@@ -95,6 +104,15 @@ describe('CSV export', () => {
     expect(EXPORT_COLUMNS).toHaveLength(14);
     expect(lines[1]).toContain('"Guardian ""GI"""');
     expect(lines[1]).toContain('"line1\nline2"');
+  });
+
+  it('writes customer leads with their own columns and neutralises a formula in a name (D117)', () => {
+    const row = Object.fromEntries(LEAD_COLUMNS.map((c) => [c, ''])) as LeadExportRow;
+    const csv = toLeadCsv([{ ...row, name: '=cmd()', phone: formatPhone('081234567890') }]);
+    const lines = csv.slice(1).split('\r\n');
+    expect(lines[0]).toBe(LEAD_COLUMNS.map((c) => `"${c}"`).join(','));
+    expect(lines[1]).toContain(`"'=cmd()"`);
+    expect(lines[1]).toContain('"0812-3456-7890"');
   });
 
   it('neutralises spreadsheet formulas', () => {

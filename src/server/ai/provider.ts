@@ -49,4 +49,4 @@ export class TransientProviderError extends Error {
  * severity by count, and a final self-check.
  * Older versions stay in prompts/ for the record.
  */
-export const PROMPT_VERSION = 'skin_observation.v7';
+export const PROMPT_VERSION = 'skin_observation.v8';

@@ -1,6 +1,6 @@
 # URIAGE Skin Barrier Check
 
-AI-Based Skin Barrier Analysis for URIAGE events at Guardian stores (event edition: no login, no store selection). A Dermo Advisor runs a short consultation on a tablet or phone: explicit consent, age range, six illustrated questions, three guided photos (front, left, right), then an infographic result with annotated photos, a summary, and a URIAGE routine. The customer can receive the analysis as a PDF by email; the advisor records the outcome (Guardian store, DA name, purchase). Admins (one password) see a dashboard and export CSV.
+AI-Based Skin Barrier Analysis for URIAGE events at Guardian stores (event edition: no login, no store selection). A Dermo Advisor runs a short consultation on a tablet or phone: explicit consent, age range, six illustrated questions, three guided photos (front, left, right), then an infographic result with annotated photos, a summary, and a URIAGE routine. On the outcome page the customer may give a name, phone, and email (all optional, stored as a lead with consent) and receive the analysis as a PDF by email; the advisor records the outcome (Guardian store, DA name, purchase). Admins (one password) see a dashboard and the leads, and export CSV.
 
 The result is an educational, visual assessment, never a medical diagnosis. The app is online only. If the camera or the AI is unavailable, the questionnaire result is still shown; a lost connection stops on a retry screen.
 

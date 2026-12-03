@@ -139,19 +139,17 @@ for (const vp of VIEWPORTS) {
       await page.evaluate(() => document.querySelectorAll('.reveal').forEach((e) => e.classList.add('in')));
       await audit(page, vp.name, '07-result');
 
-      await page.getByTestId('send-email').click();
-      await expect(page.getByTestId('email-form')).toBeVisible();
-      await audit(page, vp.name, '08-email');
-      await page.getByTestId('email-input').fill('pelanggan@contoh.co.id');
-      await page.getByTestId('email-consent').check();
-      await page.getByTestId('email-send').click();
-      await expect(page.getByTestId('email-sent')).toBeVisible({ timeout: 90_000 });
-      await audit(page, vp.name, '09-email-sent');
-      await page.getByRole('button', { name: /Kembali ke Hasil/ }).click();
-
       await page.getByTestId('record-outcome').click();
       await expect(page.getByTestId('outcome-form')).toBeVisible();
-      await audit(page, vp.name, '10-outcome');
+      await audit(page, vp.name, '08-outcome');
+      // The longest state of the page: every customer field filled, the consents, and the sent notice.
+      await page.getByTestId('customer-name').fill('Sari Contoh Dengan Nama Yang Cukup Panjang');
+      await page.getByTestId('customer-phone').fill('081234567890');
+      await page.getByTestId('customer-email').fill('pelanggan.dengan.alamat.panjang@contoh.co.id');
+      await page.getByTestId('customer-consent').check();
+      await page.getByTestId('email-send').click();
+      await expect(page.getByTestId('email-sent')).toBeVisible({ timeout: 90_000 });
+      await audit(page, vp.name, '09-outcome-sent');
     });
   });
 }

@@ -5,24 +5,44 @@ import * as copy from '@/copy/id';
 import { ApiClientError } from '@/lib/api';
 import type { OutcomeBody } from '@/domain/api';
 import { DA_NAMES, GUARDIAN_STORES, type DaName, type GuardianStore } from '@/domain/event';
+import { hasContact, isEmail, normalizePhone, type CustomerDraft } from '@/domain/contact';
+import { CustomerFields } from './CustomerFields';
 import { useFocusHeading } from './screens';
 
 const fmt = new Intl.NumberFormat('id-ID');
 const QUICK_SKU = [0, 1, 2, 3, 4, 5];
 
-/** "Catat Hasil Konsultasi" (prompt 11.3, event edition): store and DA from the event lists. */
+/**
+ * "Catat Hasil Konsultasi" (prompt 11.3, event edition): optional customer data and the email of the
+ * report (D115), then store and DA from the event lists and the purchase.
+ */
 export function OutcomeForm({
+  consultationId,
+  readCustomer,
+  onCustomerChange,
+  makePdf,
   rewardOptions,
   draft,
   onSubmit,
   onBack,
 }: {
+  consultationId: string;
+  /** Kept by the caller, so the entries survive a look back at the result. */
+  readCustomer: () => CustomerDraft;
+  onCustomerChange: (c: CustomerDraft) => void;
+  makePdf: () => Promise<Blob>;
   rewardOptions: string[];
   /** Shows the Legal DRAFT banner to the DA (never on customer screens). */
   draft: boolean;
   onSubmit: (o: OutcomeBody) => Promise<void>;
   onBack: () => void;
 }) {
+  const [customer, setCustomer] = useState<CustomerDraft>(readCustomer);
+  const [sending, setSending] = useState(false);
+  const updateCustomer = (c: CustomerDraft) => {
+    setCustomer(c);
+    onCustomerChange(c);
+  };
   const [store, setStore] = useState<GuardianStore | ''>('');
   const [da, setDa] = useState<DaName | ''>('');
   const [purchase, setPurchase] = useState<boolean | null>(null);
@@ -43,6 +63,18 @@ export function OutcomeForm({
       setError(copy.outcome.required);
       return;
     }
+    const contact = hasContact(customer);
+    if (contact) {
+      const email = customer.email.trim();
+      if ((email && !isEmail(email)) || normalizePhone(customer.phone) === null) {
+        setError(copy.customer.invalid);
+        return;
+      }
+      if (!customer.consent) {
+        setError(copy.customer.consentRequired);
+        return;
+      }
+    }
     setSaving(true);
     setError(null);
     try {
@@ -54,6 +86,17 @@ export function OutcomeForm({
         basketIdr: bought ? Math.min(basketNum, 100_000_000) : 0,
         reward,
         notes: notes.trim().slice(0, 500),
+        ...(contact
+          ? {
+              lead: {
+                name: customer.name,
+                phone: customer.phone,
+                email: customer.email.trim(),
+                consent: true as const,
+                marketing: customer.marketing,
+              },
+            }
+          : {}),
       });
     } catch (e) {
       // Online only (D081): nothing is queued; the entries stay so the DA can retry.
@@ -81,6 +124,13 @@ export function OutcomeForm({
       <h1 id="oc-title" className="title-lg" ref={h} tabIndex={-1}>
         {copy.outcome.title}
       </h1>
+      <CustomerFields
+        consultationId={consultationId}
+        value={customer}
+        onChange={updateCustomer}
+        makePdf={makePdf}
+        onBusy={setSending}
+      />
       <div className="form-grid">
         <div className="field">
           <label htmlFor="oc-store">{copy.outcome.store}</label>
@@ -247,13 +297,13 @@ export function OutcomeForm({
         </p>
       )}
       <div className="form-actions">
-        <button className="btn btn-ghost" type="button" onClick={onBack}>
+        <button className="btn btn-ghost" type="button" onClick={onBack} disabled={sending}>
           ← {copy.outcome.back}
         </button>
         <button
           className="btn btn-primary btn-lg btn-shine"
           type="submit"
-          disabled={saving}
+          disabled={saving || sending}
           data-testid="outcome-save"
         >
           {saving ? copy.outcome.saving : copy.outcome.save}

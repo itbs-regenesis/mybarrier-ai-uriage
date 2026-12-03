@@ -106,9 +106,9 @@ test('the emailed PDF keeps the photos and the product images', async ({ page, b
       return orig(input, init);
     };
   });
-  await page.getByTestId('send-email').click();
-  await page.getByTestId('email-input').fill('pelanggan@contoh.co.id');
-  await page.getByTestId('email-consent').check();
+  await page.getByTestId('record-outcome').click();
+  await page.getByTestId('customer-email').fill('pelanggan@contoh.co.id');
+  await page.getByTestId('customer-consent').check();
   await page.getByTestId('email-send').click();
   await expect(page.getByTestId('email-sent')).toBeVisible({ timeout: 90_000 });
   const b64 = await page.evaluate(() => (window as unknown as { __pdf?: string }).__pdf ?? '');
@@ -125,7 +125,7 @@ test('the emailed PDF keeps the photos and the product images', async ({ page, b
   }
   // Compare each PDF section with the same section on screen: a section whose packshots or photos were
   // lost in the PDF has far fewer coloured pixels than its live rendering.
-  await page.getByRole('button', { name: /Kembali ke Hasil/ }).click();
+  await page.getByRole('button', { name: /Kembali ke hasil/ }).click();
   await expect(page.getByTestId('result')).toBeVisible();
   await page.evaluate(() => document.querySelectorAll('.reveal').forEach((e) => e.classList.add('in')));
   const sections = page.locator('[data-pdf-section]');

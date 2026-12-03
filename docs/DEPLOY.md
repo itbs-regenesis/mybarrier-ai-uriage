@@ -183,7 +183,7 @@ On the laptop:
 scp -i C:\path\to\your\ssh-key itbs@100.79.93.11:~/skinbarrier-offsite.tgz C:\SecureBackup\skinbarrier\skinbarrier-offsite-$(Get-Date -Format yyyyMMdd).tgz
 ```
 
-Then delete `~/skinbarrier-offsite.tgz` on the server. The file holds secrets and consultation data: keep `C:\SecureBackup` on an encrypted disk (BitLocker).
+Then delete `~/skinbarrier-offsite.tgz` on the server. The file holds secrets, consultation data, and customer contact data (leads): keep `C:\SecureBackup` on an encrypted disk (BitLocker).
 
 **Restore** (stops the app, restores, re-applies grants and migrations, starts the app with the overlay):
 
@@ -239,7 +239,7 @@ The PDF is made in the customer's browser and forwarded by the server. The compa
 sbdc --profile tools run --rm tools node_modules/.bin/tsx scripts/email-test.ts --to you@regenesis.co.id
 ```
 
-Resend is also supported (`EMAIL_PROVIDER=resend`, `RESEND_API_KEY`, a verified sender domain). The address and the PDF are never stored or logged.
+Resend is also supported (`EMAIL_PROVIDER=resend`, `RESEND_API_KEY`, a verified sender domain). The PDF is never stored. The address is kept only in the `leads` table (D115) and is never logged.
 
 ## 13. Capacity and caps
 
@@ -285,6 +285,8 @@ sbdc up -d --no-build app
 Migrations only move forward. If the failed update included a new migration that the previous version cannot work with, also restore the backup taken before the update (section 9).
 
 ## 15. Retention purge (monthly)
+
+The purge also deletes the customer leads of the purged consultations. Run the dry run first.
 
 ```bash
 sbdc --profile tools run --rm tools node_modules/.bin/tsx scripts/purge.ts            # dry run: shows counts

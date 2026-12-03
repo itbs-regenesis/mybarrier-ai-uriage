@@ -22,7 +22,8 @@ import { DA_NAMES, GUARDIAN_STORES } from '@/domain/event';
  * Database schema (event edition, DECISIONS.md D067 to D070): no user, session, or store tables.
  * The database only keeps what the consultation produces at the end. Column names are snake_case
  * (drizzle `casing: 'snake_case'`), timestamps are timestamptz (UTC), ids are UUIDv7 from the app.
- * No table holds a customer name, phone, email address, raw IP, or any image.
+ * Customer name, phone, and email live only in `leads`, optional and with consent (D115). No table holds
+ * a home address, raw IP, or any image.
  */
 
 const ts = () => timestamp({ withTimezone: true });
@@ -59,7 +60,7 @@ export const consultations = pgTable(
     finishedAt: ts(),
     scoringVersion: text(),
     photoAttempts: smallint().notNull().default(0),
-    /** How many times the report was emailed (cap only; the address itself is never stored). */
+    /** How many times the report was emailed (cap only; the address is in `leads`). */
     emailSends: smallint().notNull().default(0),
   },
   (t) => [
@@ -200,6 +201,36 @@ export const outcomes = pgTable(
     check('outcomes_da_chk', inList('da_name', DA_NAMES)),
     check('outcomes_sku_chk', sql`sku_count BETWEEN 0 AND 50`),
     check('outcomes_basket_chk', sql`basket_idr BETWEEN 0 AND 100000000`),
+  ],
+);
+
+/**
+ * Optional contact data the customer chose to give on the outcome page (D115). One row per consultation;
+ * it goes with the consultation on erasure and on the retention purge (cascade). Personal data: never logged.
+ */
+export const leads = pgTable(
+  'leads',
+  {
+    consultationId: uuid()
+      .primaryKey()
+      .references(() => consultations.id, { onDelete: 'cascade' }),
+    name: text().notNull().default(''),
+    phone: text().notNull().default(''),
+    email: text().notNull().default(''),
+    /** Separate, optional consent to receive product information and promotions. */
+    marketingOptIn: boolean().notNull().default(false),
+    /** Version of the consent text that held the contact consent the customer gave. */
+    consentVersion: text().notNull(),
+    consentedAt: ts().notNull().defaultNow(),
+    /** Set when the report was sent to `email`; cleared when the address changes. */
+    emailSentAt: ts(),
+    createdAt: ts().notNull().defaultNow(),
+    updatedAt: ts().notNull().defaultNow(),
+  },
+  (t) => [
+    index('leads_created_idx').on(t.createdAt.desc()),
+    check('leads_contact_chk', sql`name <> '' OR phone <> '' OR email <> ''`),
+    check('leads_length_chk', sql`length(name) <= 100 AND length(phone) <= 25 AND length(email) <= 254`),
   ],
 );
 

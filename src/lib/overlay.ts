@@ -42,6 +42,7 @@ export const TYPE_MARK: Record<ObservationType, { color: string; kind: 'spot' | 
   dryness_texture: { color: '#E0A03A', kind: 'patch' },
   shine_oiliness: { color: '#1FA2D6', kind: 'patch' },
   dullness: { color: '#7E8A97', kind: 'patch' },
+  pores: { color: '#00897B', kind: 'patch' },
   none: { color: '#7E8A97', kind: 'patch' },
   unclear: { color: '#7E8A97', kind: 'patch' },
 };

@@ -4,7 +4,7 @@ Read this first; it survives context resets. The owner's full brief is `docs/SPE
 
 ## 1. Product
 
-Event edition (Revision 1, DECISIONS D067 onward): a public landing-style web app at `/` with no login and no store selection. Consent (A and B both required), age range, six questions, three mandatory guided photos (front, left, right), a profile (A. Stable, B. Stressed, C. Fragile) shown as an infographic with annotated photos, summary, and a URIAGE routine; optional email of the result as a PDF; then the DA records the outcome with the Guardian store and DA name chosen from fixed lists (`src/domain/event.ts`). Admin (`/admin`, one `ADMIN_PASSWORD`) views and exports records. Educational and visual only: never a diagnosis.
+Event edition (Revision 1, DECISIONS D067 onward): a public landing-style web app at `/` with no login and no store selection. Consent (A and B both required), age range, six questions, three mandatory guided photos (front, left, right), a profile (A. Stable, B. Stressed, C. Fragile) shown as an infographic with annotated photos, summary, and a URIAGE routine; then the outcome page: optional customer name, phone, and email (stored as a lead, with consent), the emailed PDF of the result, and the DA's record with the Guardian store and DA name chosen from fixed lists (`src/domain/event.ts`). Admin (`/admin`, one `ADMIN_PASSWORD`) views and exports records and leads. Educational and visual only: never a diagnosis.
 
 ## 2. Non-negotiable rules (from the brief)
 
@@ -18,7 +18,7 @@ Event edition (Revision 1, DECISIONS D067 onward): a public landing-style web ap
 8. Docs, code, comments, commits: formal English. Customer UI: warm Indonesian ("kamu"); consent and privacy text formal ("Anda"); English skincare terms. All UI strings live in `src/copy/id.ts`.
 9. Never claim the system detects "skin barrier damage"; use "indikasi" and "observasi visual". Every result shows the disclaimer.
 10. Decide sensible defaults yourself and record them in `docs/DECISIONS.md`; ask only when blocked.
-11. Never store name, phone, email, or address. The email address for "Kirim Analisis ke Email" is used for one send and never stored or logged.
+11. Customer name, phone, and email are stored only in the `leads` table, optional and only with the customer's consent (owner decision 2026-12-03, D115; it replaces the earlier rule that they are never stored). Never log them, never put them in the audit log, never ask for an address or any further identity field without a new decision.
 
 ## 3. Architecture
 
@@ -26,7 +26,7 @@ Event edition (Revision 1, DECISIONS D067 onward): a public landing-style web ap
 - `src/domain/`: pure logic, no I/O, unit tested: questionnaire, scoring (`config.ts` holds the versioned thresholds), photo signal, fusion, recommendation (exact prototype port including the photo override), routine, findings, regions (MediaPipe indices), quality gate, blocklist, CSV, summary builder, event lists, API schemas. `taxonomy.ts` holds the keys without Zod (client bundles must not load Zod: it probes `new Function`, which the CSP blocks).
 - `src/server/`: env, db (schema, client), auth (admin password and HMAC cookie), http (`route()` wrapper: rate limit, CSRF, admin check, Zod, error mapping), services (transactions plus audit), ai (provider interface, mock, gemini, pipeline), email (mock, resend, smtp providers).
 - `src/app/api/**`: thin route handlers, no business logic. Pages: `/` (consultation), `/privasi`, `/admin/*`; `/konsultasi` redirects to `/`.
-- `src/components/consult/`: the consultation state machine (`ConsultationApp.tsx`), screens, guided capture (3:4 crop identical to the preview, instant freeze), result infographic, email form, outcome form. `src/lib/`: API client, MediaPipe loader, image capture, overlay renderer, PDF builder, UI effects.
+- `src/components/consult/`: the consultation state machine (`ConsultationApp.tsx`), screens, guided capture (3:4 crop identical to the preview, instant freeze), result infographic, outcome form with the optional customer fields and the email button. `src/lib/`: API client, MediaPipe loader, image capture, overlay renderer, PDF builder, UI effects.
 - Photos never touch disk, logs, or the database: browser memory, then server memory for one AI call. Only the validated observation is stored.
 - The final profile is computed by code (`computeResult`), never by the model. The photo can raise the profile by at most one level and never lowers it.
 
@@ -52,7 +52,7 @@ On this Windows machine: stop any server running from `.next/standalone` before 
 
 ## 5. Never do
 
-- Store or log a photo, the emailed PDF, or an email address; add a public share URL; or add any field for customer identity.
+- Store or log a photo or the emailed PDF; log or audit a customer name, phone, or email; add a public share URL; or add a customer identity field beyond name, phone, and email (D115).
 - Give clickable controls a hover transform (translate): it makes them jitter under a resting pointer (D075).
 - Add offline storage, a service worker cache, or a client-side result: the app is online only (D081).
 - Switch everything off under reduced motion: that mode keeps light, colour, fades, and small loops (D082).

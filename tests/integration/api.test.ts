@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import type { ChildProcess } from 'node:child_process';
+import { execFileSync, type ChildProcess } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import postgres from 'postgres';
 import { uuidv7 } from '@/domain/uuid';
@@ -59,8 +59,11 @@ function photoForm(
   return f;
 }
 
-function emailForm(opts: { email?: string; consent?: string; pdf?: Buffer } = {}) {
+function emailForm(
+  opts: { email?: string; consent?: string; pdf?: Buffer; extra?: Record<string, string> } = {},
+) {
   const f = new FormData();
+  for (const [k, v] of Object.entries(opts.extra ?? {})) f.set(k, v);
   f.set('email', opts.email ?? 'pelanggan@contoh.co.id');
   f.set('consent', opts.consent ?? 'true');
   f.set('pdf', new Blob([new Uint8Array(opts.pdf ?? PDF)], { type: 'application/pdf' }), 'hasil.pdf');
@@ -359,7 +362,7 @@ describe('outcome with Guardian store and DA from the event lists', () => {
 });
 
 describe('email the analysis (mock email provider)', () => {
-  it('sends a PDF, stores neither the address nor the PDF, and audits only the event', async () => {
+  it('sends a PDF, keeps the address only in the leads table, and audits only the event', async () => {
     const { c, id } = await completed();
     const r = await c.req(`/api/consultations/${id}/email`, { form: emailForm() });
     expect(r.status, r.text).toBe(200);
@@ -368,6 +371,9 @@ describe('email the analysis (mock email provider)', () => {
       JSON.stringify(await sql`select * from consultations where id = ${id}`);
     expect(dump).not.toContain('pelanggan@contoh.co.id');
     expect(dump).toContain('email.sent');
+    const [lead] = await sql`select * from leads where consultation_id = ${id}`;
+    expect(lead).toMatchObject({ email: 'pelanggan@contoh.co.id', name: '', marketing_opt_in: false });
+    expect(lead!.email_sent_at).not.toBeNull();
     expect((await sql`select email_sends from consultations where id = ${id}`)[0]!.email_sends).toBe(1);
   });
 
@@ -394,6 +400,127 @@ describe('email the analysis (mock email provider)', () => {
     const c = client();
     const id = await newConsultation(c);
     expect((await c.req(`/api/consultations/${id}/email`, { form: emailForm() })).status).toBe(404);
+  });
+});
+
+describe('customer leads (D115, D117)', () => {
+  const lead = {
+    name: '  Sari   Dewi ',
+    phone: '+62 812-3456-7890',
+    email: 'sari@contoh.co.id',
+    consent: true,
+    marketing: true,
+  };
+  const LEAD_STORE = GUARDIAN_STORES[20];
+  const record = (id: string, c: Client, body: Record<string, unknown>) =>
+    c.req(`/api/consultations/${id}/outcome`, { body, headers: { 'idempotency-key': uuidv7() } });
+  const leadsOf = (id: string) => sql`select * from leads where consultation_id = ${id}`;
+
+  it('stores the optional contact data with the outcome, and nothing when the fields are empty', async () => {
+    const a = await completed();
+    expect((await record(a.id, a.c, outcomeBody({ storeName: LEAD_STORE }))).status).toBe(200);
+    expect(await leadsOf(a.id)).toHaveLength(0);
+
+    const b = await completed();
+    const r = await record(b.id, b.c, outcomeBody({ storeName: LEAD_STORE, lead }));
+    expect(r.status, r.text).toBe(200);
+    const [row] = await leadsOf(b.id);
+    expect(row).toMatchObject({
+      name: 'Sari Dewi',
+      phone: '081234567890',
+      email: 'sari@contoh.co.id',
+      marketing_opt_in: true,
+      consent_version: '0.3-draft',
+      email_sent_at: null,
+    });
+
+    const name = await completed();
+    expect(
+      (
+        await record(
+          name.id,
+          name.c,
+          outcomeBody({ storeName: LEAD_STORE, lead: { name: 'Budi', consent: true } }),
+        )
+      ).status,
+    ).toBe(200);
+    expect((await leadsOf(name.id))[0]).toMatchObject({ name: 'Budi', phone: '', email: '' });
+  });
+
+  it('refuses contact data without consent or with a bad field, and records no outcome', async () => {
+    const { c, id } = await completed();
+    for (const bad of [
+      { ...lead, consent: false },
+      { ...lead, phone: '12' },
+      { ...lead, email: 'bukan-email' },
+      { consent: true },
+      { ...lead, address: 'Jalan Contoh' },
+    ]) {
+      expect(
+        (await record(id, c, outcomeBody({ storeName: LEAD_STORE, lead: bad }))).status,
+        JSON.stringify(bad),
+      ).toBe(400);
+    }
+    expect(await leadsOf(id)).toHaveLength(0);
+    expect(await sql`select 1 from outcomes where consultation_id = ${id}`).toHaveLength(0);
+  });
+
+  it('keeps one lead from email and outcome, lists it with the transaction, exports it, and erases it', async () => {
+    const { c, id } = await completed();
+    const sent = await c.req(`/api/consultations/${id}/email`, {
+      form: emailForm({ extra: { name: 'Rina', phone: '081299998888', marketing: 'false' } }),
+    });
+    expect(sent.status, sent.text).toBe(200);
+    expect((await leadsOf(id))[0]).toMatchObject({ name: 'Rina', phone: '081299998888' });
+    const same = { ...lead, name: '=Rina', email: 'pelanggan@contoh.co.id' };
+    expect((await record(id, c, outcomeBody({ storeName: LEAD_STORE, lead: same }))).status).toBe(200);
+    const [row] = await leadsOf(id);
+    expect(await leadsOf(id)).toHaveLength(1);
+    expect(row!.email_sent_at).not.toBeNull();
+
+    const admin = client();
+    await admin.adminLogin();
+    const list = await admin.req('/api/admin/leads');
+    expect(list.status, list.text).toBe(200);
+    const found = list.json.rows.find((x: { id: string }) => x.id === id);
+    expect(found).toMatchObject({
+      name: '=Rina',
+      phone: '0812-3456-7890',
+      email: 'pelanggan@contoh.co.id',
+      marketing: true,
+      emailed: true,
+      storeName: LEAD_STORE,
+      purchase: true,
+      basketIdr: 455000,
+    });
+    expect(found.products.length).toBeGreaterThan(0);
+
+    const csv = await admin.req(`/api/admin/leads.csv?store=${encodeURIComponent(LEAD_STORE)}`);
+    expect(csv.status).toBe(200);
+    expect(csv.headers.get('content-disposition')).toContain('Leads_');
+    expect(csv.text).toContain('"timestamp_wib","name","phone","email"');
+    expect(csv.text).toContain(`"'=Rina","0812-3456-7890","pelanggan@contoh.co.id","yes","yes"`);
+
+    // Nothing personal reaches the audit log.
+    const audit = JSON.stringify(await sql`select * from audit_log`);
+    expect(audit).toContain('export.leads');
+    for (const secret of ['Rina', 'pelanggan@contoh.co.id', '0812']) expect(audit).not.toContain(secret);
+
+    expect((await admin.req(`/api/admin/consultations/${id}`, { method: 'DELETE' })).status).toBe(200);
+    expect(await leadsOf(id)).toHaveLength(0);
+  });
+
+  it('purges old consultations together with their leads', async () => {
+    const { c, id } = await completed();
+    expect((await record(id, c, outcomeBody({ storeName: LEAD_STORE, lead }))).status).toBe(200);
+    await sql`update consultations set started_at = now() - interval '30 months' where id = ${id}`;
+    const out = execFileSync(process.execPath, ['--import', 'tsx', 'scripts/purge.ts', '--apply'], {
+      env: { ...process.env, MIGRATOR_DATABASE_URL: urls(DB).migrator, RETENTION_MONTHS: '24' },
+      encoding: 'utf8',
+    });
+    expect(out).toContain('"mode":"apply"');
+    expect(await leadsOf(id)).toHaveLength(0);
+    expect(await sql`select 1 from consultations where id = ${id}`).toHaveLength(0);
   });
 });
 
@@ -426,6 +553,8 @@ describe('admin (single password)', () => {
       '/api/admin/outcomes',
       '/api/admin/summary',
       '/api/admin/export.csv',
+      '/api/admin/leads',
+      '/api/admin/leads.csv',
       '/api/admin/ai-usage',
       '/api/admin/settings',
       '/api/admin/audit',

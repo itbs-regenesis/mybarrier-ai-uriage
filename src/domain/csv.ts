@@ -30,8 +30,43 @@ export function csvField(value: string | number | boolean | null | undefined): s
   return `"${s.replace(/"/g, '""')}"`;
 }
 
-export function toCsv(rows: readonly ExportRow[]): string {
-  const lines = [EXPORT_COLUMNS.map((c) => csvField(c)).join(',')];
-  for (const r of rows) lines.push(EXPORT_COLUMNS.map((c) => csvField(r[c])).join(','));
+function rowsToCsv<C extends string>(
+  columns: readonly C[],
+  rows: readonly Record<C, string | number | boolean | null | undefined>[],
+): string {
+  const lines = [columns.map((c) => csvField(c)).join(',')];
+  for (const r of rows) lines.push(columns.map((c) => csvField(r[c])).join(','));
   return BOM + lines.join('\r\n') + '\r\n';
+}
+
+export function toCsv(rows: readonly ExportRow[]): string {
+  return rowsToCsv(EXPORT_COLUMNS, rows);
+}
+
+/** Customer leads with their transaction (D117). */
+export const LEAD_COLUMNS = [
+  'timestamp_wib',
+  'name',
+  'phone',
+  'email',
+  'marketing_opt_in',
+  'report_emailed',
+  'store',
+  'da',
+  'age_range',
+  'profile',
+  'concern',
+  'recommended_products',
+  'purchase',
+  'sku_count',
+  'basket_idr',
+  'reward',
+  'notes',
+  'consultation_id',
+] as const;
+export type LeadColumn = (typeof LEAD_COLUMNS)[number];
+export type LeadExportRow = Record<LeadColumn, string | number | boolean | null | undefined>;
+
+export function toLeadCsv(rows: readonly LeadExportRow[]): string {
+  return rowsToCsv(LEAD_COLUMNS, rows);
 }

@@ -8,6 +8,7 @@ import { aiUsage, auditLog, consultations, outcomes, products, results } from '.
 import { audit } from '../audit';
 import { Errors } from '../http/errors';
 import { aiAvailability, jakartaPeriodStarts } from './photo';
+import { jakartaDay } from './days';
 
 const dateStr = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 
@@ -24,12 +25,6 @@ export const OutcomeFilterSchema = z
 export type OutcomeFilter = z.infer<typeof OutcomeFilterSchema>;
 
 export const PAGE_SIZE = 25;
-
-/** Date strings are Asia/Jakarta calendar days; `to` is inclusive. */
-function jakartaDay(d: string, addDays = 0): Date {
-  const [y, m, day] = d.split('-').map(Number) as [number, number, number];
-  return new Date(Date.UTC(y, m - 1, day + addDays) - 7 * 3600_000);
-}
 
 function where(f: OutcomeFilter): SQL | undefined {
   const conds: SQL[] = [];

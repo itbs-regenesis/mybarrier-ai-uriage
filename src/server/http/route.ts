@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { z, ZodError, type ZodType } from 'zod';
 import { env } from '../env';
-import { logger } from '../logger';
+import { describeError, logger } from '../logger';
 import { ADMIN_COOKIE, verifyAdminToken } from '../auth/admin';
 import { clientAddressKey } from './clientAddress';
 import { ApiError, Errors } from './errors';
@@ -101,19 +101,7 @@ export function route<B = undefined, Q = undefined>(
         );
       }
       logger.error(
-        {
-          err:
-            err instanceof Error
-              ? {
-                  name: err.name,
-                  message: err.message,
-                  // The stack helps in development; production logs stay minimal.
-                  ...(process.env.NODE_ENV === 'production' ? {} : { stack: err.stack }),
-                }
-              : 'unknown',
-          path: req.nextUrl.pathname,
-          ms: Date.now() - started,
-        },
+        { err: describeError(err), path: req.nextUrl.pathname, ms: Date.now() - started },
         'request failed',
       );
       return errorResponse(500, 'INTERNAL');

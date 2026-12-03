@@ -20,6 +20,7 @@ import { env, rewardOptions } from '../env';
 import { Errors } from '../http/errors';
 import { activeProductKeys } from './catalog';
 import { audit } from '../audit';
+import { saveLead } from './leads';
 
 /*
  * Consultation services (event edition, no login). A consultation is addressed by its UUIDv7, which
@@ -220,6 +221,7 @@ export async function recordOutcome(id: string, body: OutcomeBody, idempotencyKe
       notes: body.notes.trim(),
       idempotencyKey,
     });
+    if (body.lead) await saveLead(tx, id, body.lead);
     return { ok: true, replayed: false };
   });
 }

@@ -16,6 +16,14 @@ Keep the repository private: the archives contain URIAGE brand assets.
 
 ---
 
+## v1.2.1-event: more Dermo Advisors and email validation fix
+
+Date: 2026-12-03. Archive SHA-256: `8d333dcd38507699fc96305aa96158b4002e4b7da6c3b66f4cb027caf66a55a4`
+
+- Dermo Advisor list: BOGI, AYA, and YATI added (D120).
+- Fix: the browser accepted email addresses that the server refused, for example a comma typed instead of a dot, so saving failed with a general error (D121).
+- Update notes: the `migrate` service applies migration `0003_da_names`. No change to consent text, AI prompt, scoring, or product mapping. This archive includes everything in v1.2.0-event, so installing it directly from v1.1.4-event is fine; read the v1.2.0-event notes below first.
+
 ## v1.2.0-event: customer leads and finding breakdown
 
 Date: 2026-12-03. Archive SHA-256: `83f16d6def6fb6f42b5aeb684918a603abfc652907ec154ba27cd27450bfefc9`

@@ -447,6 +447,24 @@ describe('customer leads (D115, D117)', () => {
     expect((await leadsOf(name.id))[0]).toMatchObject({ name: 'Budi', phone: '', email: '' });
   });
 
+  it('saves the outcome and the lead for every Dermo Advisor on the list (D120)', async () => {
+    const store = GUARDIAN_STORES[25];
+    for (const daName of DA_NAMES) {
+      const { c, id } = await completed();
+      const r = await record(id, c, outcomeBody({ storeName: store, daName, lead }));
+      expect(r.status, `${daName}: ${r.text}`).toBe(200);
+      expect((await sql`select da_name from outcomes where consultation_id = ${id}`)[0]!.da_name).toBe(
+        daName,
+      );
+      expect(await leadsOf(id)).toHaveLength(1);
+    }
+    const admin = client();
+    await admin.adminLogin();
+    const list = await admin.req(`/api/admin/leads?store=${encodeURIComponent(store)}&da=YATI`);
+    expect(list.status, list.text).toBe(200);
+    expect(list.json.total).toBe(1);
+  });
+
   it('refuses contact data without consent or with a bad field, and records no outcome', async () => {
     const { c, id } = await completed();
     for (const bad of [

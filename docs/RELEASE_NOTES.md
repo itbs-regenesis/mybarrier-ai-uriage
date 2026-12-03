@@ -6,8 +6,8 @@ One section per release tag. Each section is the text of the matching GitHub Rel
 
 1. Push the branches and the tags (`git push origin main`, `git push -u origin develop`, `git push origin --tags`).
 2. On GitHub, open the repository, then **Releases**, then **Draft a new release**.
-3. **Choose a tag**: the existing tag, for example `v1.1.4-event`. Target: `main`.
-4. **Release title**: the heading of the section below, for example `v1.1.4-event: prompt v7`.
+3. **Choose a tag**: the existing tag, for example `v1.2.0-event`. Target: `main`.
+4. **Release title**: the heading of the section below, for example `v1.2.0-event: customer leads and finding breakdown`.
 5. **Description**: paste the section below (without its heading).
 6. **Attach binaries**: `releases/skinbarrier-<tag>.tar.gz` and `releases/skinbarrier-<tag>.tar.gz.sha256` from this machine.
 7. Tick **Set as the latest release** for the newest tag only, then **Publish release**.
@@ -15,6 +15,17 @@ One section per release tag. Each section is the text of the matching GitHub Rel
 Keep the repository private: the archives contain URIAGE brand assets.
 
 ---
+
+## v1.2.0-event: customer leads and finding breakdown
+
+Date: 2026-12-03. Archive SHA-256: `83f16d6def6fb6f42b5aeb684918a603abfc652907ec154ba27cd27450bfefc9`
+
+- "Kirim Analisis ke Email" is now on "Catat Hasil Konsultasi", together with optional customer name, phone, and email (D115). The result page keeps one button.
+- Customer leads are stored with consent (new `leads` table, consent text `0.3-draft`, D116), and Admin has a Leads page with CSV export (D117).
+- AI prompt `skin_observation.v8`: enlarged pores as a new category, and what was seen inside each category, for example active pimple or red mark (D118).
+- New "Rincian Temuan" section; the area table lists every finding; up to 8 numbered callouts and 12 location boxes per finding (D119).
+- Fixes: `purge --apply` failed on a removed table; failed database queries could log their parameters.
+- Update notes: the `migrate` service applies migration `0002_leads` and seeds the new consent version. The consent text changed and needs Legal approval; if `CONSENT_APPROVED=true` is set on the server, check this first. Run one real photo analysis after the update (the AI response schema changed).
 
 ## v1.1.4-event: prompt v7
 

@@ -44,7 +44,7 @@ export const GUARDIAN_STORES = [
 export type GuardianStore = (typeof GUARDIAN_STORES)[number];
 
 /** Dermo Advisors on duty at the event. */
-export const DA_NAMES = ['NINO', 'BOBI', 'SYAFIKA', 'DESI', 'SEKTI'] as const;
+export const DA_NAMES = ['NINO', 'BOBI', 'SYAFIKA', 'DESI', 'SEKTI', 'BOGI', 'AYA', 'YATI'] as const;
 export type DaName = (typeof DA_NAMES)[number];
 
 export const REWARD_CODES = ['NONE', 'SAMPLE', 'GWP', 'PWP'] as const;

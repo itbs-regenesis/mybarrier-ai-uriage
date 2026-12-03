@@ -1,0 +1,2 @@
+ALTER TABLE "outcomes" DROP CONSTRAINT "outcomes_da_chk";--> statement-breakpoint
+ALTER TABLE "outcomes" ADD CONSTRAINT "outcomes_da_chk" CHECK (da_name IN ('NINO', 'BOBI', 'SYAFIKA', 'DESI', 'SEKTI', 'BOGI', 'AYA', 'YATI'));

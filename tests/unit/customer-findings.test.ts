@@ -9,6 +9,31 @@ import { describeError } from '@/server/logger';
 import { front, makeObservation, side } from './fixtures';
 
 describe('customer contact data (D115)', () => {
+  it('judges an email address in the browser exactly like the server', () => {
+    // A looser browser rule would enable the send button and then fail on save without naming the field.
+    const addresses = [
+      'sari@gmail.com',
+      'a.b+c@mail.co.id',
+      "o'neil@contoh.id",
+      'sari@gmail.co,id',
+      'sari..dewi@contoh.com',
+      'sari.@contoh.com',
+      '.sari@contoh.com',
+      'sari@contoh..com',
+      'sari@-contoh.com',
+      'sari(1)@contoh.com',
+      'sari@contoh.c0m',
+      'sari@contoh_id.com',
+      'sari@gmail.com.',
+      'sari@@contoh.com',
+      'sari@contoh',
+    ];
+    for (const email of addresses) {
+      const server = LeadSchema.safeParse({ email, consent: true }).success;
+      expect(isEmail(email), email).toBe(server);
+    }
+  });
+
   it('normalises phone numbers and refuses unusable ones', () => {
     expect(normalizePhone('')).toBe('');
     expect(normalizePhone('0812 3456-7890')).toBe('081234567890');

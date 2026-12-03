@@ -187,10 +187,10 @@ describe('schemas', () => {
     ).toBe(false);
   });
 
-  it('event lists match the owner list (34 stores, 5 DAs, no duplicates)', () => {
+  it('event lists match the owner list (34 stores, 8 DAs, no duplicates)', () => {
     expect(GUARDIAN_STORES).toHaveLength(34);
     expect(new Set(GUARDIAN_STORES).size).toBe(34);
-    expect(DA_NAMES).toEqual(['NINO', 'BOBI', 'SYAFIKA', 'DESI', 'SEKTI']);
+    expect(DA_NAMES).toEqual(['NINO', 'BOBI', 'SYAFIKA', 'DESI', 'SEKTI', 'BOGI', 'AYA', 'YATI']);
   });
 
   it('a new consultation needs both consents and no identity fields', () => {

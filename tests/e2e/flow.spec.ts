@@ -185,6 +185,8 @@ test('full flow: consent, questions, three frozen photos, analysis, email PDF, o
 
   // Then the Guardian store and DA dropdowns and the SKU stepper.
   await expect(page.getByTestId('store').locator('option')).toHaveCount(35);
+  // Eight Dermo Advisors and the placeholder (D120).
+  await expect(page.getByTestId('da').locator('option')).toHaveCount(9);
   await page.getByTestId('store').selectOption('GUARD KOTA KASABLANKA');
   await page.getByTestId('da').selectOption('SYAFIKA');
   await page.getByTestId('purchase-yes').click();
@@ -258,6 +260,17 @@ test('AI failure falls back to the questionnaire result', async ({ page }) => {
   });
   await expect(page.getByTestId('profile-card')).toHaveAttribute('data-profile', 'stable');
   await expect(page.getByTestId('products').locator('[data-sku="depiderm"]')).toBeVisible();
+  // The provider failing (a rate limit takes the same path) costs two attempts per photo, nothing more.
+  const failed = await sql`select count(*)::int as n from ai_usage
+    where status = 'error' and consultation_id = (select id from consultations order by started_at desc limit 1)`;
+  expect(failed[0]!.n).toBe(6);
+  // The counter keeps working: the Dermo Advisor can still record the visit.
+  await page.getByTestId('record-outcome').click();
+  await page.getByTestId('store').selectOption('GUARD KOTA KASABLANKA');
+  await page.getByTestId('da').selectOption('BOGI');
+  await page.getByTestId('purchase-no').click();
+  await page.getByTestId('outcome-save').click();
+  await expect(page.getByText('Hasil konsultasi tersimpan. Terima kasih!')).toBeVisible();
 });
 
 test('online only: a lost connection stops on a retry screen, then continues', async ({ page, context }) => {

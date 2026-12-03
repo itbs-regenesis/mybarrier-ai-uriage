@@ -7,7 +7,9 @@ export const NAME_MAX = 100;
 export const PHONE_MAX = 25;
 export const EMAIL_MAX = 254;
 
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+/** The same pattern as the server's `z.email()`, so both sides always agree (a unit test compares them). */
+const EMAIL_RE =
+  /^(?:[A-Za-z0-9_'+\-]+\.)*[A-Za-z0-9_'+\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\-]*\.)+[A-Za-z]{2,}$/;
 
 export function isEmail(raw: string): boolean {
   const t = raw.trim();

@@ -5,11 +5,10 @@ import { flag, scriptDb } from './lib/db';
  * Retention purge (prompt 10.4). Dry run by default; --apply deletes. The owner runs it, for example
  * monthly from cron:  npm run purge -- --apply
  *   1. Consultations started before now minus RETENTION_MONTHS (default 24) are deleted with their
- *      answers, analyses, results, and outcomes (cascade). With PURGE_KEEP_AGGREGATES=true, anonymised
+ *      answers, analyses, results, outcomes, and customer leads (cascade). With PURGE_KEEP_AGGREGATES=true, anonymised
  *      monthly counts are written to consultation_aggregates first.
  *   2. Consent evidence rows are kept CONSENT_EVIDENCE_EXTRA_MONTHS (default 12) longer than the data
  *      they cover, then deleted (pending Legal confirmation, docs/PRIVACY.md).
- *   3. Expired sessions are removed.
  * Runs as the migrator role because the app role cannot delete consent evidence.
  */
 async function main() {
@@ -47,7 +46,6 @@ async function main() {
           where consultation_id in (select id from consultations where started_at < ${cutoff})`);
         await tx.execute(dsql`delete from consultations where started_at < ${cutoff}`);
         await tx.execute(dsql`delete from consent_records where given_at < ${consentCutoff}`);
-        await tx.execute(dsql`delete from sessions where expires_at < now()`);
         await tx.execute(
           dsql`insert into audit_log (actor, action, detail) values ('system', 'data.purge', ${JSON.stringify({ consultations: due?.n ?? 0, consentRecords: consentDue?.n ?? 0, months })}::jsonb)`,
         );

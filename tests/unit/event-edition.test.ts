@@ -24,6 +24,7 @@ function summaryCopy(focus: string, findingExplanation = ''): SummaryCopy {
     profileBadge: (x) => copy.profiles[x].badge,
     regionName: (x) => copy.regions[x],
     typeName: (x) => copy.observationTypes[x],
+    detailName: (x) => copy.observationDetails[x].name,
     levelName: (s) => copy.levels[s as 0 | 1 | 2 | 3],
     concernName: (x) => copy.concerns[x],
     focus,

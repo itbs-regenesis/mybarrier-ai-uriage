@@ -2,7 +2,15 @@ import { z } from 'zod';
 
 /** AI observation schema (prompt section 8.3). Enforced by the provider's structured output and again here. */
 
-import { OBSERVATION_TYPES, QUALITY_ISSUES, REGIONS } from './taxonomy';
+import {
+  DETAILS_BY_TYPE,
+  MAX_DETAILS,
+  OBSERVATION_DETAILS,
+  OBSERVATION_TYPES,
+  QUALITY_ISSUES,
+  REGIONS,
+  type ObservationType,
+} from './taxonomy';
 
 export * from './taxonomy';
 
@@ -24,12 +32,14 @@ export const ObservationItemSchema = z.object({
   confidence,
   /** Optional for older stored observations; the v2 prompt asks for it on every visible finding. */
   boxes: z.array(BoxSchema).max(MAX_BOXES_PER_FINDING).optional(),
+  /** What was seen inside the category (D118). Optional for stored observations from before prompt v8. */
+  details: z.array(z.enum(OBSERVATION_DETAILS)).max(MAX_DETAILS).optional(),
 });
 
 export const RegionObservationSchema = z.object({
   region: z.enum(REGIONS),
   visible: z.boolean(),
-  observations: z.array(ObservationItemSchema).max(6),
+  observations: z.array(ObservationItemSchema).max(8),
   note_id: z.string().max(240),
 });
 
@@ -78,7 +88,12 @@ export function observationJsonSchema(): Record<string, unknown> {
   const s = z.toJSONSchema(ObservationSchema, { target: 'draft-2020-12' }) as Record<string, unknown>;
   // The "$schema" keyword is outside the documented subset; drop it to keep the request minimal.
   delete s.$schema;
-  return stripBounds(s) as Record<string, unknown>;
+  const out = stripBounds(s) as Record<string, unknown>;
+  // The model must always answer "details" (possibly empty), so a category comes with its breakdown.
+  type Node = { properties: Record<string, Node>; items: Node; required: string[] };
+  const item = (out as unknown as Node).properties.regions!.items.properties.observations!.items;
+  item.required = [...item.required, 'details'];
+  return out;
 }
 
 const clamp = (v: unknown, lo: number, hi: number, int: boolean): unknown => {
@@ -111,9 +126,14 @@ export function repairModelJson(json: unknown): unknown {
       if (!r || typeof r !== 'object') continue;
       r.note_id = cut(r.note_id, 240);
       if (!Array.isArray(r.observations)) continue;
-      r.observations = r.observations.slice(0, 6);
+      r.observations = r.observations.slice(0, 8);
       for (const ob of r.observations as Record<string, unknown>[]) {
         if (!ob || typeof ob !== 'object') continue;
+        if (Array.isArray(ob.details)) {
+          // A detail that does not belong to the category is dropped rather than failing the analysis.
+          const allowed: readonly unknown[] = DETAILS_BY_TYPE[ob.type as ObservationType] ?? [];
+          ob.details = [...new Set(ob.details.filter((d) => allowed.includes(d)))].slice(0, MAX_DETAILS);
+        }
         if (Array.isArray(ob.boxes))
           ob.boxes = ob.boxes
             .filter(

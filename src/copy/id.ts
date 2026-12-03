@@ -6,7 +6,7 @@
  * Placeholders in braces, for example {months}, are filled by `fill()`.
  */
 import type { Concern, Profile } from '@/domain/questionnaire';
-import type { ObservationType, RegionKey, Angle } from '@/domain/taxonomy';
+import type { ObservationDetail, ObservationType, RegionKey, Angle } from '@/domain/taxonomy';
 import type { ProductKey, RecommendationVariant } from '@/domain/recommendation';
 import type { StepType } from '@/domain/routine';
 import type { QualityIssueKey } from '@/domain/quality';
@@ -36,12 +36,13 @@ export const welcome = {
 };
 
 /**
- * DRAFT consent text v0.2 for Legal review (prompt 10.1, updated for the mandatory photo step, D067).
+ * DRAFT consent text v0.3 for Legal review (prompt 10.1; mandatory photo step, D067; optional contact
+ * data at the end of the consultation, D116).
  * The full text, joined, is stored in `consent_versions` with its SHA-256. Changing any word here
  * requires a new version.
  */
 export const consent = {
-  version: '0.2-draft',
+  version: '0.3-draft',
   eyebrow: 'Privasi dan Persetujuan',
   title: 'Persetujuan Pemrosesan Data Pribadi',
   intro:
@@ -55,7 +56,7 @@ export const consent = {
     {
       key: 'data',
       title: 'Data yang diproses',
-      text: 'Rentang usia, jawaban kuesioner, tiga foto wajah, dan hasil analisis. Kami tidak meminta nama, nomor telepon, atau alamat.',
+      text: 'Rentang usia, jawaban kuesioner, tiga foto wajah, dan hasil analisis. Di akhir konsultasi Anda dapat memberikan nama, nomor telepon, dan alamat email; semuanya opsional.',
     },
     {
       key: 'photo',
@@ -65,7 +66,7 @@ export const consent = {
     {
       key: 'retention',
       title: 'Penyimpanan',
-      text: 'Hanya hasil analisis terstruktur yang disimpan, paling lama {months} bulan, lalu dihapus secara otomatis.',
+      text: 'Hasil analisis terstruktur, catatan konsultasi, dan data kontak (bila Anda memberikannya) disimpan paling lama {months} bulan, lalu dihapus.',
     },
     {
       key: 'controller',
@@ -83,7 +84,13 @@ export const consent = {
     'Saya menyetujui pemrosesan rentang usia, jawaban kuesioner, dan profil kulit yang dihasilkan untuk analisis ini, serta penggunaannya dalam analisis layanan secara agregat dan anonim.',
   bLabel: 'Persetujuan foto wajah dan analisis AI',
   bText:
-    'Saya menyetujui pengambilan tiga foto wajah saya dan pengirimannya ke layanan AI pihak ketiga (Google Gemini) untuk dianalisis, yang dapat diproses di luar Indonesia. Saya memahami bahwa foto wajah termasuk data biometrik, foto tidak disimpan, dan hanya hasil analisis terstruktur yang disimpan.',
+    'Saya menyetujui pengambilan tiga foto wajah saya dan pengirimannya ke layanan AI pihak ketiga (Google Gemini) untuk dianalisis, yang dapat diproses di luar Indonesia. Saya memahami bahwa foto wajah termasuk data biometrik, foto tidak disimpan, dan dari foto hanya hasil analisis terstruktur yang disimpan.',
+  /** Asked on the outcome page, only when the customer gives any contact data (D116). */
+  contactLabel: 'Persetujuan data kontak (opsional)',
+  contactText:
+    'Saya setuju nama, nomor telepon, dan alamat email yang saya berikan disimpan oleh PT Regenesis Indonesia untuk tindak lanjut konsultasi ini, dan bila saya meminta, laporan hasil analisis (termasuk foto wajah) dikirim ke email tersebut melalui layanan email pihak ketiga.',
+  marketingLabel: 'Persetujuan informasi produk dan promo (opsional)',
+  marketingText: 'Saya bersedia dihubungi untuk informasi produk dan promo URIAGE. (Opsional)',
   privacyLink: 'Baca kebijakan privasi lengkap',
   agree: 'Setuju dan Lanjutkan',
   decline: 'Tidak Setuju',
@@ -102,6 +109,8 @@ export function consentFullText(): string {
     ...c.items.map((i) => `${i.title}: ${i.text}`),
     `${c.aLabel}: ${c.aText}`,
     `${c.bLabel}: ${c.bText}`,
+    `${c.contactLabel}: ${c.contactText}`,
+    `${c.marketingLabel}: ${c.marketingText}`,
   ].join('\n\n');
 }
 
@@ -283,6 +292,7 @@ export const observationTypes: Record<ObservationType, string> = {
   blemish: 'Blemish',
   dark_spot: 'Dark spot',
   dullness: 'Tampak kusam',
+  pores: 'Pori-pori besar',
   none: 'Tampak sehat',
   unclear: 'Kurang jelas',
 };
@@ -302,8 +312,35 @@ export const typeInsights: Record<ObservationType, string> = {
   dark_spot:
     'Ada area dengan warna lebih gelap. Perawatan yang konsisten dan perlindungan dari sinar matahari membantu warna kulit tampak lebih merata.',
   dullness: 'Kulit tampak sedikit kusam. Hidrasi rutin membantu kulit terlihat lebih segar dan bercahaya.',
+  pores:
+    'Pori-pori terlihat lebih jelas di area ini. Pembersihan yang lembut dan teratur membantu kulit tampak lebih halus.',
   none: 'Area ini tampak tenang dan merata.',
   unclear: 'Area ini kurang jelas di foto, jadi tidak kami nilai.',
+};
+
+/**
+ * What was seen inside a category (D118): fixed wording of ours, never AI text. Each is a visual
+ * indication, not a diagnosis and not a statement of cause.
+ */
+export const observationDetails: Record<ObservationDetail, { name: string; text: string }> = {
+  pimple: { name: 'Jerawat aktif', text: 'Bintil menonjol berwarna merah atau merah muda.' },
+  whitehead: { name: 'Komedo putih', text: 'Bintil kecil berwarna putih atau sewarna kulit.' },
+  blackhead: { name: 'Komedo hitam', text: 'Titik gelap di dalam pori.' },
+  red_mark: { name: 'Bekas jerawat kemerahan', text: 'Noda datar merah muda atau merah, tanpa tonjolan.' },
+  brown_mark: { name: 'Bekas jerawat kecokelatan', text: 'Noda datar berwarna cokelat, tanpa tonjolan.' },
+  sun_spot: { name: 'Bintik atau flek cokelat', text: 'Bintik atau flek datar yang terpisah.' },
+  uneven_tone: { name: 'Warna kulit belum merata', text: 'Area cokelat atau keabu-abuan yang lebih luas.' },
+  under_eye_dark: { name: 'Bawah mata tampak gelap', text: 'Kulit di bawah mata terlihat lebih gelap.' },
+  around_blemish: {
+    name: 'Kemerahan di sekitar jerawat',
+    text: 'Kulit di sekitar atau di antara bintik tampak merah.',
+  },
+  irritation_like: {
+    name: 'Kemerahan seperti iritasi',
+    text: 'Area merah yang menyebar tanpa bintik yang jelas.',
+  },
+  rough_texture: { name: 'Tekstur tampak kasar', text: 'Permukaan kulit terlihat tidak rata.' },
+  fine_lines: { name: 'Garis halus kering', text: 'Garis-garis tipis pada kulit yang tampak kering.' },
 };
 
 export const levels = {
@@ -467,6 +504,11 @@ export const result = {
   aiNoteLabel: 'Catatan AI',
   confidence: 'Keyakinan {pct}%',
   angleQualityLow: 'Foto dari sudut ini kurang jelas, jadi tidak dipakai dalam penilaian.',
+  breakdownTitle: 'Rincian Temuan',
+  breakdownIntro:
+    'Setiap kategori dijabarkan: apa yang terlihat di dalamnya dan di area mana. Ini indikasi visual dari foto, bukan diagnosis.',
+  breakdownAreas: 'Area: {areas}',
+  detailsOf: 'Masuk kategori {type} karena terlihat: {details}.',
   areaTitle: 'Analisis Per Area',
   areaIntro: 'Ringkasan setiap area wajah dari foto, ditambah keluhan yang kamu rasakan dari kuesioner.',
   areaCols: {
@@ -498,7 +540,6 @@ export const result = {
   disclaimer:
     'Hasil ini merupakan penilaian visual dan edukatif, bukan diagnosis medis. Untuk keluhan kulit yang menetap, perih, bengkak, atau memburuk, silakan berkonsultasi dengan dokter.',
   recordOutcome: 'Catat Hasil Konsultasi',
-  sendEmail: 'Kirim Analisis ke Email',
 };
 
 /** Summary sentence templates (src/domain/summary.ts). */
@@ -546,22 +587,27 @@ export const outcome = {
   required: 'Pilih toko dan nama Dermo Advisor terlebih dahulu.',
 };
 
-export const emailPage = {
-  eyebrow: 'Simpan hasilmu',
-  title: 'Kirim Hasil Analisis ke Email',
-  subtitle:
-    'Kami kirimkan hasil analisis lengkapmu dalam bentuk PDF, jadi kamu bisa membukanya lagi kapan saja.',
-  label: 'Alamat email',
-  placeholder: 'nama@email.com',
-  consent:
-    'Saya setuju laporan hasil analisis (termasuk foto wajah) dikirim ke alamat email ini melalui layanan email pihak ketiga. Alamat email tidak disimpan.',
-  send: 'Kirim Sekarang',
+/** Optional customer data and the email of the report, on the outcome page (D115). */
+export const customer = {
+  title: 'Data Customer',
+  optional: 'Opsional',
+  intro:
+    'Boleh dikosongkan bila customer tidak berkenan. Isi alamat email bila customer ingin menerima laporan PDF hasil analisisnya.',
+  name: 'Nama Customer',
+  phone: 'No. Telepon Customer',
+  phonePlaceholder: '08xx-xxxx-xxxx',
+  phoneInvalid: 'Nomor telepon belum benar (8 sampai 15 angka).',
+  email: 'Alamat Email Customer',
+  emailPlaceholder: 'nama@email.com',
+  send: 'Kirim Analisis ke Email',
+  sendAgain: 'Kirim Ulang ke Email',
   preparing: 'Menyiapkan PDF...',
   sending: 'Mengirim...',
-  sentTitle: 'Terkirim!',
-  sentBody: 'Cek kotak masuk emailmu (atau folder spam) dalam beberapa menit, ya.',
-  back: 'Kembali ke Hasil',
-  invalid: 'Format email belum benar, coba cek lagi ya.',
+  sent: 'Terkirim ke {email}. Minta customer cek kotak masuk atau folder spam.',
+  needEmail: 'Isi alamat email yang benar untuk mengaktifkan tombol kirim.',
+  needConsent: 'Centang persetujuan data kontak untuk mengaktifkan tombol kirim.',
+  consentRequired: 'Centang persetujuan data kontak, atau kosongkan data customer.',
+  invalid: 'Periksa lagi nomor telepon dan alamat email customer.',
   failed: 'Email belum berhasil terkirim. Coba lagi sebentar lagi, ya.',
   limit: 'Batas pengiriman email untuk analisis ini sudah tercapai.',
   offline: 'Butuh koneksi internet untuk mengirim email.',
@@ -637,6 +683,7 @@ export const admin = {
     ai: 'Penggunaan AI',
     deletion: 'Penghapusan Data',
     audit: 'Audit Log',
+    leads: 'Leads',
     back: 'Ke halaman analisis',
   },
   filters: {
@@ -660,6 +707,32 @@ export const admin = {
     photoShare: 'Dengan analisis foto',
   },
   exportCsv: 'Unduh CSV',
+  leads: {
+    title: 'Leads Customer',
+    intro:
+      'Customer yang memberikan data kontak, beserta transaksinya. Data pribadi: unduh hanya bila perlu, simpan berkasnya dengan aman, dan jangan dibagikan lewat grup chat.',
+    total: '{total} lead',
+    table: {
+      time: 'Waktu',
+      name: 'Nama',
+      phone: 'Telepon',
+      email: 'Email',
+      marketing: 'Boleh promo',
+      emailed: 'Laporan terkirim',
+      store: 'Toko',
+      da: 'DA',
+      profile: 'Profil',
+      products: 'Rekomendasi',
+      purchase: 'Beli',
+      sku: 'SKU',
+      basket: 'Keranjang',
+      reward: 'Reward',
+      id: 'ID analisis',
+    },
+    yes: 'Ya',
+    no: 'Tidak',
+    notRecorded: 'Belum dicatat',
+  },
   table: {
     id: 'ID',
     time: 'Waktu',
@@ -690,7 +763,7 @@ export const admin = {
     daily_cap: 'batas panggilan harian AI_DAILY_CALL_CAP tercapai, aktif lagi pukul 00.00 WIB',
     budget: 'anggaran bulanan AI_MONTHLY_BUDGET_USD tercapai, aktif lagi tanggal 1',
   } as Record<string, string>,
-  deleteById: 'ID analisis (lihat kolom ID di Ringkasan)',
+  deleteById: 'ID analisis lengkap (lihat halaman Leads atau berkas CSV)',
   deleteConfirm: 'Hapus data analisis ini',
   deleted: 'Data analisis telah dihapus dan persetujuan ditandai ditarik.',
 };
@@ -706,15 +779,19 @@ export const privacyNotice = {
     },
     {
       h: 'Data yang kami proses',
-      p: 'Rentang usia, jawaban kuesioner, skor dan profil kulit, rekomendasi produk, hasil analisis foto dalam bentuk terstruktur, serta hasil konsultasi yang dicatat Dermo Advisor (toko, nama Dermo Advisor, pembelian, jumlah SKU, nilai keranjang, sample). Kami tidak meminta nama, nomor telepon, atau alamat Anda, dan tidak menyimpan alamat IP.',
+      p: 'Rentang usia, jawaban kuesioner, skor dan profil kulit, rekomendasi produk, hasil analisis foto dalam bentuk terstruktur, serta hasil konsultasi yang dicatat Dermo Advisor (toko, nama Dermo Advisor, pembelian, jumlah SKU, nilai keranjang, sample, catatan). Nama, nomor telepon, dan alamat email hanya disimpan bila Anda memberikannya. Kami tidak meminta alamat rumah dan tidak menyimpan alamat IP.',
     },
     {
       h: 'Foto wajah',
       p: 'Foto wajah termasuk data biometrik dan hanya diambil dengan persetujuan Anda. Foto diperkecil di perangkat, metadata (termasuk lokasi) dihapus, lalu dikirim ke layanan AI pihak ketiga (Google Gemini, layanan berbayar) untuk dianalisis dan dapat diproses di luar Indonesia. Kami tidak menyimpan foto: foto hanya berada di memori selama analisis lalu dibuang. Yang kami simpan hanya hasil analisis terstruktur, misalnya area dan tingkat kemerahan.',
     },
     {
+      h: 'Data kontak (opsional)',
+      p: 'Di akhir konsultasi Anda dapat memberikan nama, nomor telepon, dan alamat email. Semuanya opsional; analisis tetap lengkap tanpa data tersebut. Bila diberikan dan disetujui, data kontak disimpan bersama hasil analisis dan catatan konsultasi untuk tindak lanjut. Informasi produk dan promo hanya disampaikan bila Anda menyetujuinya secara terpisah.',
+    },
+    {
       h: 'Pengiriman hasil ke email',
-      p: 'Bila Anda memilih menerima hasil melalui email, laporan PDF (termasuk foto wajah) dibuat di perangkat dan dikirim ke alamat yang Anda masukkan melalui penyedia layanan email. Kami tidak menyimpan alamat email maupun laporan tersebut.',
+      p: 'Bila Anda memilih menerima hasil melalui email, laporan PDF (termasuk foto wajah) dibuat di perangkat dan dikirim ke alamat yang Anda berikan melalui penyedia layanan email. Alamat email disimpan sebagai data kontak. Laporan PDF tidak kami simpan.',
     },
     {
       h: 'Tujuan dan dasar pemrosesan',
@@ -726,7 +803,7 @@ export const privacyNotice = {
     },
     {
       h: 'Lama penyimpanan',
-      p: 'Data analisis disimpan paling lama {months} bulan, lalu dihapus secara otomatis. Bukti persetujuan disimpan dalam bentuk minimal untuk akuntabilitas hukum.',
+      p: 'Data analisis, catatan konsultasi, dan data kontak disimpan paling lama {months} bulan, lalu dihapus. Bukti persetujuan disimpan dalam bentuk minimal untuk akuntabilitas hukum.',
     },
     {
       h: 'Hak Anda',

@@ -1,3 +1,5 @@
+import { OBSERVATION_DETAILS, OBSERVATION_TYPES } from '@/domain/taxonomy';
+import { MAX_BOXES_PER_FINDING } from '@/domain/observation';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { centroid, polygonArea, regionPolygon } from '@/domain/regions';
@@ -23,6 +25,7 @@ const finding = (over: Partial<Finding> = {}): Finding => ({
   severity: 2,
   confidence: 0.8,
   note: '',
+  details: [],
   boxes: {},
   ...over,
 });
@@ -89,8 +92,8 @@ describe('location boxes (D085)', () => {
     expect(JSON.stringify(observationJsonSchema())).toContain('"boxes"');
   });
 
-  it('prompt v7 is the active prompt, explains the locations, bans diagnostic words, and asks for every instance', () => {
-    expect(PROMPT_VERSION).toBe('skin_observation.v7');
+  it('prompt v8 is the active prompt, explains the locations, bans diagnostic words, and asks for every instance', () => {
+    expect(PROMPT_VERSION).toBe('skin_observation.v8');
     const text = readFileSync(`prompts/${PROMPT_VERSION}.md`, 'utf8');
     expect(text).toContain('[ymin, xmin, ymax, xmax]');
     expect(text).toContain('LOCATIONS');
@@ -111,6 +114,18 @@ describe('location boxes (D085)', () => {
     // Diagnostic words stay banned in the customer text, and no dash punctuation slipped in.
     expect(text).toContain('jerawat, acne');
     expect(text).not.toMatch(/[–—]/);
+  });
+
+  it('prompt v8 asks for pores and names every detail key of every category (D118)', () => {
+    const text = readFileSync(`prompts/${PROMPT_VERSION}.md`, 'utf8');
+    expect(text).toContain('PORES');
+    expect(text).toContain('8. pores');
+    for (const type of OBSERVATION_TYPES) expect(text).toContain(type);
+    for (const detail of OBSERVATION_DETAILS) expect(text).toContain(`"${detail}"`);
+  });
+
+  it('keeps as many boxes as the schema allows', () => {
+    expect(MAX_BOXES).toBe(MAX_BOXES_PER_FINDING);
   });
 });
 

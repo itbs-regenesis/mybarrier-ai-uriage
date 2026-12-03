@@ -14,11 +14,15 @@
    - Ikuti petunjuk di layar. Tombol **Ambil Foto** aktif saat posisi sudah pas.
    - Setelah diambil, foto langsung "membeku". Periksa, lalu tekan **Gunakan Foto Ini & Lanjutkan** atau **Ulangi**.
    - Foto dikirim ke layanan AI untuk dianalisis lalu dibuang. Foto tidak disimpan.
-6. **Hasil.** Jelaskan profil (A. Stable, B. Stressed, C. Fragile), temuan pada foto, ringkasan, dan routine URIAGE.
+6. **Hasil.** Jelaskan profil (A. Stable, B. Stressed, C. Fragile), temuan pada foto, **Rincian Temuan** (apa yang terlihat di dalam setiap kategori, misalnya blemish karena jerawat aktif atau bekas jerawat), ringkasan, dan routine URIAGE.
    - Selalu sampaikan: **ini penilaian visual dan edukatif, bukan diagnosis medis.**
    - Bila muncul saran ke dokter, sampaikan dengan lembut.
-7. **Kirim Analisis ke Email** (bila pelanggan mau): pelanggan mengetik emailnya sendiri dan mencentang persetujuan. Hasil dikirim dalam bentuk PDF. Email tidak disimpan.
-8. **Catat Hasil Konsultasi** (khusus DA): pilih **Toko Guardian** dan **nama Anda** dari daftar, lalu isi pembelian, jumlah SKU, nilai keranjang, sample, dan catatan. **Jangan menulis nama, nomor telepon, atau data pribadi pelanggan di catatan.**
+7. **Catat Hasil Konsultasi** (khusus DA):
+   - **Data Customer (opsional):** nama, nomor telepon, dan alamat email. **Tanyakan dulu, jangan memaksa**: bila customer tidak berkenan, kosongkan saja.
+   - Bila ada yang diisi, customer harus menyetujui kotak **persetujuan data kontak**; kotak **informasi produk dan promo** hanya dicentang bila customer memang mau. Bacakan atau tunjukkan teksnya, jangan mencentang atas nama customer.
+   - **Kirim Analisis ke Email** (bila customer mau): tombol aktif setelah email benar dan persetujuan dicentang. Tunggu sampai muncul "Terkirim ke ...".
+   - Lalu pilih **Toko Guardian** dan **nama Anda**, isi pembelian, jumlah SKU, nilai keranjang, sample, dan catatan, kemudian **Simpan Hasil**.
+8. **Catatan** tetap tanpa data pribadi: nama dan kontak hanya di kolom Data Customer.
 9. **Mulai Konsultasi Baru.** Semua data di layar dibersihkan. Layar juga kembali ke awal sendiri bila tidak disentuh sekitar 90 detik.
 
 ## Hal penting
@@ -28,5 +32,5 @@
 - **Kamera tiba-tiba zoom sendiri ke wajah:** itu fitur bawaan perangkat, bukan aplikasi: **Center Stage** di iPad, **Auto framing** di Samsung Galaxy Tab. Aplikasi tidak pernah zoom sendiri. Matikan fitur itu sebelum event agar foto konsisten: iPad, buka Control Center saat kamera aktif, tekan **Video Effects**, matikan **Center Stage**; Galaxy Tab, matikan **Auto framing** (letaknya berbeda per model: biasanya di panel cepat saat kamera aktif atau di Settings > Advanced features).
 - **Internet wajib:** aplikasi hanya berjalan online. Bila koneksi terputus, muncul layar "Koneksi internet terputus"; sambungkan internet lalu ketuk **Coba Lagi** (jawaban pelanggan tidak hilang). Bila gagal menyimpan Catat Hasil Konsultasi, isian tetap ada, cukup simpan ulang.
 - **Banner "DRAFT"** di form Catat Hasil berarti teks persetujuan belum disetujui Legal: konsultasi dengan pelanggan sungguhan belum boleh dimulai.
-- **Permintaan hapus data:** catat tanggal, jam, dan toko konsultasi, lalu teruskan ke admin Regenesis.
+- **Permintaan hapus data:** catat tanggal, jam, dan toko konsultasi (dan email atau nomor telepon bila customer pernah memberikannya), lalu teruskan ke admin Regenesis.
 - Masalah teknis: hubungi admin Regenesis.

@@ -194,6 +194,7 @@ describe('key findings and callouts', () => {
       severity: null,
       confidence: null,
       note: '',
+      items: [],
     });
   });
 

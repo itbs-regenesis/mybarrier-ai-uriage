@@ -6,6 +6,7 @@ import { api } from '@/lib/api';
 
 const LINKS: [string, string][] = [
   ['/admin', copy.admin.nav.dashboard],
+  ['/admin/leads', copy.admin.nav.leads],
   ['/admin/produk', copy.admin.nav.products],
   ['/admin/ai', copy.admin.nav.ai],
   ['/admin/hapus', copy.admin.nav.deletion],

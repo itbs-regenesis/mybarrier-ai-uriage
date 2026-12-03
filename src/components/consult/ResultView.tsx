@@ -4,7 +4,13 @@ import { useCallback, useMemo, useState, type RefObject } from 'react';
 import * as copy from '@/copy/id';
 import { fill } from '@/copy/id';
 import type { ResultPayload } from '@/domain/result';
-import { buildAreaRows, buildKeyFindings, type DisplayAnalysis, type Finding } from '@/domain/findings';
+import {
+  buildAreaRows,
+  buildBreakdown,
+  buildKeyFindings,
+  type DisplayAnalysis,
+  type Finding,
+} from '@/domain/findings';
 import { ANGLES, type Angle } from '@/domain/taxonomy';
 import type { Observation } from '@/domain/observation';
 import { scoreMeterPercent } from '@/domain/scoring';
@@ -29,7 +35,6 @@ type Props = {
   photoNotice: 'fallback' | 'partial' | null;
   docRef: RefObject<HTMLDivElement | null>;
   onRecord: () => void;
-  onEmail: () => void;
 };
 
 const Icon = ({ d }: { d: string }) => (
@@ -133,6 +138,7 @@ export function ResultView({ docRef, ...p }: Props) {
   );
   const findings = useMemo(() => buildKeyFindings(display), [display]);
   const areaRows = useMemo(() => buildAreaRows(display), [display]);
+  const breakdown = useMemo(() => buildBreakdown(display), [display]);
   const photoAngles = ANGLES.filter((a) => p.captures[a]);
   const labelFor = useCallback((f: Finding) => copy.observationTypes[f.type], []);
 
@@ -157,6 +163,7 @@ export function ResultView({ docRef, ...p }: Props) {
     profileBadge: (x) => copy.profiles[x].badge,
     regionName: (x) => copy.regions[x],
     typeName: (x) => copy.observationTypes[x],
+    detailName: (x) => copy.observationDetails[x].name,
     levelName,
     concernName: (x) => copy.concerns[x],
     focus: rec.focus,
@@ -288,6 +295,16 @@ export function ResultView({ docRef, ...p }: Props) {
                                       <span className={`lvl l${f.severity}`}>{levelName(f.severity)}</span>
                                     </div>
                                     <SeverityBar value={f.severity} />
+                                    {f.details.length > 0 && (
+                                      <p className="finding-why" data-testid="finding-details">
+                                        {fill(copy.result.detailsOf, {
+                                          type: copy.observationTypes[f.type],
+                                          details: f.details
+                                            .map((d) => copy.observationDetails[d].name.toLowerCase())
+                                            .join(', '),
+                                        })}
+                                      </p>
+                                    )}
                                     <p className="finding-note">“{note}”</p>
                                     <p className="finding-located" data-testid="finding-located">
                                       <Icon d={ICONS.pin} />
@@ -314,6 +331,53 @@ export function ResultView({ docRef, ...p }: Props) {
                     </article>
                   );
                 })}
+              </div>
+            </section>
+          )}
+        </SectionBoundary>
+
+        <SectionBoundary name="breakdown">
+          {breakdown.length > 0 && (
+            <section
+              className="panel reveal"
+              data-pdf-section
+              aria-labelledby="breakdown-h"
+              data-testid="breakdown"
+            >
+              <div>
+                <h2 id="breakdown-h">
+                  <Icon d={ICONS.pin} />
+                  {copy.result.breakdownTitle}
+                </h2>
+                <p className="panel-intro">{copy.result.breakdownIntro}</p>
+              </div>
+              <div className="breakdown-grid">
+                {breakdown.map((g) => (
+                  <article className="breakdown-card" key={g.type} data-type={g.type}>
+                    <div className="finding-title">
+                      <h3>{copy.observationTypes[g.type]}</h3>
+                      <span className={`lvl l${g.severity}`}>{levelName(g.severity)}</span>
+                    </div>
+                    <p className="breakdown-areas">
+                      {fill(copy.result.breakdownAreas, {
+                        areas: g.regions.map((x) => copy.regions[x]).join(', '),
+                      })}
+                    </p>
+                    {g.details.length > 0 ? (
+                      <ul className="detail-list">
+                        {g.details.map((d) => (
+                          <li key={d.key}>
+                            <strong>{copy.observationDetails[d.key].name}</strong>
+                            <span>{copy.observationDetails[d.key].text}</span>
+                            <small>{d.regions.map((x) => copy.regions[x]).join(', ')}</small>
+                          </li>
+                        ))}
+                      </ul>
+                    ) : (
+                      <p className="small">{copy.typeInsights[g.type]}</p>
+                    )}
+                  </article>
+                ))}
               </div>
             </section>
           )}
@@ -350,7 +414,24 @@ export function ResultView({ docRef, ...p }: Props) {
                           {copy.regions[row.region]}
                         </th>
                         <td data-label={copy.result.areaCols.observation}>
-                          {row.type ? copy.observationTypes[row.type] : copy.result.areaNotSeen}
+                          {row.items.length > 0 ? (
+                            <ul className="area-items">
+                              {row.items.map((item) => (
+                                <li key={item.type}>
+                                  <b>{copy.observationTypes[item.type]}</b> ({levelName(item.severity)})
+                                  {item.details.length > 0 && (
+                                    <small>
+                                      {item.details.map((d) => copy.observationDetails[d].name).join(', ')}
+                                    </small>
+                                  )}
+                                </li>
+                              ))}
+                            </ul>
+                          ) : row.type ? (
+                            copy.observationTypes[row.type]
+                          ) : (
+                            copy.result.areaNotSeen
+                          )}
                         </td>
                         <td data-label={copy.result.areaCols.level}>
                           {typeof row.severity === 'number' ? (
@@ -470,9 +551,6 @@ export function ResultView({ docRef, ...p }: Props) {
         </p>
       </div>
       <div className="result-actions">
-        <button className="btn btn-secondary btn-lg" onClick={p.onEmail} data-testid="send-email">
-          ✉ {copy.result.sendEmail}
-        </button>
         <button
           className="btn btn-primary btn-lg btn-shine"
           onClick={p.onRecord}

@@ -1,3 +1,4 @@
+import { DETAILS_BY_TYPE } from '@/domain/taxonomy';
 import type { Angle, Observation, ObservationType, RegionKey } from '@/domain/observation';
 import {
   PROMPT_VERSION,
@@ -59,6 +60,7 @@ const NOTES: Record<ObservationType, string> = {
   blemish: 'Tampak beberapa titik kecil pada area ini.',
   dark_spot: 'Tampak area dengan warna lebih gelap.',
   dullness: 'Area ini tampak sedikit kusam.',
+  pores: 'Pori-pori tampak lebih jelas di area ini.',
   none: 'Tidak tampak tanda khusus pada area ini.',
   unclear: 'Area ini kurang jelas untuk dinilai.',
 };
@@ -111,7 +113,14 @@ export function mockObservation(
       return {
         region,
         visible: true,
-        observations: [{ type: ob.type, severity: ob.severity, confidence: conf }],
+        observations: [
+          {
+            type: ob.type,
+            severity: ob.severity,
+            confidence: conf,
+            details: DETAILS_BY_TYPE[ob.type].slice(0, 1),
+          },
+        ],
         note_id: NOTES[ob.type],
       };
     }),
@@ -139,9 +148,9 @@ function rng(seed: number): () => number {
 /** Plausible finding types per region for the simulation. */
 const CANDIDATES: Record<RegionKey, ObservationType[]> = {
   forehead: ['shine_oiliness', 'blemish', 'dryness_texture', 'dullness'],
-  left_cheek: ['redness', 'blemish', 'dark_spot', 'dryness_texture'],
+  left_cheek: ['redness', 'blemish', 'dark_spot', 'pores'],
   right_cheek: ['redness', 'blemish', 'dark_spot', 'dryness_texture'],
-  nose: ['shine_oiliness', 'blemish', 'redness'],
+  nose: ['shine_oiliness', 'blemish', 'pores'],
   chin: ['blemish', 'redness', 'flaking'],
   perioral: ['dryness_texture', 'redness', 'flaking'],
   under_eye_left: ['dullness', 'dryness_texture', 'dark_spot'],
@@ -187,7 +196,15 @@ export function mockVariedObservation(angle: Angle, seed: number): Observation {
       return {
         region,
         visible: true,
-        observations: [{ type: c.type, severity: c.severity, confidence: c.confidence }],
+        observations: [
+          {
+            type: c.type,
+            severity: c.severity,
+            confidence: c.confidence,
+            // One or two details of the category, fixed by the severity so the same photo repeats exactly.
+            details: DETAILS_BY_TYPE[c.type].slice(0, c.severity > 1 ? 2 : 1),
+          },
+        ],
         note_id: `${NOTES[c.type].replace(/\.$/, '')}, tingkat ${LEVEL_WORD[c.severity]}.`,
       };
     }),

@@ -9,6 +9,8 @@ import { logger } from '../logger';
 import { audit } from '../audit';
 import { emailProvider, EmailSendError } from '../email/providers';
 import { jakartaPeriodStarts } from './photo';
+import { markLeadEmailed, saveLead } from './leads';
+import type { LeadBody } from '@/domain/api';
 
 export const MAX_PDF_BYTES = 15 * 1024 * 1024;
 
@@ -24,7 +26,7 @@ function escapeHtml(s: string): string {
 }
 
 /**
- * Replaces every email address in a text (for logs: a customer address is never stored or logged).
+ * Replaces every email address in a text (for logs: a customer address is never logged).
  * Our own sender addresses (`keep`) stay readable, so a sender problem can be diagnosed (D106).
  */
 export function maskEmails(text: string, keep: readonly string[] = []): string {
@@ -60,11 +62,13 @@ ${lines.map((l) => `<p style="margin:0 0 14px">${escapeHtml(l)}</p>`).join('\n')
 }
 
 /**
- * Sends the customer's own analysis (a PDF made in the browser) to the address they typed. The address
- * and the PDF are held in memory for this call only: never written to the database, disk, or logs.
+ * Sends the customer's own analysis (a PDF made in the browser) to the address they typed. The contact
+ * data is stored as a lead before sending, so it is kept even when the provider fails (D115). The PDF is
+ * held in memory for this call only; no address is written to the audit log or the logs.
  * Caps: EMAIL_MAX_PER_CONSULTATION per consultation and EMAIL_DAILY_CAP per day.
  */
-export async function sendReport(consultationId: string, to: string, pdf: Buffer) {
+export async function sendReport(consultationId: string, lead: LeadBody, pdf: Buffer) {
+  const to = lead.email;
   const e = env();
   if (!isPdf(pdf)) throw Errors.unsupportedMedia();
   if (pdf.length > MAX_PDF_BYTES) throw Errors.tooLarge();
@@ -75,6 +79,7 @@ export async function sendReport(consultationId: string, to: string, pdf: Buffer
     .where(eq(consultations.id, consultationId))
     .limit(1);
   if (!row) throw Errors.notFound();
+  await saveLead(db(), consultationId, lead);
   const { day } = jakartaPeriodStarts();
   const [today] = await db()
     .select({ n: count() })
@@ -120,6 +125,7 @@ export async function sendReport(consultationId: string, to: string, pdf: Buffer
     );
     throw Errors.emailFailed();
   }
+  await markLeadEmailed(db(), consultationId);
   await audit(db(), {
     actor: 'public',
     action: 'email.sent',

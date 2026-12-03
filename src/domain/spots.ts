@@ -11,7 +11,8 @@ export const BOX_GRID = 1000;
 export const MIN_BOX_SIDE = 6;
 /** Largest area kept (20 percent of the photo): a bigger box is not a location. */
 export const MAX_BOX_AREA = 0.2 * BOX_GRID * BOX_GRID;
-export const MAX_BOXES = 8;
+/** Matches MAX_BOXES_PER_FINDING of the observation schema (a unit test keeps them equal). */
+export const MAX_BOXES = 12;
 
 /** Types that are not located on the face (nothing to point at). */
 const UNLOCATED: readonly ObservationType[] = ['none', 'unclear'];

@@ -1,4 +1,5 @@
 import type { Observation, RegionKey, ObservationType } from '@/domain/observation';
+import type { ObservationDetail } from '@/domain/taxonomy';
 import type { AngleAnalysis } from '@/domain/photoSignal';
 
 type Obs = {
@@ -7,6 +8,7 @@ type Obs = {
   severity: 0 | 1 | 2 | 3;
   confidence?: number;
   visible?: boolean;
+  details?: ObservationDetail[];
 };
 
 export function makeObservation(
@@ -24,6 +26,7 @@ export function makeObservation(
         type: o.type,
         severity: o.severity,
         confidence: o.confidence ?? 0.85,
+        ...(o.details ? { details: o.details } : {}),
       })),
       note_id: opts.notes ?? 'Tampak sedikit kemerahan pada area ini.',
     })),

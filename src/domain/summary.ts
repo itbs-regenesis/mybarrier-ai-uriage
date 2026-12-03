@@ -24,6 +24,7 @@ export type SummaryCopy = {
   profileBadge: (p: ResultPayload['finalProfile']) => string;
   regionName: (r: Finding['region']) => string;
   typeName: (t: Finding['type']) => string;
+  detailName: (d: Finding['details'][number]) => string;
   levelName: (s: number) => string;
   concernName: (c: ResultPayload['concern']) => string;
   focus: string;
@@ -71,7 +72,11 @@ export function buildSummary(
       paragraphs.push(c.summary.photoClear);
     } else {
       const top = flagged[0]!;
-      const topText = `${c.typeName(top.type).toLowerCase()} di ${c.regionName(top.region).toLowerCase()} (tingkat ${c.levelName(top.severity).toLowerCase()})`;
+      const kinds = top.details.map((d) => c.detailName(d).toLowerCase());
+      const what = kinds.length
+        ? `${c.typeName(top.type).toLowerCase()} berupa ${joinList(kinds, c.summary.and)}`
+        : c.typeName(top.type).toLowerCase();
+      const topText = `${what} di ${c.regionName(top.region).toLowerCase()} (tingkat ${c.levelName(top.severity).toLowerCase()})`;
       let p = fill(c.summary.photoFindings, {
         count: new Set(flagged.map((f) => f.region)).size,
         top: topText,

@@ -15,6 +15,13 @@
       "when": 1795689305888,
       "tag": "0001_privileges",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796283769635,
+      "tag": "0002_leads",
+      "breakpoints": true
     }
   ]
 }

@@ -8,7 +8,7 @@ Status values: **Done**, **Partly**, **Open**.
 
 | # | Item | Owner | Status | Evidence or next step | Blocking |
 |---|---|---|---|---|---|
-| B1 | Legal approval of the consent text (version `0.2-draft`, `src/copy/id.ts`), then `CONSENT_APPROVED=true` on the server | Legal, Owner | Open | Draft shipped with a DRAFT banner (O04). If Legal changes the text: new `consent.version`, release, update | Yes |
+| B1 | Legal approval of the consent text (version `0.3-draft`, `src/copy/id.ts`, including the contact and marketing checkboxes, O33), then `CONSENT_APPROVED=true` on the server | Legal, Owner | Open | Draft shipped with a DRAFT banner (O04). If Legal changes the text: new `consent.version`, release, update | Yes |
 | B2 | Legal approval of the privacy notice (`/privasi`, `docs/PRIVACY.md`), consent evidence retention (O24), erasure process without a deletion code (O28), emailed PDF with face photos and the email provider's data terms (O29) | Legal | Open | Drafts in `docs/PRIVACY.md`; contact regenesis.co.id (O05 done) | Yes |
 | B3 | Disclaimer text approved, and a DPIA completed | Legal, Regulatory | Open | Disclaimer on every result and in the email (O04, O06) | Yes |
 | B4 | Brand and regulatory approval of the URIAGE logo, product images, and the "skin barrier" wording | Brand, Regulatory | Open | Prototype assets and wording in use (O06) | Yes |
@@ -21,7 +21,8 @@ Status values: **Done**, **Partly**, **Open**.
 | B11 | Admin password set and stored in the company password manager, shared only with the people who need the CSV export | Owner | Open | O27 | Yes |
 | B12 | Event caps set for the remaining credit: `AI_DAILY_CALL_CAP=480`, `AI_MONTHLY_BUDGET_USD=5`, `EMAIL_DAILY_CAP` below the hosting's hourly limit | Owner | Open | Defaults already in `.env.example` (D096); `docs/DEPLOY.md` section 13 | Yes |
 | B13 | Real email works from the server: SPF and DKIM "Valid", one test email received | Owner | Partly | Works from the development laptop (O26 done); repeat on the server, `docs/DEPLOY.md` section 12 | Yes |
-| B14 | Release built from the tag `v1.0.0-event`, SHA-256 verified on the server | Owner | Open | `docs/DEPLOY.md` sections 2 and 3 | Yes |
+| B15 | One real photo analysis with prompt v8 succeeds (`ai:smoke`, one paid call) and Admin > Penggunaan AI shows status ok | Owner | Open | D118: the response schema changed | Yes |
+| B14 | Release built from the tag `v1.2.0-event`, SHA-256 verified on the server | Owner | Open | `docs/DEPLOY.md` sections 2 and 3 | Yes |
 
 ## 2. Not blocking, but tracked
 

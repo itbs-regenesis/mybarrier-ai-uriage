@@ -1,6 +1,6 @@
 # Buku Panduan: URIAGE AI-Based Skin Barrier Analysis
 
-Versi dokumen: 1.0, 1 Desember 2026. Berlaku untuk rilis `v1.1.4-event` (prompt AI `skin_observation.v7`, konfigurasi skor `2.0.0`).
+Versi dokumen: 1.1, 3 Desember 2026. Berlaku untuk rilis `v1.2.0-event` (prompt AI `skin_observation.v8`, konfigurasi skor `2.0.0`).
 
 Buku panduan ini menjelaskan cara kerja aplikasi secara menyeluruh: alur konsultasi, kuesioner dan cara penilaiannya, cara kerja kecerdasan buatan (AI) dalam membaca foto wajah, kondisi kulit yang dapat diamati, penentuan profil skin barrier, logika rekomendasi produk, hingga penyusunan routine pagi dan malam. Seluruh aturan yang tercantum di sini sesuai dengan kode program yang berjalan pada rilis tersebut.
 
@@ -33,7 +33,7 @@ Aplikasi ini adalah alat **edukasi dan observasi visual**, bukan alat diagnosis 
 2. **AI hanya mengamati, kode yang memutuskan.** AI bertugas mendeskripsikan apa yang terlihat pada foto. Profil skin barrier, rekomendasi produk, dan routine **sepenuhnya dihitung oleh kode program** berdasarkan aturan tetap yang dijelaskan dalam buku ini. AI tidak dapat memilih produk.
 3. **Kuesioner adalah dasar utama.** Profil ditentukan terlebih dahulu dari jawaban kuesioner. Foto hanya dapat **menaikkan profil paling banyak satu tingkat** dan **tidak pernah menurunkannya**.
 4. **Sikap hati-hati.** Bila foto kurang jelas atau AI kurang yakin, temuan tersebut tidak dipakai untuk mengubah hasil. Bila analisis foto gagal, hasil tetap disusun dari kuesioner.
-5. **Privasi.** Foto tidak disimpan. Nama, nomor telepon, alamat, dan alamat email pelanggan tidak pernah disimpan.
+5. **Privasi.** Foto tidak disimpan. Nama, nomor telepon, dan alamat email bersifat opsional dan hanya disimpan bila pelanggan memberikannya serta menyetujuinya (lihat Bagian 11.1). Alamat rumah tidak pernah diminta.
 
 ---
 
@@ -50,9 +50,9 @@ Satu konsultasi berlangsung sekitar tiga sampai lima menit dengan urutan berikut
 | 5 | Pertanyaan keamanan (opsional) | Hanya muncul bila diaktifkan oleh administrator (lihat Bagian 10). Pada pengaturan bawaan, pertanyaan ini tidak ditampilkan. |
 | 6 | Foto wajah | Tiga foto wajib: depan, sisi kiri, sisi kanan (lihat Bagian 4). Bila kamera tidak tersedia, tersedia tombol **Lanjutkan tanpa foto**. |
 | 7 | Analisis | AI menganalisis ketiga foto. Layar menampilkan animasi proses. |
-| 8 | Hasil | Profil, analisis wajah dengan anotasi, analisis per area, ringkasan, langkah selanjutnya, rekomendasi produk, dan routine. |
-| 9 | Kirim ke email (opsional) | Hasil dapat dikirim sebagai PDF ke email pelanggan. Alamat email hanya dipakai untuk satu kali pengiriman dan tidak disimpan. |
-| 10 | Catat hasil (khusus DA) | DA mencatat toko Guardian, nama DA, status pembelian, dan jumlah SKU URIAGE. |
+| 8 | Hasil | Profil, analisis wajah dengan anotasi, rincian temuan, analisis per area, ringkasan, langkah selanjutnya, rekomendasi produk, dan routine. |
+| 9 | Catat hasil (khusus DA): data customer (opsional) | Nama, nomor telepon, dan alamat email pelanggan. Boleh dikosongkan. Tombol **Kirim Analisis ke Email** ada di bagian ini (Bagian 11.1). |
+| 10 | Catat hasil (khusus DA): transaksi | DA mencatat toko Guardian, nama DA, status pembelian, jumlah SKU URIAGE, nilai keranjang, sample, dan catatan. |
 
 Layar akan kembali ke beranda secara otomatis bila tidak ada aktivitas dalam waktu tertentu, sehingga data pelanggan sebelumnya tidak terlihat oleh pelanggan berikutnya.
 
@@ -141,13 +141,13 @@ Beberapa tablet memiliki fitur kamera yang secara otomatis memperbesar dan mengi
 ### 5.2 Langkah analisis setiap foto
 
 1. Foto dikirim ke server bersama keterangan sudutnya (depan, kiri, atau kanan).
-2. Server mengirim foto ke Gemini bersama **instruksi tetap** (prompt `skin_observation.v7`). Instruksi ini tidak berubah antar pelanggan dan tidak memuat data pribadi apa pun.
-3. Gemini mengembalikan hasil dalam format JSON yang ketat: penilaian kualitas foto, lalu untuk setiap area wajah: apakah terlihat, temuan apa saja, tingkatnya, tingkat keyakinan, lokasi setiap temuan pada foto, dan catatan singkat dalam bahasa Indonesia.
+2. Server mengirim foto ke Gemini bersama **instruksi tetap** (prompt `skin_observation.v8`). Instruksi ini tidak berubah antar pelanggan dan tidak memuat data pribadi apa pun.
+3. Gemini mengembalikan hasil dalam format JSON yang ketat: penilaian kualitas foto, lalu untuk setiap area wajah: apakah terlihat, temuan apa saja beserta rinciannya, tingkatnya, tingkat keyakinan, lokasi setiap temuan pada foto, dan catatan singkat dalam bahasa Indonesia.
 4. Server **memvalidasi** jawaban tersebut. Jawaban yang tidak sesuai format ditolak. Temuan yang bertentangan dibuang, misalnya temuan dengan tingkat 0. Lokasi yang tidak masuk akal juga dibuang.
 5. Server **menyaring teks** catatan AI. Bila mengandung istilah diagnosis (misalnya nama penyakit, "jerawat", "acne", "pustula", "kista"), istilah penyebab, atau saran produk dan obat, catatan tersebut diganti dengan kalimat netral: "Observasi visual pada area ini, bukan diagnosis."
 6. Hanya hasil terstruktur yang telah divalidasi yang disimpan. Fotonya tidak disimpan.
 
-### 5.3 Isi instruksi AI (prompt v7)
+### 5.3 Isi instruksi AI (prompt v8)
 
 Instruksi kepada AI memuat aturan berikut.
 
@@ -164,7 +164,9 @@ Instruksi kepada AI memuat aturan berikut.
 
 **Pemeriksaan menyeluruh.** AI diminta memindai seluruh kulit yang terlihat secara sistematis, area demi area dari atas ke bawah, seperti konsultan perawatan kulit yang memeriksa dari jarak dekat. **Setiap temuan dilaporkan**, termasuk yang ringan, dan satu area boleh memiliki beberapa temuan sekaligus (misalnya blemish, kemerahan, dan dark spot pada pipi yang sama).
 
-**Daftar periksa per area.** Untuk setiap area yang terlihat, AI wajib memeriksa ketujuh kategori secara berurutan: blemish, kemerahan, dark spot, mengelupas, tekstur kering, kilap berlebih, dan tampak kusam. Kategori "tampak sehat" baru boleh dipakai setelah ketujuh kategori diperiksa.
+**Daftar periksa per area.** Untuk setiap area yang terlihat, AI wajib memeriksa kedelapan kategori secara berurutan: blemish, kemerahan, dark spot, mengelupas, tekstur kering, kilap berlebih, tampak kusam, dan pori-pori besar. Kategori "tampak sehat" baru boleh dipakai setelah kedelapan kategori diperiksa.
+
+**Rincian temuan.** Selain kategori, AI wajib menyebutkan kunci rincian untuk setiap temuan, yaitu apa yang terlihat di dalam kategori tersebut (Bagian 6.1.1). AI hanya mengirim kunci; kalimat di layar berasal dari teks tetap aplikasi.
 
 **Aturan membedakan bintik** (lihat Bagian 6.2), termasuk prinsip bahwa jerawat aktif harus dilaporkan lebih dahulu dan secara lengkap sebelum bekas jerawat.
 
@@ -195,7 +197,7 @@ Administrator juga dapat mematikan AI sepenuhnya melalui menu Admin (kill switch
 
 ## 6. Kondisi Kulit yang Diamati AI
 
-### 6.1 Tujuh kategori temuan
+### 6.1 Delapan kategori temuan
 
 | Kategori (label di layar) | Kunci sistem | Yang diamati AI |
 |---|---|---|
@@ -206,13 +208,29 @@ Administrator juga dapat mematikan AI sepenuhnya melalui menu Admin (kill switch
 | **Tekstur kering** | `dryness_texture` | Tekstur kulit yang tampak kasar, tidak rata, atau tertarik, serta garis halus kering, **tanpa** serpihan yang terlihat. |
 | **Kilap berlebih** | `shine_oiliness` | Area mengilap yang luas, umumnya dahi, hidung, dan dagu (T-zone). Pantulan cahaya kecil tidak dihitung. |
 | **Tampak kusam** | `dullness` | Kulit yang tampak keabu-abuan, datar, atau kurang bercahaya di seluruh area. |
+| **Pori-pori besar** | `pores` | Pori yang terlihat jelas sebagai banyak lubang atau titik cekung kecil, umumnya di hidung, pipi dekat hidung, dahi, dan dagu. Bila resolusi foto tidak memungkinkan penilaian, AI tidak melaporkannya. |
 
 Selain itu terdapat dua status area:
 
 | Status | Arti |
 |---|---|
-| **Tampak sehat** (`none`) | Area terlihat dan tidak ada temuan setelah ketujuh kategori diperiksa. |
+| **Tampak sehat** (`none`) | Area terlihat dan tidak ada temuan setelah kedelapan kategori diperiksa. |
 | **Kurang jelas** (`unclear`) | Area terlihat tetapi tidak dapat dinilai dengan andal (bayangan, cahaya, makeup, rambut, sudut, dan sejenisnya). |
+
+#### 6.1.1 Rincian di dalam kategori
+
+Setiap kategori dijabarkan agar pelanggan memahami mengapa sesuatu masuk ke kategori tersebut, misalnya "Masuk kategori Blemish karena terlihat: jerawat aktif, bekas jerawat kemerahan." Rincian adalah indikasi visual, bukan diagnosis dan bukan penetapan penyebab.
+
+| Kategori | Rincian (label di layar) |
+|---|---|
+| Blemish | Jerawat aktif; Komedo putih; Komedo hitam; Bekas jerawat kemerahan |
+| Dark spot | Bekas jerawat kecokelatan; Bintik atau flek cokelat; Warna kulit belum merata; Bawah mata tampak gelap |
+| Kemerahan | Kemerahan di sekitar jerawat; Kemerahan seperti iritasi |
+| Tekstur kering | Tekstur tampak kasar; Garis halus kering |
+| Tampak kusam | Bawah mata tampak gelap |
+| Mengelupas, Kilap berlebih, Pori-pori besar | Tidak memiliki rincian tambahan |
+
+Rincian dan kategori pori-pori **tidak memengaruhi** profil maupun pemilihan produk.
 
 ### 6.2 Aturan membedakan blemish dan dark spot
 
@@ -335,7 +353,7 @@ Ketentuan kenaikan:
 - C. Fragile tetap C. Fragile (tidak ada profil di atasnya).
 - Foto **tidak pernah menurunkan** profil.
 
-**Blemish, dark spot, kilap berlebih, dan tampak kusam tidak memengaruhi profil.** Temuan tersebut ditampilkan sebagai informasi visual bagi pelanggan dan DA.
+**Blemish, dark spot, kilap berlebih, tampak kusam, dan pori-pori besar tidak memengaruhi profil.** Temuan tersebut ditampilkan sebagai informasi visual bagi pelanggan dan DA.
 
 ### 7.5 Dasar hasil
 
@@ -490,8 +508,9 @@ Halaman hasil terdiri atas bagian berikut, dari atas ke bawah.
 |---|---|
 | **Profil Skin Barrier** | Huruf dan nama profil, judul, penjelasan, fokus utama, dasar hasil, dan skor kuesioner (0 sampai 15) dalam bentuk lingkaran. |
 | **Pemberitahuan** (bila ada) | Saran konsultasi ke dokter, atau keterangan bahwa hasil disusun dari kuesioner atau sebagian foto. |
-| **Analisis Wajah** | Ketiga foto dengan anotasi (batas area dan pin lokasi), yang dapat disembunyikan dengan tombol. Di samping setiap foto tercantum daftar temuan: area, kategori, tingkat (dengan batang tingkat), catatan AI, jumlah lokasi yang ditandai, penjelasan edukatif kategori tersebut, dan tingkat keyakinan. Pada foto depan juga ditampilkan catatan ringkas AI. |
-| **Analisis per Area** | Tabel kedelapan area: kategori temuan utama, tingkat, keyakinan, dan catatan. Area yang tidak terlihat atau kurang jelas diberi keterangan. |
+| **Analisis Wajah** | Ketiga foto dengan anotasi (batas area dan pin lokasi), yang dapat disembunyikan dengan tombol. Di samping setiap foto tercantum daftar temuan: area, kategori, tingkat (dengan batang tingkat), catatan AI, jumlah lokasi yang ditandai, kalimat rincian ("Masuk kategori ... karena terlihat ..."), penjelasan edukatif kategori tersebut, dan tingkat keyakinan. Pada foto depan juga ditampilkan catatan ringkas AI. |
+| **Rincian Temuan** | Satu kartu per kategori yang terlihat: tingkat tertinggi, area, serta setiap rincian dengan penjelasan dan areanya. |
+| **Analisis per Area** | Tabel kedelapan area: **semua** temuan di area tersebut beserta rinciannya, lalu tingkat, keyakinan, dan catatan temuan terkuat. Area yang tidak terlihat atau kurang jelas diberi keterangan. |
 | **Ringkasan** | Ringkasan hasil dalam bahasa yang mudah dipahami, disusun oleh kode program dari profil, jawaban kuesioner, temuan foto, dan fokus perawatan. AI tidak menulis bagian ini. |
 | **Langkah Selanjutnya** | Empat anjuran tetap: memulai routine secara konsisten pagi dan malam; mencoba tekstur produk di punggung tangan bersama DA; memberi waktu dua sampai empat minggu lalu memeriksa ulang kondisi kulit; dan segera berkonsultasi ke dokter bila kulit terasa perih, bengkak, atau makin tidak nyaman. |
 | **Rekomendasi Produk dan Routine** | Tiga kartu produk (Bagian 8), routine pagi, dan routine malam (Bagian 9). |
@@ -500,9 +519,25 @@ Halaman hasil terdiri atas bagian berikut, dari atas ke bawah.
 Aturan tampilan temuan:
 - Temuan ditampilkan bila keyakinannya minimal 0,5.
 - Untuk setiap kombinasi area dan kategori, yang ditampilkan adalah tingkat tertinggi dari ketiga foto, dengan pin pada setiap foto yang memperlihatkannya.
-- Paling banyak **enam temuan utama** ditampilkan, diurutkan dari tingkat tertinggi, lalu keyakinan tertinggi.
+- Paling banyak **delapan temuan utama** diberi nomor pada foto. Setiap kategori yang terlihat mendapat satu nomor lebih dahulu sebelum kategori lain mendapat nomor kedua.
 
-Hasil dapat dikirim ke email pelanggan sebagai PDF yang memuat seluruh bagian di atas, termasuk foto beranotasi dan gambar produk. Setiap konsultasi dapat mengirim email paling banyak tiga kali.
+### 11.1 Catat Hasil Konsultasi: data customer dan email
+
+Halaman ini diisi DA bersama pelanggan.
+
+| Isian | Keterangan |
+|---|---|
+| Nama Customer, No. Telepon Customer, Alamat Email Customer | Ketiganya **opsional**. Nomor +62 disimpan dalam bentuk 08... |
+| Persetujuan data kontak | Wajib dicentang bila salah satu isian diisi. |
+| Persetujuan informasi produk dan promo | Opsional dan terpisah. |
+| **Kirim Analisis ke Email** | Aktif setelah alamat email benar dan persetujuan data kontak dicentang. PDF memuat seluruh hasil, termasuk foto beranotasi dan gambar produk. Paling banyak tiga kali per konsultasi. |
+| Toko Guardian, Nama DA, Pembelian, dan lainnya | Catatan transaksi seperti sebelumnya. |
+
+Data kontak disimpan sebagai **leads** saat email dikirim dan saat hasil disimpan.
+
+### 11.2 Admin: halaman Leads
+
+Menu **Admin > Leads** menampilkan data kontak beserta transaksinya (toko, DA, profil, produk yang direkomendasikan, pembelian, jumlah SKU, nilai keranjang, sample), dengan saringan tanggal, toko, dan DA, serta tombol **Unduh CSV**. Setiap unduhan dicatat dalam audit log. Berkas CSV berisi data pribadi: simpan dengan aman dan jangan dibagikan lewat grup chat.
 
 ---
 
@@ -552,10 +587,10 @@ Hasil dapat dikirim ke email pelanggan sebagai PDF yang memuat seluruh bagian di
 1. **Bukan alat medis.** Sistem tidak mendiagnosis dan tidak menggantikan pemeriksaan oleh dokter atau tenaga kesehatan.
 2. **Bergantung pada kualitas foto.** Cahaya, makeup, filter, rambut, dan sudut kepala memengaruhi hasil. Pemeriksaan kualitas mengurangi, tetapi tidak menghilangkan, pengaruh tersebut.
 3. **Resolusi terbatas.** Foto yang dianalisis berukuran paling besar 1024 piksel. Bintik yang sangat kecil dapat terlewat, dan perbedaan antara bintik yang menonjol dan yang datar sebagian besar dinilai dari warna.
-4. **Kondisi yang tidak dinilai.** Sistem tidak menilai pori-pori besar, kerutan atau garis usia, maupun lingkaran hitam di bawah mata sebagai kategori tersendiri. Area bawah mata yang jelas lebih gelap daripada pipi dapat tercatat sebagai dark spot, sedangkan bayangan tidak dihitung.
+4. **Kondisi yang tidak dinilai.** Sistem tidak menilai kerutan atau garis usia maupun bopeng (bekas jerawat cekung) sebagai kategori tersendiri. Pori-pori besar dinilai, tetapi pada foto berukuran 1024 piksel pori halus sering tidak terlihat. Area bawah mata yang jelas lebih gelap dapat tercatat dengan rincian "bawah mata tampak gelap", sedangkan bayangan tidak dihitung.
 5. **Keterbatasan AI.** Model AI dapat keliru. Karena itu temuan disertai tingkat keyakinan, hanya temuan yang cukup yakin yang dipakai untuk menghitung profil, dan foto hanya dapat menaikkan profil satu tingkat.
 6. **Fitur kamera perangkat.** Fitur seperti Center Stage dan Auto framing dapat mengubah pembesaran kamera dan sebaiknya dimatikan.
-7. **Prompt v7 belum dievaluasi** dengan foto relawan sungguhan. Evaluasi direncanakan dengan foto relawan yang memberikan persetujuan tertulis, menggunakan alat evaluasi yang tersedia (`eval/`).
+7. **Prompt v8 belum dievaluasi** dengan foto relawan sungguhan. Evaluasi direncanakan dengan foto relawan yang memberikan persetujuan tertulis, menggunakan alat evaluasi yang tersedia (`eval/`).
 
 ---
 
@@ -564,10 +599,10 @@ Hasil dapat dikirim ke email pelanggan sebagai PDF yang memuat seluruh bagian di
 | Data | Perlakuan |
 |---|---|
 | Foto wajah | Tidak disimpan. Hanya berada di memori selama satu kali analisis. Diproses oleh Google Gemini (tier berbayar) dan dapat diproses di luar Indonesia, sebagaimana dinyatakan dalam persetujuan. |
-| Hasil analisis terstruktur | Disimpan sesuai masa simpan yang diatur di server (bawaan 24 bulan), lalu dihapus secara otomatis. |
+| Hasil analisis terstruktur | Disimpan sesuai masa simpan yang diatur di server (bawaan 24 bulan), lalu dihapus dengan proses pembersihan berkala (`purge`) yang dijadwalkan pengelola server. |
 | Rentang usia dan jawaban kuesioner | Disimpan bersama hasil. |
-| Nama, nomor telepon, alamat | Tidak pernah diminta dan tidak disimpan. |
-| Alamat email | Dipakai untuk satu kali pengiriman, tidak disimpan, dan tidak dicatat dalam log. |
+| Nama, nomor telepon, alamat email | Opsional. Disimpan sebagai leads hanya dengan persetujuan, mengikuti masa simpan konsultasi, dan tidak pernah dicatat dalam log. |
+| Alamat rumah | Tidak pernah diminta. |
 | PDF hasil | Dibuat di perangkat pelanggan, dikirim sekali, dan tidak disimpan. |
 | Data toko dan nama DA | Dipilih dari daftar tetap dan disimpan bersama catatan hasil konsultasi. |
 
@@ -620,7 +655,7 @@ Deskripsi produk dapat diubah oleh administrator melalui menu Admin dan masih me
 | **Keyakinan** | Seberapa yakin AI bahwa temuan benar-benar terlihat pada foto (0 sampai 1). |
 | **MediaPipe** | Model pendeteksi titik-titik wajah yang berjalan di perangkat. Dipakai untuk pemeriksaan kualitas dan batas area, bukan untuk menilai kulit. |
 | **Profil** | Hasil penilaian skin barrier: A. Stable, B. Stressed, atau C. Fragile. |
-| **Prompt** | Instruksi tetap yang diberikan kepada AI bersama setiap foto. Versi saat ini: `skin_observation.v7`. |
+| **Prompt** | Instruksi tetap yang diberikan kepada AI bersama setiap foto. Versi saat ini: `skin_observation.v8`. |
 | **Routine** | Urutan pemakaian produk pada pagi dan malam hari. |
 | **Skin barrier** | Lapisan pelindung terluar kulit yang menjaga kelembapan dan melindungi kulit dari iritasi. |
 | **Skor kuesioner** | Jumlah nilai pertanyaan 1 sampai 5 (0 sampai 15). |
